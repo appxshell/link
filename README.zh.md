@@ -2,6 +2,8 @@
 
 [English](README.md) | 简体中文
 
+![Link Shell](docs/social-preview.png)
+
 App X Shell 的跨端连接层，基于 iroh：直连优先，中继兜底，可以自己部署。目标是只要有一台服务器或电脑在线，所有设备都能互通。站点 link.xshell.app。
 
 ## 计划内容

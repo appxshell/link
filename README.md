@@ -2,6 +2,8 @@
 
 English | [简体中文](README.zh.md)
 
+![Link Shell](docs/social-preview.png)
+
 The cross-device connectivity layer of App X Shell, built on iroh: direct connections first, relay as fallback, and you can host it yourself. The goal: as long as one server or computer is online, all your devices can reach each other. Website: link.xshell.app.
 
 ## Planned pieces
