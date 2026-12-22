@@ -8,41 +8,59 @@ Device-to-device connections for App X Shell apps, built on [iroh](https://githu
 connections first, a relay as fallback, and you can host the relay yourself. link is not an app: it is a package that
 apps embed. Website: link.xshell.app.
 
+There is no code yet. The design is settled and written down in [Design docs](#design-docs).
+
 ## How it works
 
-- **Host and client.** The same package has two roles. A host is an always-on service on a computer, such as DSH's
-  host service: it keeps its list of trusted devices and accepts pairing and connections. A client is the app on your
-  phone or another computer, such as DSH on your phone. There is no standalone link program to install; keeping a
-  computer online is the host service's job.
-- **No accounts.** Each app that embeds link has its own key pair, kept in the system keychain. Its public key is its
-  identity, so two apps on one computer are two identities.
-- **Pairing.** The host shows a QR code and a device scans it to join. Pairing is per app: with DSH and another shell
-  on one computer, your phone pairs with each.
+- **Host and client.** The same package has two roles. A host is an app's always-on program on a computer or a server,
+  such as DSH's server: it keeps its list of trusted devices and accepts pairing and connections. A client is the app
+  people see, on a phone or a computer. There is no standalone link program to install; keeping the host running is up
+  to the app.
+- **No accounts.** Each app that embeds link has its own key pair, kept in the system keychain, or on a server without
+  one, in a file only its user can read. Its public key is its identity, so two apps on one computer are two identities.
+- **Pairing.** The host shows a QR code and a device scans it to join; a host without a screen prints it in the
+  terminal, with a six-digit short code beside it. Pairing is per app: with DSH and another shell on one computer, your
+  phone pairs with each.
+- **Managing devices.** Paired devices can invite, rename and revoke devices. Revoking one ends its connections at once.
 - **Your app's own protocol.** Each app runs its own protocol over link's streams: request and response, or a
   long-lived two-way stream. Every stream carries the identity of the device on the other end, and the host decides
   what that device may do. link does not proxy HTTP.
 - **Direct first, relay as fallback.** Devices connect through a relay, then iroh tries to punch a direct path. Once
   that works, traffic stops going through the relay.
 - **End-to-end encrypted.** Connections are QUIC with TLS 1.3 between the two devices. A relay forwards only
-  ciphertext; it can see IP addresses and traffic volume, not content.
-- **Self-hostable.** We run Link Relay, a public relay in Singapore, since most users are in Singapore and Southeast
-  Asia. Any iroh relay works: change one setting to use your own. No telemetry, and nothing that only works against
-  our relay.
+  ciphertext; it can see IP addresses, device identities, connection times and traffic volume, not content.
+- **Self-hostable.** We will run Link Relay, a public relay in Singapore, since most users are in Singapore and
+  Southeast Asia. Any iroh relay works: change one setting to use your own. No telemetry, and nothing that only works
+  against our relay.
+- **No push notifications.** link doesn't send them; each app does its own. Hosting your own Link Relay doesn't affect
+  an app's push notifications.
 
-## Planned pieces
+## What it holds
 
-- `link-core`: a Rust crate with identity, the trusted-device list, pairing, presence and the host and client roles.
-  It doesn't depend on NSH, so a plain Rust host service can use it too.
-- `xshell-link`: a Rust nshm with a TSX API for NSH apps (`nsh add github:appxshell/link`): the host and client roles,
-  request and response, two-way streams, and a connection management UI built with ui.xshell.
-- Link Relay: the relay we run, with the deployment config to host your own.
-- `examples/`: a minimal host and a minimal client, to verify the first stage and as a reference for each shell.
+- `link-core` (`crates/link-core`): a Rust crate with identity, the trusted-device list, pairing, presence and the host
+  and client roles. It doesn't depend on NSH, so a Rust server uses it directly, on headless Linux and in Docker too.
+- `xshell-link` (the repository's root): a Rust nshm with a TSX API for NSH apps (`nsh add github:appxshell/link`), and
+  a connection UI built with ui.xshell.
+- `examples/`: a headless sample host and a minimal client app, to verify the first stage and as a reference for each
+  shell.
+- `deploy/`: Link Relay, the relay we run, with the deployment config to host your own.
+
+## Design docs
+
+Written for contributors and agents, in English:
+
+- [Design overview](docs/design/README.md): goals, principles and the whole system, with a page each for
+  [identity and pairing](docs/design/identity-and-pairing.md), [connections](docs/design/connections.md),
+  [interfaces](docs/design/interfaces.md), [security](docs/design/security.md) and [the relay](docs/design/relay.md)
+- [Architecture](docs/ARCHITECTURE.md): the crates and folders, what each owns, and the milestones
+- [Decisions](docs/decisions/README.md): why it is built this way
+- [Evidence](docs/design/evidence.md): what is verified, and what still has to be measured
 
 ## Where it sits
 
 ui.xshell and link.xshell are App X Shell's platform layer: the shells are built on them, and neither is an app of its
-own. DSH Shell is the first user: DSH's host service on your computer embeds link as the host, and DSH on your phone
-embeds it as a client.
+own. DSH Shell is the first user: DSH's server embeds link as the host, and DSH on your phone and your desktop embeds
+it as a client. DSH Shell is built on DeepSeek Harness and is not an official DeepSeek product.
 
 ## Platforms
 
