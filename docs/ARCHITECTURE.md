@@ -1,0 +1,182 @@
+# link.xshell Architecture
+
+link.xshell is a package that apps embed to connect a person's devices. A pure Rust crate, `link-core`, does all the
+connecting; `xshell-link`, an nshm around it, gives it to [NSH](https://nsh.dev) apps as a TSX API and a connection UI.
+The only thing we run is a relay. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
+
+The [design pages](design/README.md) are upstream of this file: what link does, and how it behaves on the wire, is
+decided there; this file says how the code is organised. There is no code yet, so everything here describes the
+structure the first code takes. What has been verified and what still waits for measurement is in
+[design/evidence.md](design/evidence.md).
+
+## Stack
+
+**Language**: Rust for everything that connects; TSX only for the connection UI and the sample client\
+_Avoid_: connection logic in TSX, a Node binding, Swift or Kotlin bindings of iroh
+
+**Transport**: [iroh](https://github.com/n0-computer/iroh) 1.x, used directly\
+_Avoid_: a transport trait of our own over it ([decision 0015](decisions/0015-iroh-without-a-wrapper.md)), an HTTP proxy
+
+**Async runtime**: Tokio, the one iroh and NSH both run on\
+_Avoid_: a runtime of link's own inside an app that has one
+
+**App package**: a Rust nshm, installed with `nsh add github:appxshell/link`, later `nsh add xshell-link`\
+_Avoid_: npm packages, a sidecar process, a standalone link program
+
+**Interface**: ui.xshell components\
+_Avoid_: controls written here
+
+**Relay**: upstream `iroh-relay`, configured in `deploy/` and run by us as Link Relay\
+_Avoid_: relay code in this repository, anything app-specific on it
+
+**Rust version**: latest stable. `link-core` declares iroh's minimum as its `rust-version`, `xshell-link` declares NSH's
+
+## Modules
+
+| Module        | Where               | What it is             | Owns                                                                                                            |
+| ------------- | ------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| link-core     | `crates/link-core/` | Rust library           | Identity, roster, pairing, control protocol, connections and streams, the host role and the client role         |
+| xshell-link   | the repository root | Rust nshm with TSX     | The TSX API over link-core, which app code may use which ALPN, following the app's lifecycle, the connection UI |
+| sample host   | `examples/host/`    | Rust program           | A headless host on link-core alone: prints the pairing QR code and short code, answers messages                 |
+| sample client | `examples/client/`  | NSH app                | The smallest client on xshell-link, installed by path as an app installs it                                     |
+| Link Relay    | `deploy/`           | Docker Compose, config | How the relay and the optional discovery service are deployed, for us and for anyone hosting their own          |
+| website       | `website/`          | Astro site             | link.xshell.app: what link is, and the self-hosting guide, in English and Chinese                               |
+
+Who uses what:
+
+```mermaid
+flowchart TD
+  server["An app's server, in Rust<br/>(headless Linux, Docker, desktop)"] --> core
+  app["An NSH app<br/>(phone, desktop)"] --> nshm
+  client["examples/client"] --> nshm
+  host["examples/host"] --> core
+  nshm["xshell-link<br/>TSX API and connection UI"] --> core["link-core"]
+  nshm --> ui["ui.xshell"]
+  nshm --> nsh["NSH"]
+  core --> iroh["iroh"]
+  core -. connects through .-> relay["Link Relay, or any iroh relay"]
+```
+
+- `link-core` depends on nothing in this repository, nor on NSH or ui.xshell. A Rust program embeds it with
+  `link-core = { git = "https://github.com/appxshell/link" }`.
+- `xshell-link` holds no connection logic. If a Rust host would need it too, it belongs in `link-core`.
+- link depends on ui.xshell; ui.xshell never depends on link.
+- Nothing imports `examples/`. The examples use only what an app can: public interfaces, no internal path.
+- No module names an app. What an app does with a device (its protocol, permissions, push) stays in the app.
+
+## Layout
+
+```
+Cargo.toml                    package xshell-link, and the workspace: crates/*, examples/host
+nsh.json                      the nshm's TSX exports (xshell-link/ui) and its dependency on xshell-ui
+package.json                  pins Bun, turns on the git hook, lists website/ as the workspace member
+Makefile                      check, fix, test
+src/                          xshell-link in Rust
+  lib.rs                      the #[native_module("xshell-link")] entry, nothing else
+  link/                       the Link module: roles, streams and events as TSX sees them
+  access/                     which app or signed package may use which ALPN
+  lifecycle/                  pausing and resuming with the app; key storage on Android
+ui/                           the connection UI in TSX, one folder per component
+  pair-device/                PairDevice
+  host-list/                  HostList
+  link-status/                LinkStatus
+nsh-api/                      generated: xshell-link's API record (nsh compat record)
+crates/link-core/src/
+  host/                       the host role: accepts, checks the roster, hands streams to the app
+  client/                     the client role: joined hosts, connecting, reconnecting
+  pairing/                    invitations: ticket, one-time secret, short code
+  control/                    the control protocol: presence, goodbye, device details, management requests
+  roster/                     a host's trusted devices, and the file they live in
+  connection/                 the iroh endpoint, ALPNs, relay list, streams, paths
+  identity/                   the app's key and where it is stored
+examples/host/                sample host
+examples/client/              sample client
+deploy/                       compose file and configuration for the relay and the discovery service
+docs/                         this file, GLOSSARY, design/, decisions/, specs/, later reference/
+website/                      link.xshell.app
+skills/appxshell-link/        the skill for agents using link, generated in part from docs/reference/
+```
+
+- The nshm is the root package because `nsh add github:appxshell/link` reads the `Cargo.toml` and `nsh.json` at the
+  repository's root and nowhere else ([decision 0014](decisions/0014-nshm-at-the-repository-root.md)).
+- The connection UI is imported from `xshell-link/ui`, not `xshell-link`: NSH refuses a TSX export with the same
+  specifier as the Rust module.
+- A folder is created when it gets its first file. A new top-level folder is added here first.
+- No catch-all folders. A helper two modules of `link-core` need means a missing concept; name it in the glossary.
+
+## Inside link-core
+
+```mermaid
+flowchart TD
+  host --> pairing
+  host --> control
+  host --> roster
+  client --> pairing
+  client --> control
+  pairing --> connection
+  control --> connection
+  roster --> identity
+  connection --> identity
+```
+
+- `host` and `client` are the two public entries, and never import each other. A program may use both.
+- `pairing` and `control` speak their protocols and return results. They don't write the roster: `host` does, after
+  asking its management policy.
+- `connection` is the only module that creates an iroh endpoint. Every incoming connection passes `host`'s roster check
+  before a stream reaches the app; only the pairing ALPN skips it.
+- `roster` is the only module that touches the roster file, and only the running host opens it. A host's own command
+  line asks the running host.
+- No module reads environment variables or picks a folder. The embedding program passes the key store, the state
+  folder, the relay list and the ALPNs it accepts.
+
+## Seams
+
+**Key store** (`identity`): where the app's secret key is kept\
+_Adapters_: the system keychain, a file only the user can read, a key the embedding program supplies (systemd
+credentials, a Docker secret, Android)
+
+**Management policy** (`host`): whether a paired device may add, rename or revoke devices\
+_Adapters_: allow all (the default), the embedding program's callback
+
+There is no transport seam. Tests run real iroh endpoints in one process, directly and through iroh's in-process test
+relay, so nothing would vary across one.
+
+## Versions
+
+- The version is written once, in `[workspace.package]` of the root `Cargo.toml`. `link-core` and `xshell-link` take it
+  from there and are released together, under one tag `vX.Y.Z`; `nsh.json` states none.
+- iroh's stream types are part of `link-core`'s interface, so `link-core` re-exports `iroh`, and a new major version of
+  iroh is a breaking release of link.
+- An ALPN ends in its protocol's version (`xshell/link/ctl/1`). A change old peers can't read takes the next number,
+  and a host accepts both while apps in the field still use the old one.
+- Link Relay runs the same iroh 1.x minor version as the current release of link.
+
+## Checks
+
+`make check`, `make fix` and `make test` are the entry points; CI runs `check` and `test` on every pull request, on
+macOS, Windows and Linux, and cross-compiles for iOS and Android.
+
+| Check                | Fails on                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| Format and lint      | `cargo fmt`, Clippy warnings, `bun fmt`, `bun lint`                                                     |
+| NSH                  | `nsh check` on the sample client, which checks the TSX API and the connection UI as an app uses them    |
+| Dependency direction | An NSH or ui.xshell crate anywhere in `link-core`'s dependency tree; an app's name in any module        |
+| Layout               | A top-level folder that Layout above doesn't list                                                       |
+| Public interface     | A break in xshell-link's API without a breaking version (`nsh compat check`), from the first release on |
+
+Tests go through the public entries: a host and a client in one process, over a direct path and over a test relay.
+Pairing, revocation and presence are tested there, not module by module. What needs real devices and networks is
+walked by hand and recorded in [design/evidence.md](design/evidence.md).
+
+## Milestones
+
+| Milestone                | Work                                                                                                                                                                                                                                                         | Done when                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| M0a Technical check      | On a branch, try the riskiest parts first: iroh inside an nshm on macOS, iOS and Android; two processes on one computer; the Singapore relay from homes and mobile networks                                                                                  | Every row to measure in [evidence](design/evidence.md#to-measure-in-m0a) has a runnable example and a result written back |
+| M0 First connection      | `link-core` and `xshell-link` with both roles, the two examples, one relay in Singapore under `link.xshell.app`                                                                                                                                              | The criteria in [its spec](specs/2026-12-22-first-connection.md) pass                                                     |
+| M1 Ready for others      | The first app (DSH Shell) connects through link; the connection UI; local network discovery and our own discovery service; `deploy/` with a self-hosting guide in both languages; a second relay region if users' locations call for it                      | DSH on a phone completes a conversation through link; someone who didn't build it hosts a relay from the guide alone      |
+| M2 More apps, more kinds | File transfer with iroh-blobs; the browser as best effort, if iroh's wasm build runs inside NSH's web runtime; apps of one family sharing an identity, if repeated pairing proves a burden; an Android foreground service where an app needs background work | Set when M1 is done                                                                                                       |
+
+M0a may change this file: what doesn't work there is changed here before M0 is built. What M0 needs from outside the
+repository (a server, domain names, devices and networks) is in [design/relay.md](design/relay.md#what-it-needs) and
+[design/evidence.md](design/evidence.md#devices-and-networks).

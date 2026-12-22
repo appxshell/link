@@ -1,0 +1,72 @@
+# Relay
+
+A relay introduces two devices and forwards their encrypted data when no direct path opens. **Link Relay** is the public
+one we run: upstream [`iroh-relay`](https://github.com/n0-computer/iroh/tree/main/iroh-relay) with the configuration in
+`deploy/`. There is no relay code of ours, and it knows nothing about any app.
+
+## Ways to run
+
+| Way           | What it takes                                                                                                             | For                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Default       | Nothing: link's relay list holds our relay in Singapore                                                                   | Most people                                                                  |
+| Host your own | The Docker Compose file in `deploy/`: the relay, and the discovery service if wanted. Then change the app's relay setting | People with a server, teams, anyone who wants to keep metadata to themselves |
+
+There is no relay built into a host: link has no program of its own to carry one
+([0001](../decisions/0001-package-not-program.md)).
+
+link doesn't send push notifications. Hosting your own Link Relay changes only the relay used for connections, and
+doesn't affect an app's own push notifications. The self-hosting guide says this in both languages.
+
+## Our relay
+
+- **Where**: Singapore, one server, because most users are in Singapore and Southeast Asia. A second region is decided
+  by where users turn out to be; Tokyo and Jakarta are the candidates.
+- **Open to everyone, with a rate limit on each connection.** Without accounts there is no reliable way to tell clients
+  apart, and what passes is encrypted; the risk is wasted traffic. The limit starts low and is adjusted from
+  monitoring.
+- **n0's public relays** are listed as a fallback during development only. n0 says they are for development and hobby
+  use. A released link lists only ours, and people can add others
+  ([0007](../decisions/0007-one-open-relay.md)).
+- **An app's own push relay may share the server** and its monitoring. It is that app's code, deployed separately; Link
+  Relay stays free of it, so self-hosters get a plain relay ([0013](../decisions/0013-no-push.md)).
+
+## Running it
+
+| Topic       | Setting                                                                                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Program     | The Docker image `n0computer/iroh-relay` or a release binary, at the same iroh 1.x minor version as link. Version 1.6 brought relay protocol v3, so both sides move together                               |
+| Ports       | TCP 80 (HTTP and certificate requests), TCP 443 (HTTPS and relaying over WebSocket), UDP 7842 (telling a device its public address, which opening a direct path relies on). Metrics on 9090, internal only |
+| Certificate | `cert_mode = "LetsEncrypt"` requests and renews it; it needs the domain pointed at the server and a contact address                                                                                        |
+| Health      | `https://<relay domain>/healthz`                                                                                                                                                                           |
+| Rate limit  | `[limits.client.rx]` `bytes_per_second`; upstream has none by default, and ours must set it                                                                                                                |
+| Access      | Everyone, on ours. Your own can require a shared token (`access.shared_token`) or list identities (`access.allowlist`)                                                                                     |
+| Monitoring  | The relay's Prometheus metrics: at least connections and bytes forwarded. These are the server's own numbers, not telemetry from apps                                                                      |
+
+## Discovery
+
+From M1, `deploy/` also offers `iroh-dns-server`: devices publish where they are, signed with their key, and others look
+it up over DNS or HTTPS. Ours is `dns.link.xshell.app`. It is optional; without it, link works as described in
+[Finding a host again](connections.md#finding-a-host-again).
+
+## What it needs
+
+For M0, all of it outside this repository, and the server is the only part that costs money:
+
+- A server in Singapore with a public IPv4 address, preferably IPv6 too, that allows UDP and opens the ports above. A
+  relay is light and keeps no state; 2 cores and 2 to 4 GB is enough to start.
+- Names under `link.xshell.app`: `relay-sg.link.xshell.app` for the relay, `dns.link.xshell.app` for discovery in M1
+  (which needs an NS delegation), and `link.xshell.app` for the website.
+- A shared contact address for certificates.
+
+Later: a crates.io account to publish `link-core` and `xshell-link` (M1), and an image of our own on GitHub's container
+registry, only if the upstream image with mounted configuration stops being enough.
+
+## Cost
+
+An estimate; no provider's price has been checked. The server is small, and bandwidth decides the bill: Singapore's
+costs more than in the US or Europe, so compare included traffic and the price beyond it. Only relayed traffic counts.
+n0 says about 95% of data goes direct. Browsers, once supported, will always be relayed. Text conversations are light;
+file transfer needs a new estimate.
+
+For comparison, n0 hosts relays at 199 USD per region a month with 250 GB included and 0.09 USD per GB after that (read
+2026-12-18), which bounds what running our own is worth.

@@ -1,0 +1,84 @@
+# Connections
+
+What runs between a host and its devices once they know each other.
+
+## Protocols
+
+Each embedding app has one iroh endpoint. Connections are sorted by ALPN:
+
+| ALPN                 | For                                                                         | Who listens      |
+| -------------------- | --------------------------------------------------------------------------- | ---------------- |
+| `xshell/link/pair/1` | Pairing                                                                     | link, as host    |
+| `xshell/link/ctl/1`  | Control protocol: presence, goodbyes, device details, addresses, management | link, as host    |
+| `xshell/<app>/<n>`   | The app's own protocol, version `n`, such as `xshell/dsh/1`                 | The app, as host |
+
+`xshell/link/` is link's; a host can't register an ALPN under it. Apps' prefixes keep them apart.
+
+A connection from an identity that isn't on the roster is closed before anything else happens, except on the pairing
+ALPN. A connection that passes hands the app the device's identity and roster name with every stream. Host and app are
+one process, so no other program on the computer can pretend to be a device.
+
+## Streams
+
+An app has two ways to talk, and link adds no protocol of its own on top of either:
+
+- **Request**: one stream, bytes there and bytes back.
+- **Two-way stream**: open as long as both want it. One-way streams exist too, on the Rust side.
+
+A host can also open streams to a connected device. link doesn't proxy HTTP
+([0005](../decisions/0005-app-protocols-on-streams.md)), and lending a host's local port to a device is not in the first
+version.
+
+How streams share a connection. The numbers are defaults read in the source of iroh 1.7 and noq 1.7, not measurements:
+
+| Topic        | Behaviour                                                                                                                                                          | What to do                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Number       | Each side may have 100 two-way and 100 one-way streams open towards the other; opening more waits, and isn't an error. Up to 2^62 over a connection's life         | A host with many devices can lower it: worst-case memory is about open streams × each stream's window |
+| Slow readers | Each stream has its own receive window, 1.25 MB, so a slow reader holds up only its stream. The connection's receive window has no limit; its send window is 10 MB | Nothing                                                                                               |
+| Priority     | The sender gives a stream a priority; higher always goes first, equals take turns. It orders only what that side sends                                             | Both roles expose it. Long-lived sync streams high, file streams low                                  |
+| On a relay   | All streams share one TCP connection to the relay: a lost packet holds up all of them, whatever their priority, and so does the relay's rate limit                 | At most one or two heavy streams per device at a time                                                 |
+| Chunks       | A stream is a flow of bytes; an app's chunk size matters only for resuming                                                                                         | Choose it for resuming                                                                                |
+| Which path   | A connection lists its paths, each with whether it is relayed, whether it is in use and its round-trip time, and reports changes                                   | Show it to people                                                                                     |
+
+## Presence
+
+- A host says goodbye to connected devices before it stops or the computer sleeps, so they see it offline at once.
+- When a host vanishes without a goodbye, devices notice by silence. The target is 10 to 15 seconds.
+- iroh's defaults alone don't reach that on a relayed path: it sends a keep-alive every 5 seconds and gives up on a
+  direct path after 15, but on a relayed path only after 30, to survive the relay reconnecting. So link needs a shorter
+  check of its own over the control protocol. M0a settles its timing.
+- "Offline" means only that the host can't be reached. link can't tell a computer that is off from a program that isn't
+  running.
+
+## Finding a host again
+
+The first version uses no discovery service. The ticket carries the host's relay URL; when the host's address changes,
+its devices learn the new one over the control protocol and keep it in their joined hosts. This misses one case: a
+device away for so long that the host has meanwhile changed relay.
+
+M1 closes it with two additions: mDNS, to find a host on the same network with no setup, and our own `iroh-dns-server`
+(at `dns.link.xshell.app`), which a self-hoster can also run. See [Relay](relay.md#discovery).
+
+The relay list ships with ours and can be replaced. iroh measures the relays and settles on the nearest, so adding a
+region needs no change in link's code, only in the list.
+
+## Platforms
+
+| Platform               | How link runs                                                            | Limits                                                                                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS, Windows, Linux  | `xshell-link` linked into the app; `link-core` linked into its server    | A host is offline while its program isn't running                                                                                                           |
+| Headless Linux, Docker | `link-core` alone, without NSH, kept running by systemd or the container | Paired and managed from other devices                                                                                                                       |
+| iOS                    | `xshell-link` linked into the app                                        | The system suspends the network soon after the app leaves the screen, so it connects in the foreground only. It is not a VPN and needs no Network Extension |
+| Android                | `xshell-link` linked into the app                                        | Foreground only at first; staying connected in the background needs a foreground service and its notification                                               |
+| Browser                | Not before M2, as best effort                                            | Relayed paths only. Whether iroh's wasm build runs inside NSH's single-threaded web runtime is unknown                                                      |
+
+On phones, `xshell-link` follows the app's lifecycle: it lets go when the app leaves the screen and reconnects when it
+returns.
+
+Two things about NSH matter here:
+
+- **NSH's network permissions don't cover link.** `capabilities.network` checks `fetch`, WebSocket and `net.connect`;
+  iroh opens its own UDP sockets. So `xshell-link` checks for itself which app, or which signed package, may use which
+  ALPN.
+- **A signed package can only call what its host app already links.** An app that will be delivered as a signed package
+  needs `xshell-link` in the host app in advance.

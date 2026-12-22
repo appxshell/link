@@ -1,0 +1,24 @@
+# Security
+
+iroh encrypts and proves who is at the other end; link decides who gets in; the app decides what they may do. A relay
+can't read anything, but anyone who learns an identity can try to connect to it, so the roster check comes before
+everything.
+
+| Threat                                             | Answer                                                                                                                                                                                                                                                  | Whose job                       |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Eavesdropping or tampering, at a relay or anywhere | QUIC with TLS 1.3 between the two devices, each proving its key; from iroh 1.7, hybrid post-quantum key exchange by default                                                                                                                             | iroh                            |
+| A relay sees metadata                              | It sees both IP addresses, both identities, when they connect and how much they send. We say so, and anyone who minds can host their own                                                                                                                | Documentation                   |
+| A stranger connects                                | Every ALPN checks the roster first and closes the connection. Only pairing is open, and it needs a one-time secret                                                                                                                                      | link                            |
+| A host exposed to the internet                     | A host opens no port of its own; everything arrives through link. A device's identity is handed over inside the process, not through a local socket another program could reach                                                                         | link                            |
+| An invitation is seen or guessed                   | The QR code's secret works once and expires in minutes. The short code is checked with a PAKE and voided after a few wrong tries                                                                                                                        | link                            |
+| A lost device                                      | Revoke it on another device: its connections close at once and the app is told to delete its data. Its key is in system key storage. In the first version any paired device can manage devices, so whoever holds an unlocked phone can too: revoke soon | link, and the person            |
+| A headless host's key file is read                 | Only the user can read it, and the host refuses to start if others could. Someone who has it can pose as the host, but can't decrypt past traffic, thanks to TLS 1.3's forward secrecy. Encrypting the file comes later                                 | link                            |
+| A device does more than it should inside an app    | The host's app decides, by the identity link hands it                                                                                                                                                                                                   | The app                         |
+| App code uses link without permission              | `xshell-link` checks which app or signed package may use which ALPN, since NSH's network permissions don't cover it                                                                                                                                     | link                            |
+| The public relay is abused                         | A rate limit per connection, traffic monitoring, and blocking addresses when needed                                                                                                                                                                     | Link Relay's operation          |
+| Tracking                                           | No telemetry in the package or the relay, and our relay is only a default                                                                                                                                                                               | A constraint of this repository |
+
+A host's roster is its own. Breaking into one host exposes that host's devices, not those of another app on the same
+computer.
+
+Report a vulnerability as [SECURITY](https://github.com/appxshell/.github/blob/main/SECURITY.md) says.
