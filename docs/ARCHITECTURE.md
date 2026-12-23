@@ -5,9 +5,9 @@ connecting; `xshell-link`, an nshm around it, gives it to [NSH](https://nsh.dev)
 The only thing we run is a relay. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
 
 The [design pages](design/README.md) are upstream of this file: what link does, and how it behaves on the wire, is
-decided there; this file says how the code is organised. There is no code yet, so everything here describes the
-structure the first code takes. What has been verified and what still waits for measurement is in
-[design/evidence.md](design/evidence.md).
+decided there; this file says how the code is organised. The code is a skeleton so far: a module, folder or file below
+that isn't in the repository yet is where that code will go. What has been verified and what still waits for
+measurement is in [design/evidence.md](design/evidence.md).
 
 ## Stack
 
@@ -69,8 +69,8 @@ flowchart TD
 ```
 Cargo.toml                    package xshell-link, and the workspace: crates/*, examples/host
 nsh.json                      the nshm's TSX exports (xshell-link/ui) and its dependency on xshell-ui
-package.json                  pins Bun, turns on the git hook, lists website/ as the workspace member
-Makefile                      check, fix, test
+package.json                  pins Bun and the NSH CLI, turns on the git hook, lists website/ as the workspace member
+Makefile                      check, fix, test; check-target compiles both crates for a phone
 src/                          xshell-link in Rust
   lib.rs                      the #[native_module("xshell-link")] entry, nothing else
   link/                       the Link module: roles, streams and events as TSX sees them
@@ -92,6 +92,7 @@ crates/link-core/src/
 examples/host/                sample host
 examples/client/              sample client
 deploy/                       compose file and configuration for the relay and the discovery service
+tools/                        gate.ts: the checks below that no other tool judges
 docs/                         this file, GLOSSARY, design/, decisions/, specs/, later reference/
 website/                      link.xshell.app
 skills/appxshell-link/        the skill for agents using link, generated in part from docs/reference/
@@ -102,6 +103,7 @@ skills/appxshell-link/        the skill for agents using link, generated in part
 - The connection UI is imported from `xshell-link/ui`, not `xshell-link`: NSH refuses a TSX export with the same
   specifier as the Rust module.
 - A folder is created when it gets its first file. A new top-level folder is added here first.
+- `nsh.json` arrives with the connection UI. Until then the root's `Cargo.toml` says all that NSH needs.
 - No catch-all folders. A helper two modules of `link-core` need means a missing concept; name it in the glossary.
 
 ## Inside link-core
@@ -163,6 +165,8 @@ macOS, Windows and Linux, and cross-compiles for iOS and Android.
 | Dependency direction | An NSH or ui.xshell crate anywhere in `link-core`'s dependency tree; an app's name in any module        |
 | Layout               | A top-level folder that Layout above doesn't list                                                       |
 | Public interface     | A break in xshell-link's API without a breaking version (`nsh compat check`), from the first release on |
+
+`nsh compat` is on NSH's main branch and not in 0.10.1; the first release needs the NSH version that brings it.
 
 Tests go through the public entries: a host and a client in one process, over a direct path and over a test relay.
 Pairing, revocation and presence are tested there, not module by module. What needs real devices and networks is

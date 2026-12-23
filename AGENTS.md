@@ -2,14 +2,23 @@
 
 link.xshell: App X Shell's device-to-device connections, built on iroh (link.xshell.app): direct connections first, a
 relay as fallback, self-hostable. It is a platform-layer package that apps embed, not an app. The design is settled and
-in `docs/`; there is no code yet.
+in `docs/`; the code is a skeleton that builds and connects nothing yet.
 
 Before changing anything, load the organization's skills: `bunx skills add appxshell/skills` (and `bunx skills add longbridge/nsh` for NSH work). They teach how to work at each stage. The rules (branches, commits, pull requests, languages, releases, names) are written only in [CONTRIBUTING](https://github.com/appxshell/.github/blob/main/CONTRIBUTING.md); this file adds only what is particular to this repository.
 
 ## Commands
 
-None yet. When code arrives, `make check`, `make fix` and `make test` are the entry points, as Checks in
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#checks) describes, and this section lists them.
+They need Rust (rustup installs the toolchain `rust-toolchain.toml` names), Bun 1.5 or later, and the NSH CLI at the
+version in `package.json` under `engines.nsh`.
+
+- `bun install --frozen-lockfile`: once per clone. It also turns on the pre-commit hook, which fixes lint and formats
+  staged files.
+- `make check`: formatting, lint and types in Rust and TypeScript, the sample client as NSH checks an app, and
+  `tools/gate.ts`. Reads only. In a new clone run it before the first commit: it generates the types that lint needs.
+- `make fix`: rewrites what `check` reports, where a tool can.
+- `make test`: the Rust tests, the gate's own, and the sample client headless.
+- `make check-target TARGET=<Rust target>`: whether both crates compile for a phone. CI runs it for iOS and Android.
+- `nsh run examples/client`: opens the sample client.
 
 ## Working here
 

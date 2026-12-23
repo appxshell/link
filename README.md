@@ -8,7 +8,8 @@ Device-to-device connections for App X Shell apps, built on [iroh](https://githu
 connections first, a relay as fallback, and you can host the relay yourself. link is not an app: it is a package that
 apps embed. Website: link.xshell.app.
 
-There is no code yet. The design is settled and written down in [Design docs](#design-docs).
+The code is an empty skeleton so far: it builds, and connects nothing yet. The design is settled and written down in
+[Design docs](#design-docs).
 
 ## How it works
 
