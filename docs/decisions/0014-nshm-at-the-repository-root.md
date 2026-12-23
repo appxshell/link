@@ -29,7 +29,7 @@ repository.
 - One crate with NSH behind a feature: feature flags would guard what a separate crate guarantees, and a server would
   see TSX concerns in its interface.
 
-## Still to check
+## Checked
 
-An actual `nsh add github:` into an empty app, the first thing done when the structure is set up. This record rests on
-reading the source.
+This record first rested on reading the source. On 2026-12-23 `nsh add github:appxshell/link` was run with NSH 0.10.1 on
+Linux: it installs from the root, and the app checks and tests with it ([Evidence](../design/evidence.md)).
