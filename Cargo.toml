@@ -1,0 +1,37 @@
+[workspace]
+members = ["crates/*", "examples/host"]
+
+[workspace.package]
+# The one place link's version is written: xshell-link and link-core share it.
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/appxshell/link"
+
+[workspace.dependencies]
+iroh = "1.7"
+link-core = { path = "crates/link-core", version = "0.0.0" }
+nsh-core = "0.10.1"
+tokio = "1"
+
+[package]
+name = "xshell-link"
+description = "Connects a person's devices from inside NSH apps: link.xshell's TSX API and connection UI over link-core."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["nshm", "nsh", "p2p", "iroh", "pairing"]
+# NSH's minimum.
+rust-version = "1.97"
+
+[dependencies]
+link-core.workspace = true
+nsh-core.workspace = true
+
+[lints]
+workspace = true
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
