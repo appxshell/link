@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "xshell-link",
+      "version": "0.0.0",
+      "path": "../..",
+      "module": "xshell-link"
+    }
+  ]
+}

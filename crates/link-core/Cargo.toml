@@ -1,0 +1,18 @@
+[package]
+name = "link-core"
+description = "Connects a person's devices directly, or through a relay: identity, pairing, streams and presence, on iroh."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+# Iroh's minimum, not NSH's: a server embeds this crate without NSH.
+rust-version = "1.91"
+
+[dependencies]
+iroh.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true
