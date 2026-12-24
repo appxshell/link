@@ -19,8 +19,9 @@ The code is an empty skeleton so far: it builds, and connects nothing yet. The d
   to the app.
 - **No accounts.** Each app that embeds link has its own key pair, kept in the system keychain, or on a server without
   one, in a file only its user can read. Its public key is its identity, so two apps on one computer are two identities.
-- **Pairing.** The host shows a QR code and a device scans it to join; a host without a screen prints it in the
-  terminal, with a six-digit short code beside it. Pairing is per app: with DSH and another shell on one computer, your
+- **Pairing.** The host shows a QR code, and scanning it with the phone's camera opens the app to join. A host without a
+  screen prints it in the terminal, with the same link as text to paste on a computer. A short code to type comes
+  later. Pairing is per app: with DSH and another shell on one computer, your
   phone pairs with each.
 - **Managing devices.** Paired devices can invite, rename and revoke devices. Revoking one ends its connections at once.
 - **Your app's own protocol.** Each app runs its own protocol over link's streams: request and response, or a

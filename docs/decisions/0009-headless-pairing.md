@@ -22,6 +22,8 @@ guess, so the code must never be sent or tested offline; a PAKE gives an attacke
 - A longer code sent as it is: tedious to type, and still open to whoever sits in between.
 - A web page served by the host for management: a port to open and guard.
 
-## Still to settle
+## Settled later
 
-How a device that has only the short code finds the host. See [Evidence](../design/evidence.md#still-open).
+On 2026-12-24: how a device that has only the short code finds the host, which moves the short code to M1
+([0017](0017-short-code-through-discovery.md)). Until then a headless host prints a link beside the QR code
+([0016](0016-pairing-link.md)).

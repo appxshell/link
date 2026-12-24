@@ -33,3 +33,7 @@ any code. This table says where each one lives now.
 
 Two records came from laying out the repository, not from the plan:
 [0014](0014-nshm-at-the-repository-root.md) and [0015](0015-iroh-without-a-wrapper.md).
+
+Two more, on 2026-12-24, settle what the plan had left open about pairing:
+[0016](0016-pairing-link.md) and [0017](0017-short-code-through-discovery.md). The second moves the short code of
+decision 17 to M1.

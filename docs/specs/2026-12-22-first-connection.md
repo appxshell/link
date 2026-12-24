@@ -1,6 +1,7 @@
 # First connection
 
-2026-12-22. Draft: two questions below are open. This is milestone M0 in [ARCHITECTURE](../ARCHITECTURE.md#milestones).
+2026-12-22. Its two open questions were settled on 2026-12-24 (below). This is milestone M0 in
+[ARCHITECTURE](../ARCHITECTURE.md#milestones).
 
 ## Why
 
@@ -17,15 +18,15 @@ The sample host needs no screen and runs on Linux and in Docker.
 ## Out of scope
 
 - The connection UI (M1); the sample client has only what it needs to show the criteria
-- Discovery: mDNS and our own discovery service (M1)
+- Discovery: mDNS and our own discovery service (M1), and pairing by short code, which needs it
 - DSH Shell, or any other app
 - The browser, file transfer, staying connected in the background, push
 - A self-hosting guide
 
 ## Acceptance criteria
 
-- [ ] **A phone owner** starts the sample host in a terminal, scans its QR code with the sample client, and **sees** the
-      computer in the list, online. _(manual, iOS and Android)_
+- [ ] **A phone owner** starts the sample host in a terminal, scans its QR code with the phone's own camera, agrees to
+      join in the sample client, and **sees** the computer in the list, online. _(manual, iOS and Android)_
   - Example: the host is named "Home computer" → the list shows "Sample · Home computer, online"
 - [ ] **A phone owner** turns Wi-Fi off, sends a message over mobile data, and **sees** the host's answer. _(manual, iOS
       and Android; automated over a test relay)_
@@ -47,15 +48,26 @@ The sample host needs no screen and runs on Linux and in Docker.
       can't reconnect. _(automated)_
 - [ ] **A stranger who knows the host's identity** connects without being on the roster, and **sees** the connection
       closed before any message is read. _(automated)_
-- [ ] **A person with only the short code** types it on a device that can find the host, and **sees** the computer in the
-      list; after a few wrong tries the code stops working. _(automated)_
-  - Example: "482 913" → paired; five wrong codes → "This code is no longer valid. Make a new one on the computer"
+- [ ] **A computer owner** copies the link the sample host prints, pastes it into the sample client on another computer,
+      and **sees** the host in the list. _(automated)_
+  - Example: a server reached over SSH prints the link → pasted on a laptop → "Sample · Home server, online"
+- [ ] **A phone owner without the sample client** scans the QR code and **sees** a page that says which app to install.
+      _(manual, iOS and Android)_
+- [ ] **A person who opens a pairing link someone sent them** is asked before joining, declines, and **sees** no new host
+      in the list. _(automated)_
 - [ ] **A server owner** whose key file others can read starts the host and **sees** it refuse. _(automated)_
   - Example: mode 644 → "The key file can be read by other users. Set its mode to 600"
 
+## Changes
+
+2026-12-24, settling the two questions this spec opened with:
+
+- How a device with only the short code finds the host: through the discovery service, so the short code moves to M1
+  ([0017](../decisions/0017-short-code-through-discovery.md)). Its criterion left this spec; pasting the link came in.
+- How a phone scans the QR code: with its own camera, which opens the app through a web link
+  ([0016](../decisions/0016-pairing-link.md)). Whether every Android camera does is measured in M0a; where one doesn't,
+  the page brings the person on into the app.
+
 ## Open questions
 
-- How does a device with only the short code find the host? If it waits for mDNS, that criterion moves to M1.
-- How does a phone scan the QR code, in the app or with its own camera?
-
-Both have a recommendation in [Evidence](../design/evidence.md#still-open).
+None.

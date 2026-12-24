@@ -44,14 +44,21 @@ How a device gets onto a host's roster.
 _Avoid_: login, registration
 
 **Invitation**:
-A host's one-time offer to pair, good for a few minutes. It has two forms: a ticket and a short code.
+A host's one-time offer to pair, good for a few minutes. It is handed over as a pairing link or a short code.
 _Avoid_: pairing code
 
 **Ticket**:
-The form of an invitation shown as a QR code: the host's address and a one-time secret.
+What a device needs to use an invitation: the host's address and a one-time secret.
+
+**Pairing link**:
+A web link of the embedding app's own site that carries a ticket. Shown as a QR code to scan, and as text to paste.
+_Avoid_: deep link, pairing text
+
+**Pairing page**:
+The page a pairing link opens when the app doesn't.
 
 **Short code**:
-The form of an invitation a person types: six digits.
+The form of an invitation a person types: digits only.
 _Avoid_: PIN, password
 
 **Management request**:
@@ -103,7 +110,7 @@ The public relay App X Shell runs, and the deployment anyone can use to run thei
 The relays a device may use.
 
 **Discovery**:
-Finding a host whose address has changed.
+Finding a host whose address isn't known: one that has moved, or one a person has only a short code for.
 
 ### Interface
 
