@@ -166,7 +166,7 @@ macOS, Windows and Linux, and cross-compiles for iOS and Android.
 | Layout               | A top-level folder that Layout above doesn't list                                                       |
 | Public interface     | A break in xshell-link's API without a breaking version (`nsh compat check`), from the first release on |
 
-`nsh compat` is on NSH's main branch and not in 0.10.1; the first release needs the NSH version that brings it.
+`nsh compat` came with NSH 0.11.0. It is not part of `make check` until there is a release to compare with.
 
 Tests go through the public entries: a host and a client in one process, over a direct path and over a test relay.
 Pairing, revocation and presence are tested there, not module by module. What needs real devices and networks is
