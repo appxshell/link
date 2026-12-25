@@ -9,7 +9,9 @@ How a device gets a name, how a host comes to trust it, and how that trust ends.
 - Two apps on one computer are two identities.
 - The key is kept in the system's key storage: Keychain on macOS and iOS, Keystore on Android, DPAPI on Windows, Secret
   Service on Linux.
-- **Without a keychain** (headless Linux, Docker), the key is a file only the user can read: folder mode 700, file mode 600. With wider permissions, the host refuses to start. The embedding program can instead supply the key from systemd
+- **Without a keychain** (headless Linux, Docker), the key is a file only the user can read: folder mode 700,
+  file mode 600. With wider permissions, the host refuses to start. This is the one way built so far, with keys an app
+  supplies; the system's key storage waits for M0a. The embedding program can instead supply the key from systemd
   credentials or a Docker secret. In Docker the folder belongs on a persistent volume, or the host becomes a new identity
   and every device must pair again. Encrypting the file comes later
   ([0010](../decisions/0010-headless-key-storage.md)).
@@ -33,7 +35,9 @@ Each host keeps its own roster, and nothing else decides who may connect.
   start compares with the device list to drop what belongs to devices no longer there.
 - A device can be on many hosts' rosters: several computers, or several apps on one computer. Rosters are never merged
   or shared, so there is nothing to reconcile between hosts, and a compromised host affects only its own.
-- Only the running host reads and writes the roster file.
+- Only the running host reads and writes the roster file, and a second host on the same folder is refused. The file has
+  the key's protection: whoever could write it could add a device. Its format is in the
+  [reference](../reference/host.md#rosterjson).
 
 A client keeps the mirror image, its joined hosts: each host's identity, name and last known address.
 
