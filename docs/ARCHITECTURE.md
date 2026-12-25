@@ -87,9 +87,12 @@ crates/link-core/src/
   pairing/                    invitations: pairing link, ticket, one-time secret, later the short code
   control/                    the control protocol: presence, goodbye, device details, management requests
   roster/                     a host's trusted devices, and the file they live in
-  connection/                 the iroh endpoint, ALPNs, relay list, streams, paths
+  connection/                 the iroh endpoint, link's close codes, paths
   identity/                   the app's key and where it is stored
-  private_folder/             the state folder: closed to other users, one host at a time, files written whole
+  name/                       which names can be shown to people
+  start/                      why a role can't start
+  saved_list/                 a list that is the same in memory as in its file: the roster, the joined hosts
+  private_folder/             the state folder: closed to other users, one role at a time, files written whole
 examples/host/                sample host
 examples/client/              sample client
 deploy/                       compose file and configuration for the relay and the discovery service
@@ -116,21 +119,26 @@ flowchart TD
   host --> roster
   client --> pairing
   client --> control
-  pairing --> connection
-  control --> connection
-  connection --> identity
+  host --> connection
+  client --> connection
+  pairing --> roster
   host --> identity
-  roster --> private_folder
+  client --> identity
+  client --> saved_list
+  roster --> saved_list
+  saved_list --> private_folder
   identity --> private_folder
 ```
 
-- `host` and `client` are the two public entries, and never import each other. A program may use both.
+- `host` and `client` are the two public entries, and never import each other. A program may use both, each with a state
+  folder of its own.
 - `pairing` and `control` speak their protocols and return results. They don't write the roster: `host` does, after
   asking its management policy.
 - `connection` is the only module that creates an iroh endpoint. Every incoming connection passes `host`'s roster check
   before a stream reaches the app; only the pairing ALPN skips it.
-- `private_folder` is the only module that touches files. `roster` alone reads and writes the roster through it, and
-  only the running host has it open. A host's own command line asks the running host.
+- `private_folder` is the only module that touches files, on Tokio's blocking pool. `roster` alone changes the roster's
+  file and `client` that of the joined hosts, both as a `saved_list`, and only the running role has them open. A
+  host's own command line asks the running host.
 - No module reads environment variables or picks a folder. The embedding program passes the key store, the state
   folder, the relay list and the ALPNs it accepts.
 
@@ -172,8 +180,7 @@ macOS, Windows and Linux, and cross-compiles for iOS and Android.
 `nsh compat` came with NSH 0.11.0. It is not part of `make check` until there is a release to compare with.
 
 Tests go through the public entries: a host and a client in one process, over a direct path and over a test relay.
-Pairing, revocation and presence are tested there, not module by module. Until something pairs, a test that needs a
-paired device starts from a roster file. What needs real devices and networks is
+Pairing, revocation and presence are tested there, not module by module. What needs real devices and networks is
 walked by hand and recorded in [design/evidence.md](design/evidence.md).
 
 ## Milestones

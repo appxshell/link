@@ -7,27 +7,27 @@ Rust and TSX offer the same shape: start a role, pair, then requests and streams
 
 ## Host, in Rust
 
-What `link-core` gives a program that plays host. Its identity and roster exist, and are described in the
-[reference](../reference/host.md); the rest is a draft.
+What `link-core` gives a program that plays host. What is built is in the [reference](../reference/host.md): start and
+stop, invitations by link, devices, and accepting connections. The rest is a draft.
 
-| Group             | What it does                                                                                                                                                                                     |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Start and stop    | Start with a key store, a state folder, a relay list, the ALPNs to accept and the address of the app's pairing page, if it has one. Stopping says goodbye to connected devices, then disconnects |
-| Invitations       | Make one: the pairing link (the ticket alone without a pairing page), which is also the QR code's content, and when it expires; from M1 the short code. Cancel one                               |
-| Devices           | List, rename, revoke: built, in the [reference](../reference/host.md). Revoking also ends the device's connections, once there are any                                                           |
-| Events            | Paired, revoked, connected, disconnected, path changed between direct and relayed. Each carries the device's identity                                                                            |
-| Streams           | Accept and open two-way and one-way streams, each with the device at the other end. They are iroh's own stream types, so a host can set priority and stop or reset one                           |
-| Paths             | For one device: direct or relayed now, and the round-trip time                                                                                                                                   |
-| Management policy | An optional callback, asked before a paired device's request to invite, rename or revoke is carried out. Without it, all are allowed                                                             |
+| Group             | What it does                                                                                                                                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Start and stop    | Built. Stopping closes every connection; the goodbye before that comes with the control protocol                                                                                                            |
+| Invitations       | Built for the pairing link. From M1 the short code                                                                                                                                                          |
+| Devices           | Built: list, rename, revoke                                                                                                                                                                                 |
+| Events            | Paired, revoked, connected, disconnected, path changed between direct and relayed. Each carries the device's identity. So far an invitation tells when it is used, and a connection arrives with its device |
+| Streams           | Built: a device's connection is handed over whole, as iroh's own type, with the device it comes from. The host accepts and opens streams on it, sets their priority and stops or resets them                |
+| Paths             | For one device: direct or relayed now, and the round-trip time                                                                                                                                              |
+| Management policy | An optional callback, asked before a paired device's request to invite, rename or revoke is carried out. Without it, all are allowed                                                                        |
 
 Management requests from paired devices are handled inside `link-core`; a host implements nothing for them. A host's own
 command line goes through the running host to use these, and never edits the roster file.
 
 ## Client, in Rust
 
-The mirror image: start with a key store, state folder and relay list; join a host with a pairing link or ticket, and
-from M1 with a short code; list joined hosts with their presence and path; send a request; open and accept streams;
-forget a host.
+The mirror image, built as far as the [reference](../reference/client.md) says: start and stop, join a host with a
+pairing link or ticket, list joined hosts, connect to one, forget one. Still to come: their presence and path, and from
+M1 joining with a short code.
 
 ## TSX
 

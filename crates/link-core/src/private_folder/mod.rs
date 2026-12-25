@@ -1,7 +1,8 @@
-//! The state folder: one that only the user running the app can open, held by one host at a time.
+//! The state folder: one that only the user running the app can open, held by one host or client at a time.
 //!
-//! It holds the key and the roster. Whoever reads the first can pose as this device, and whoever writes the second can
-//! add a device that the host trusts, so both get the same protection, and nothing else in link touches files.
+//! It holds the key, and a host's roster or a client's joined hosts. Whoever reads the key can pose as this device, and
+//! whoever writes the roster can add a device that the host trusts, so all get the same protection, and nothing else in
+//! link touches files.
 
 use std::{
     fs::{self, File, TryLockError},
@@ -116,6 +117,19 @@ fn at(path: &Path) -> impl FnOnce(io::Error) -> PrivateFolderError {
     move |source| PrivateFolderError::Io {
         path: path.to_owned(),
         source,
+    }
+}
+
+/// Runs `work`, which reads or writes files, where it holds up no other task. It runs to its end even when nobody waits
+/// for this future any more.
+pub(crate) async fn blocking<R: Send + 'static>(work: impl FnOnce() -> R + Send + 'static) -> R {
+    match tokio::task::spawn_blocking(work).await {
+        Ok(result) => result,
+        Err(error) => match error.try_into_panic() {
+            Ok(panic) => std::panic::resume_unwind(panic),
+            // The runtime is shutting down, and drops this future too.
+            Err(_) => std::future::pending().await,
+        },
     }
 }
 

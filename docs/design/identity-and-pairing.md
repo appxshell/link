@@ -39,11 +39,13 @@ Each host keeps its own roster, and nothing else decides who may connect.
   the key's protection: whoever could write it could add a device. Its format is in the
   [reference](../reference/host.md#rosterjson).
 
-A client keeps the mirror image, its joined hosts: each host's identity, name and last known address.
+A client keeps the mirror image, its joined hosts: each host's identity, name and last known address, in the same kind of
+file ([format](../reference/client.md#hostsjson)).
 
 ## Pairing
 
-An invitation is made by the host, works once and expires after a few minutes.
+An invitation is made by the host, works once and expires after a few minutes, an hour at most. The host keeps it in
+memory, so a restart ends it.
 
 Whatever form it takes, the device connects on `xshell/link/pair/1` and proves it holds the invitation; the host then
 writes the device into its roster and uses the invitation up.
@@ -54,6 +56,8 @@ one-time secret. The host puts the ticket in a link to a page on the embedding a
 ```
 https://<the app's site>/pair#<ticket>
 ```
+
+The exact link, ticket and messages are in the [reference](../reference/pairing.md).
 
 One link serves two ways of handing it over ([0016](../decisions/0016-pairing-link.md)):
 

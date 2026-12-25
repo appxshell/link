@@ -4,7 +4,8 @@ What runs between a host and its devices once they know each other.
 
 ## Protocols
 
-Each embedding app has one iroh endpoint. Connections are sorted by ALPN:
+Each embedding app has one iroh endpoint for the role it plays. An app that plays both has two, and is two devices.
+Connections are sorted by ALPN:
 
 | ALPN                 | For                                                                         | Who listens      |
 | -------------------- | --------------------------------------------------------------------------- | ---------------- |
@@ -53,7 +54,8 @@ How streams share a connection. The numbers are defaults read in the source of i
 ## Finding a host again
 
 The first version uses no discovery service. The pairing link's ticket carries the host's relay URL; when the host's
-address changes, its devices learn the new one over the control protocol and keep it in their joined hosts. This misses
+address changes, its devices learn the new one over the control protocol and keep it in their joined hosts. Until the
+control protocol is built they keep the link's, which is enough as long as the host stays on its relay. This misses
 one case: a device away for so long that the host has meanwhile changed relay.
 
 M1 closes it with two additions: mDNS, to find a host on the same network with no setup, and our own `iroh-dns-server`

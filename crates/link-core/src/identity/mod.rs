@@ -1,7 +1,8 @@
 //! This device's identity: the secret key made on first start, and where it is kept.
 
-use std::{fmt::Write, path::PathBuf};
+use std::path::PathBuf;
 
+use data_encoding::HEXLOWER;
 use iroh::SecretKey;
 
 use crate::private_folder::{PrivateFolder, PrivateFolderError};
@@ -59,10 +60,5 @@ fn parse(bytes: &[u8]) -> Option<SecretKey> {
 }
 
 fn print(key: &SecretKey) -> String {
-    let mut text = String::with_capacity(65);
-    for byte in key.to_bytes() {
-        write!(text, "{byte:02x}").expect("writing to a String never fails");
-    }
-    text.push('\n');
-    text
+    HEXLOWER.encode(&key.to_bytes()) + "\n"
 }
