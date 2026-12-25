@@ -1,19 +1,20 @@
 # Host, in Rust
 
-`link_core::Host`. So far it has its identity and its roster; it doesn't pair or connect yet.
+`link_core::Host`.
 
 ## Usage
 
-For the always-on program that a person's devices will connect to. It keeps the secret key that makes the program the
-same device on every start, and the roster of the devices it trusts.
+For the always-on program that a person's devices connect to. It invites devices to pair, keeps the roster of those it
+trusts, and hands the program a connection only when it comes from one of them.
 
-Search terms: server, daemon, headless, trusted devices, device list, unpair, forget a device.
+Search terms: server, daemon, headless, pair, QR code, accept connections, trusted devices, device list, unpair, forget
+a device.
 
 ## When not to use
 
 | Need                                                  | Use instead                                                                                            |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Join a host and connect to it from another device     | The client, which doesn't exist yet: [Interfaces](../design/interfaces.md#client-in-rust)              |
+| Join a host and connect to it from another device     | [Client](client.md)                                                                                    |
 | Store permissions, push tokens or settings by device  | The app's own storage, keyed by `Device::id`                                                           |
 | Look at a running host's devices from another process | Ask the running program: a state folder has one host at a time, and its files are never edited by hand |
 
@@ -21,16 +22,33 @@ Search terms: server, daemon, headless, trusted devices, device list, unpair, fo
 
 ### Functions
 
-| Name                                  | Type                          | Description                                                                                                                                                                                     |
-| ------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Host::open(state_folder, key_store)` | `Result<Host, OpenError>`     | Opens the host that lives in the folder, or makes a new one there. Makes the folder when it is missing, and the key when the key store has none. The folder is held until the `Host` is dropped |
-| `Host::id()`                          | `EndpointId`                  | This host's identity                                                                                                                                                                            |
-| `Host::devices()`                     | `&[Device]`                   | The roster, the device that paired first at the front                                                                                                                                           |
-| `Host::rename(id, name)`              | `Result<(), ChangeError>`     | Changes a device's name. Drops the spaces around it; 1 to 64 characters are left, none a control character                                                                                      |
-| `Host::revoke(id)`                    | `Result<Device, ChangeError>` | Takes a device off the roster and returns what the roster knew of it, so the app can delete what it kept for the device                                                                         |
+| Name                     | Type                          | Description                                                                                                                                                                                                      |
+| ------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Host::start(config)`    | `Result<Host, StartError>`    | Starts the host that lives in the state folder, or a new one there. Makes the folder when it is missing, and the key when the key store has none. The folder is held until the `Host` has stopped and is dropped |
+| `Host::id()`             | `EndpointId`                  | This host's identity                                                                                                                                                                                             |
+| `Host::invite(lifetime)` | `Invitation`                  | Offers to pair one device within `lifetime`, at most an hour. Five minutes is plenty for one person with both devices at hand. Waits up to 10 seconds for a relay, so that the link works from elsewhere         |
+| `Host::accept()`         | `Option<DeviceConnection>`    | The next connection from a device on the roster; `None` once the host has stopped. A program with ALPNs of its own calls it in a loop, from one task or several                                                  |
+| `Host::devices()`        | `Vec<Device>`                 | The roster, the device that paired first at the front                                                                                                                                                            |
+| `Host::rename(id, name)` | `Result<(), ChangeError>`     | Changes a device's name. Drops the spaces around it; 1 to 64 characters are left, none a control character                                                                                                       |
+| `Host::revoke(id)`       | `Result<Device, ChangeError>` | Takes a device off the roster and closes its connections. Returns what the roster knew of it, so the app can delete what it kept for the device. To come back, the device has to pair again                      |
+| `Host::stop()`           | `()`                          | Closes every connection and waits until the devices have been told, or a few seconds have passed. Dropping a `Host` instead leaves them to notice by silence                                                     |
 
-They read and write small files on the calling thread. `rename` and `revoke` have saved the change when they return; on
+All but `id` and `devices` are `async` and need a Tokio runtime. All take `&self`, so an `Arc<Host>` serves several
+tasks. `rename` and `revoke` have saved the change when they return, and finish it even when their future is dropped; on
 an error nothing has changed.
+
+### `HostConfig`
+
+Every field is given: link picks no folder, no relay and no name for a program.
+
+| Field          | Type             | Description                                                                                                                                                                                                                             |
+| -------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state_folder` | `PathBuf`        | [The state folder](#the-state-folder)                                                                                                                                                                                                   |
+| `key_store`    | `KeyStore`       | Where the secret key is kept                                                                                                                                                                                                            |
+| `name`         | `String`         | What devices show this host as, such as "Home computer". The rules of a device's name                                                                                                                                                   |
+| `relays`       | `RelayMode`      | iroh's type. `RelayMode::custom([url])` for relays of your own. `RelayMode::Disabled` for none, and then only devices that can reach the host directly connect. `RelayMode::Default` is iroh's public relays, which are for development |
+| `pairing_page` | `Option<String>` | The page of the app's own site that [pairing links](pairing.md#the-link) lead to: `https`, with no `#`. `None` when the app has no site, and then an invitation is the ticket alone                                                     |
+| `alpns`        | `Vec<Vec<u8>>`   | The app's own protocols, such as `b"xshell/<app>/1"`, the preferred first. None may start with `xshell/link/`                                                                                                                           |
 
 ### `KeyStore`
 
@@ -39,32 +57,55 @@ an error nothing has changed.
 | `File`          | `identity.key` in the state folder, made on first start                                                                                   |
 | `Supplied(key)` | With the embedding program, which brings the same `SecretKey` on every start. link writes it nowhere, and doesn't look for `identity.key` |
 
+### `Invitation`
+
+| Name           | Type             | Description                                                                                                                                                                                                                      |
+| -------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `link()`       | `&str`           | [The pairing link](pairing.md#the-link), or the ticket alone without a pairing page. Show it as a QR code and as text to copy. Whoever sees it first can use it, so keep it out of logs                                          |
+| `expires()`    | `SystemTime`     | When it stops working                                                                                                                                                                                                            |
+| `local_only()` | `bool`           | Whether the host was on no relay when it made the link, because it has none or reached none in time. The link then works only for a device that can reach the host directly, usually on the same network. Say so beside the link |
+| `paired()`     | `Option<Device>` | Waits until a device has paired with it, and gives that device; `None` when it expired or was cancelled                                                                                                                          |
+| `cancel()`     | `()`             | Ends it now. A device whose pairing has already begun still gets in                                                                                                                                                              |
+
+Dropping an `Invitation` changes nothing: the link stays good until it is used or expires. It doesn't outlast the
+`Host`. Several can be open at once.
+
+### `DeviceConnection`
+
+| Field        | Type         | Description                                                                                                              |
+| ------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `device`     | `Device`     | The device at the other end, as the roster had it when it connected                                                      |
+| `connection` | `Connection` | iroh's, to accept and open streams on. Its `alpn()` says which of the app's protocols. Dropping the last clone closes it |
+
 ### `Device`
 
-| Field         | Type                 | Description                                                                 |
-| ------------- | -------------------- | --------------------------------------------------------------------------- |
-| `id`          | `EndpointId`         | The device's identity                                                       |
-| `name`        | `String`             | Shown to people                                                             |
-| `platform`    | `Platform`           | `Android`, `Ios`, `Linux`, `Macos`, `Windows`, or `Unknown` for a newer one |
-| `joined`      | `SystemTime`         | When it paired, to the second                                               |
-| `last_online` | `Option<SystemTime>` | When the host last had it connected; `None` when it hasn't since it paired  |
+| Field         | Type                 | Description                                                                                                  |
+| ------------- | -------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `id`          | `EndpointId`         | The device's identity                                                                                        |
+| `name`        | `String`             | Shown to people. The device chose it when it paired                                                          |
+| `platform`    | `Platform`           | `Android`, `Ios`, `Linux`, `Macos`, `Windows`, or `Unknown` for a newer one                                  |
+| `joined`      | `SystemTime`         | When it paired, to the second                                                                                |
+| `last_online` | `Option<SystemTime>` | When a connection of its last began or ended, to the second; `None` when it hasn't connected since it paired |
 
-### `OpenError`
+### `StartError`
 
-Its message is a sentence for the person who runs the program, with the path in it. Print it with `{error}`: an error
-returned from `main` prints as Rust's debug text instead. A host that can't open leaves the
-files in the folder as they are.
+What a host or a [client](client.md) returns when it can't start. Its message is a sentence for the person who runs the
+program, with the path in it. Print it with `{error}`: an error returned from `main` prints as Rust's debug text
+instead. The files in the folder are left as they are.
 
-| Variant         | When                                                                                                                    |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `FolderShared`  | Other users have access to the state folder. "The state folder can be opened by other users. Set its mode to 700: …"    |
-| `KeyShared`     | Other users have access to the key file. "The key file can be read by other users. Set its mode to 600: …"              |
-| `RosterShared`  | Other users have access to the roster file                                                                              |
-| `KeyDamaged`    | The key file holds no key. It is never replaced: a new key is a new identity, and every device would have to pair again |
-| `RosterDamaged` | The roster file isn't a roster                                                                                          |
-| `RosterNewer`   | A newer link wrote the roster file in a format this one doesn't know                                                    |
-| `InUse`         | Another host is running on this state folder                                                                            |
-| `Io`            | The system refused to read or write                                                                                     |
+| Variant              | When                                                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `FolderShared`       | Other users have access to the state folder. "The state folder can be opened by other users. Set its mode to 700: …"    |
+| `FileShared`         | Other users have access to a file in it. "The file can be opened by other users. Set its mode to 600: …"                |
+| `KeyDamaged`         | The key file holds no key. It is never replaced: a new key is a new identity, and every pairing would have to be redone |
+| `FileDamaged`        | The roster file isn't a roster, or the joined hosts file no list of hosts                                               |
+| `FileNewer`          | A newer link wrote that file in a format this one doesn't know                                                          |
+| `InUse`              | Another host or client is running on this state folder                                                                  |
+| `Io`                 | The system refused to read or write                                                                                     |
+| `InvalidName`        | `name` is empty, over 64 characters, or has a control character                                                         |
+| `InvalidPairingPage` | `pairing_page` isn't an `https` address, or has a `#`                                                                   |
+| `ReservedAlpn`       | One of `alpns` starts with `xshell/link/`                                                                               |
+| `Network`            | The system gave no UDP socket                                                                                           |
 
 ### `ChangeError`
 
@@ -74,23 +115,67 @@ files in the folder as they are.
 | `InvalidName`   | The name is empty, over 64 characters, or has a control character |
 | `NotSaved`      | The roster file couldn't be written                               |
 
-`KeyStore`, `Platform`, `OpenError` and `ChangeError` can gain variants, and `Device` fields, in a compatible release.
+`KeyStore`, `Platform`, `StartError` and `ChangeError` can gain variants, and `Device` and `DeviceConnection` fields, in
+a compatible release.
+
+## Who gets in
+
+- **A device on the roster**, on the app's ALPNs. Its connection comes out of `accept`.
+- **A device with an open invitation**, on link's pairing ALPN, and only onto the roster. It connects again for the rest.
+- **Nobody else.** A connection from any other identity is closed with the code `link_core::NOT_PAIRED` before the app
+  hears of it. A revoked device's connections close with the same code, so a device that sees it knows to pair again.
+
+The codes from `0x6c696e00` to `0x6c696eff` are link's; an app that closes a connection picks another.
 
 ## Examples
 
-Open a host and list its devices, or say why it can't start:
+Start a host, pair one device, and answer what devices send:
 
 ```rust
-use link_core::{Host, KeyStore};
+use std::{sync::Arc, time::Duration};
 
-fn main() {
-    let host = Host::open("/var/lib/my-app/link", KeyStore::File).unwrap_or_else(|error| {
+use link_core::{DeviceConnection, Host, HostConfig, KeyStore, iroh::RelayMode};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let config = HostConfig {
+        state_folder: "/var/lib/my-app/link".into(),
+        key_store: KeyStore::File,
+        name: "Home computer".to_owned(),
+        relays: RelayMode::custom(["https://relay.example.com".parse()?]),
+        pairing_page: Some("https://my-app.example.com/pair".to_owned()),
+        alpns: vec![b"xshell/my-app/1".to_vec()],
+    };
+    let host = Host::start(config).await.unwrap_or_else(|error| {
         eprintln!("{error}");
         std::process::exit(1);
     });
-    println!("This host is {}", host.id());
-    for device in host.devices() {
-        println!("{} ({})", device.name, device.id);
+    let host = Arc::new(host);
+
+    let invitation = host.invite(Duration::from_secs(5 * 60)).await;
+    println!("Open this on your other device: {}", invitation.link());
+    tokio::spawn(async move {
+        match invitation.paired().await {
+            Some(device) => println!("{} has joined", device.name),
+            None => println!("Nobody joined in time"),
+        }
+    });
+
+    while let Some(arrival) = host.accept().await {
+        tokio::spawn(answer(arrival));
+    }
+    Ok(())
+}
+
+async fn answer(DeviceConnection { device, connection, .. }: DeviceConnection) {
+    while let Ok((mut send, mut receive)) = connection.accept_bi().await {
+        let Ok(message) = receive.read_to_end(64 * 1024).await else {
+            continue;
+        };
+        println!("{}: {}", device.name, String::from_utf8_lossy(&message));
+        if send.write_all(b"got it").await.is_ok() {
+            let _ = send.finish();
+        }
     }
 }
 ```
@@ -99,13 +184,11 @@ Bring the key from a systemd credential or a Docker secret. The text is what `id
 digits:
 
 ```rust
-use link_core::{Host, KeyStore, iroh::SecretKey};
+use link_core::{KeyStore, iroh::SecretKey};
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn key_store() -> Result<KeyStore, Box<dyn std::error::Error>> {
     let key: SecretKey = std::fs::read_to_string("/run/secrets/link-key")?.trim_end().parse()?;
-    let host = Host::open("/var/lib/my-app/link", KeyStore::Supplied(key))?;
-    println!("This host is {}", host.id());
-    Ok(())
+    Ok(KeyStore::Supplied(key))
 }
 ```
 
@@ -124,6 +207,7 @@ folder inside a volume rather than the volume's own root, which Docker opens to 
   the host trusts. link makes the folder with mode 700 and the files with 600, and doesn't start when any of them is
   open to more. Windows has no such modes and link checks nothing there, so pick a folder in the user's profile.
 - **Never half written.** A change is written to a new file that then takes the old one's place.
+- **One role each.** A program that is both host and client gives each its own folder, and they are two devices.
 - **Losing `identity.key` is losing the host.** The next start makes a new identity, and every device has to pair again.
 
 ### `roster.json`
@@ -145,4 +229,4 @@ folder inside a volume rather than the volume's own root, which Docker opens to 
 
 Times are whole seconds since 1970; `last_online` can be `null`. `platform` is a `Platform` in lower case, and one that
 link doesn't know reads as `Unknown`. A change that an older link would misread raises `version`, and an older link then
-refuses the file with `RosterNewer`.
+refuses the file with `FileNewer`.

@@ -1,0 +1,134 @@
+//! Who gets in: every connection that reaches a host passes here, and only a device on the roster gets further.
+
+use std::{pin::pin, sync::Arc, time::Duration};
+
+use async_channel::Sender;
+use iroh::{
+    Endpoint, EndpointId,
+    endpoint::{Connection, Incoming},
+};
+use tokio::{select, task::JoinSet, time::timeout};
+use tracing::{debug, warn};
+
+use super::{DeviceConnection, open_connections::OpenConnections};
+use crate::{
+    connection::NOT_PAIRED,
+    pairing::{self, Answer, Claimed, Invitations, Refusal, Request},
+    roster::{ChangeError, Roster},
+};
+
+/// How long a connection may take to be made. Anyone can start one.
+const HANDSHAKE: Duration = Duration::from_secs(30);
+
+/// What a host's door knows. The host shares it.
+#[derive(Debug)]
+pub(super) struct Door {
+    /// The host's name, which it tells a device that pairs.
+    pub(super) name: String,
+    pub(super) roster: Roster,
+    pub(super) invitations: Arc<Invitations>,
+    pub(super) open: OpenConnections,
+}
+
+impl Door {
+    /// Answers all who come until the endpoint closes and the last of them has left. Devices on the roster go to `app`.
+    pub(super) async fn keep(self: Arc<Self>, endpoint: Endpoint, app: Sender<DeviceConnection>) {
+        let mut visitors = JoinSet::new();
+        loop {
+            select! {
+                incoming = endpoint.accept() => match incoming {
+                    Some(incoming) => {
+                        let (door, app) = (Arc::clone(&self), app.clone());
+                        visitors.spawn(async move { door.answer(incoming, &app).await });
+                    }
+                    None => break,
+                },
+                // Lets go of those that have left.
+                Some(_) = visitors.join_next() => {}
+            }
+        }
+        // Not cut off: one of them may be a device whose pairing is being saved.
+        while visitors.join_next().await.is_some() {}
+    }
+
+    async fn answer(&self, incoming: Incoming, app: &Sender<DeviceConnection>) {
+        match timeout(HANDSHAKE, async { incoming.await }).await {
+            Ok(Ok(connection)) if connection.alpn() == pairing::ALPN => {
+                self.pair(connection).await;
+            }
+            Ok(Ok(connection)) => self.admit(connection, app).await,
+            Ok(Err(error)) => debug!(%error, "a connection failed before it was made"),
+            Err(_) => debug!("a connection took too long to be made"),
+        }
+    }
+
+    /// Hands a device's connection to the app and stays with it to the end. Anyone else's is closed.
+    async fn admit(&self, connection: Connection, app: &Sender<DeviceConnection>) {
+        let id = connection.remote_id();
+        let mut closed = pin!(connection.weak_handle().closed());
+        // Before the look at the roster: a device that is revoked in between is then found among the open ones.
+        let _place = self.open.add(&connection);
+        let Some(device) = self.roster.device(id) else {
+            debug!(%id, "closed the connection of a device that isn't on the roster");
+            connection.close(NOT_PAIRED, b"not paired");
+            return;
+        };
+        self.seen(id).await;
+        select! {
+            sent = app.send(DeviceConnection { device, connection }) => {
+                if sent.is_ok() {
+                    closed.await;
+                }
+            }
+            // The device left before the app had time for it.
+            _ = &mut closed => {}
+        }
+        self.seen(id).await;
+    }
+
+    async fn seen(&self, id: EndpointId) {
+        match self.roster.seen(id).await {
+            // Revoked meanwhile.
+            Ok(()) | Err(ChangeError::UnknownDevice(_)) => {}
+            // Not worth refusing the device for.
+            Err(error) => warn!(%error, "when the device was last online is lost"),
+        }
+    }
+
+    async fn pair(&self, connection: Connection) {
+        let id = connection.remote_id();
+        let (request, asking) = match pairing::receive(connection).await {
+            Ok(asked) => asked,
+            Err(error) => return debug!(%id, %error, "a device that came to pair didn't ask"),
+        };
+        let answer = self.decide(id, &request).await;
+        if let Err(error) = asking.answer(&answer).await {
+            debug!(%id, %error, "a device that came to pair left before its answer");
+        }
+    }
+
+    /// Adds the device to the roster if it holds an invitation.
+    async fn decide(&self, id: EndpointId, request: &Request) -> Answer {
+        let paired = || Answer::Paired {
+            host: self.name.clone(),
+        };
+        let claim = match self.invitations.claim(&request.secret, id) {
+            Ok(Claimed::Now(claim)) => claim,
+            Ok(Claimed::Before) if self.roster.device(id).is_some() => return paired(),
+            // Revoked since, and an old link doesn't bring it back.
+            Ok(Claimed::Before) => return Answer::Refused(Refusal::Used),
+            Err(refusal) => return Answer::Refused(refusal),
+        };
+        match self.roster.add(id, &request.name, request.platform).await {
+            Ok(device) => {
+                claim.use_up(device);
+                paired()
+            }
+            Err(ChangeError::InvalidName) => Answer::Refused(Refusal::Name),
+            Err(error) => {
+                warn!(%id, %error, "a device couldn't pair");
+                Answer::Refused(Refusal::Failed)
+            }
+        }
+    }
+}

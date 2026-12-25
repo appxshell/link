@@ -1,152 +1,215 @@
-//! The host role: an always-on program that keeps a roster and, once pairing and connections are here, accepts devices.
+//! The host role: an always-on program that keeps a roster, lets devices pair and accepts their connections.
 
-use std::{error::Error, io, path::PathBuf};
+mod door;
+mod open_connections;
 
-use iroh::{EndpointId, SecretKey};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
+use iroh::{Endpoint, EndpointId, RelayMode, endpoint::Connection};
+use tokio::time::timeout;
+use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle};
+
+use self::{door::Door, open_connections::OpenConnections};
 use crate::{
-    identity::{IdentityError, KeyStore},
-    private_folder::{PrivateFolder, PrivateFolderError},
-    roster::{ChangeError, Device, Roster, RosterError},
+    connection::{RESERVED_ALPNS, open_endpoint},
+    identity::KeyStore,
+    name,
+    pairing::{self, Invitation, Invitations, PairingPage, Ticket},
+    private_folder::{PrivateFolder, blocking},
+    roster::{ChangeError, Device, Roster},
+    start::StartError,
 };
 
-/// A host: its identity and the devices it trusts.
+/// How long an invitation waits for a relay before it does without.
+const RELAY_PATIENCE: Duration = Duration::from_secs(10);
+
+/// A host: it invites devices to pair, and hands the program a connection only when it comes from a device it trusts.
 ///
-/// It doesn't connect yet. Reading and changing it reads and writes small files on the calling thread.
+/// Its methods need a Tokio runtime. Share it between tasks in an [`Arc`].
 ///
 /// ```no_run
-/// use link_core::{Host, KeyStore};
+/// use std::time::Duration;
 ///
-/// fn main() -> Result<(), Box<dyn std::error::Error>> {
-///     let mut host = Host::open("/var/lib/my-app/link", KeyStore::File)?;
-///     println!("This host is {}", host.id());
-///     for device in host.devices() {
-///         println!("{} joined as {}", device.name, device.id);
-///     }
-///     if let Some(id) = host.devices().first().map(|device| device.id) {
-///         host.rename(id, "Old phone")?;
-///         let gone = host.revoke(id)?;
-///         println!("{} is no longer trusted", gone.name);
-///     }
-///     Ok(())
+/// use link_core::{Host, HostConfig, KeyStore, iroh::RelayMode};
+///
+/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+/// let host = Host::start(HostConfig {
+///     state_folder: "/var/lib/my-app/link".into(),
+///     key_store: KeyStore::File,
+///     name: "Home computer".to_owned(),
+///     relays: RelayMode::custom(["https://relay.example.com".parse()?]),
+///     pairing_page: Some("https://my-app.example.com/pair".to_owned()),
+///     alpns: vec![b"xshell/my-app/1".to_vec()],
+/// })
+/// .await?;
+///
+/// let invitation = host.invite(Duration::from_secs(5 * 60)).await;
+/// println!("Open this on your other device: {}", invitation.link());
+/// if let Some(device) = invitation.paired().await {
+///     println!("{} has joined", device.name);
 /// }
+/// while let Some(arrival) = host.accept().await {
+///     println!("{} is connected", arrival.device.name);
+/// }
+/// # Ok(())
+/// # }
 /// ```
 #[derive(Debug)]
 pub struct Host {
-    folder: PrivateFolder,
-    key: SecretKey,
-    roster: Roster,
+    endpoint: Endpoint,
+    door: Arc<Door>,
+    has_relays: bool,
+    pairing_page: Option<PairingPage>,
+    arrivals: async_channel::Receiver<DeviceConnection>,
+    /// Cancelled once everything the host was doing has ended.
+    ended: CancellationToken,
+    _keeping: AbortOnDropHandle<()>,
 }
 
-/// Why a host can't start. It has changed nothing that was in the state folder.
-#[derive(Debug, thiserror::Error)]
+/// What a [`Host`] starts with. link picks none of it for a program.
+#[derive(Debug, Clone)]
+pub struct HostConfig {
+    /// The folder for this host's files, on storage that outlives the program. On Unix it must be closed to other users;
+    /// link makes it when it is missing. One host or client at a time can have a folder.
+    pub state_folder: PathBuf,
+    /// Where the secret key is kept.
+    pub key_store: KeyStore,
+    /// What devices show this host as, such as "Home computer": 1 to 64 characters, none a control character.
+    pub name: String,
+    /// The relays it can be reached through. [`RelayMode::Default`] is iroh's public ones, which are for development.
+    pub relays: RelayMode,
+    /// The page of the app's own site that pairing links lead to: `https`, with no `#`. `None` when the app has no site;
+    /// an invitation is then a ticket to paste.
+    pub pairing_page: Option<String>,
+    /// The app's own protocols, the preferred first. None may start with `xshell/link/`.
+    pub alpns: Vec<Vec<u8>>,
+}
+
+/// A connection from a device on the roster.
+#[derive(Debug)]
 #[non_exhaustive]
-pub enum OpenError {
-    /// Other users have access to the state folder.
-    #[error("The state folder can be opened by other users. Set its mode to 700: {}", .0.display())]
-    FolderShared(PathBuf),
-    /// Other users have access to the key file.
-    #[error("The key file can be read by other users. Set its mode to 600: {}", .0.display())]
-    KeyShared(PathBuf),
-    /// Other users have access to the roster file.
-    #[error("The roster file can be opened by other users. Set its mode to 600: {}", .0.display())]
-    RosterShared(PathBuf),
-    /// The key file holds no key. Restore it from a backup: a new key is a new identity, and every device would have to
-    /// pair again.
-    #[error("The key file is damaged: {}", .0.display())]
-    KeyDamaged(PathBuf),
-    /// The roster file can't be read as a roster.
-    #[error("The roster file is damaged: {}", path.display())]
-    RosterDamaged {
-        /// The roster file.
-        path: PathBuf,
-        /// What is wrong with it, and where.
-        source: Box<dyn Error + Send + Sync>,
-    },
-    /// A newer link wrote the roster file.
-    #[error("The roster file was written by a newer version (format {version}): {}", path.display())]
-    RosterNewer {
-        /// The roster file.
-        path: PathBuf,
-        /// The file's format version.
-        version: u32,
-    },
-    /// Another host is running on this state folder.
-    #[error("Another host is using the state folder: {}", .0.display())]
-    InUse(PathBuf),
-    /// The system refused to read or write.
-    #[error("{}: {source}", path.display())]
-    Io {
-        /// The file or folder.
-        path: PathBuf,
-        /// The system's error.
-        source: io::Error,
-    },
+pub struct DeviceConnection {
+    /// The device at the other end, as the roster had it when it connected.
+    pub device: Device,
+    /// The connection, to accept and open streams on. Dropping the last clone closes it.
+    pub connection: Connection,
 }
 
 impl Host {
-    /// Opens the host that lives in `state_folder`, or makes a new one there: the folder if it is missing, and the key
-    /// if `key_store` holds none.
-    ///
-    /// On Unix the folder and the files in it must be closed to other users. One host at a time can have a folder.
-    pub fn open(state_folder: impl Into<PathBuf>, key_store: KeyStore) -> Result<Self, OpenError> {
-        let folder = PrivateFolder::open(&state_folder.into())
-            .map_err(|error| folder_error(error, OpenError::FolderShared))?;
-        // The roster first: a host that can't start for it hasn't made a key yet.
-        let roster = Roster::load(&folder).map_err(roster_error)?;
-        let key = key_store.load(&folder).map_err(key_error)?;
-        Ok(Self {
-            folder,
-            key,
+    /// Starts the host that lives in the state folder, or a new one there: the folder if it is missing, and the key if
+    /// the key store holds none. The folder is held until the `Host` has stopped and is
+    /// dropped.
+    pub async fn start(config: HostConfig) -> Result<Self, StartError> {
+        let name = name::showable(&config.name).ok_or(StartError::InvalidName)?;
+        let pairing_page = match config.pairing_page {
+            None => None,
+            Some(address) => {
+                Some(PairingPage::parse(&address).ok_or(StartError::InvalidPairingPage(address))?)
+            }
+        };
+        let mut alpns = config.alpns;
+        if let Some(reserved) = alpns.iter().find(|alpn| alpn.starts_with(RESERVED_ALPNS)) {
+            let reserved = String::from_utf8_lossy(reserved).into_owned();
+            return Err(StartError::ReservedAlpn(reserved));
+        }
+        alpns.push(pairing::ALPN.to_vec());
+
+        let (state_folder, key_store) = (config.state_folder, config.key_store);
+        let (key, roster) = blocking(move || {
+            let folder = Arc::new(PrivateFolder::open(&state_folder)?);
+            // The roster first: a host that can't start for it hasn't made a key yet.
+            let roster = Roster::load(Arc::clone(&folder))?;
+            Ok::<_, StartError>((key_store.load(&folder)?, roster))
+        })
+        .await?;
+        let has_relays = !config.relays.relay_map().is_empty();
+        let endpoint = open_endpoint(key, config.relays, alpns)
+            .await
+            .map_err(|error| StartError::Network(error.into()))?;
+
+        let door = Arc::new(Door {
+            name,
             roster,
+            invitations: Arc::new(Invitations::default()),
+            open: OpenConnections::default(),
+        });
+        // One place is enough: a connection that waits for the app waits at the door.
+        let (app, arrivals) = async_channel::bounded(1);
+        let ended = CancellationToken::new();
+        let keeping = tokio::spawn({
+            let (door, endpoint) = (Arc::clone(&door), endpoint.clone());
+            let at_end = ended.clone().drop_guard();
+            async move {
+                door.keep(endpoint, app).await;
+                drop(at_end);
+            }
+        });
+        Ok(Self {
+            endpoint,
+            door,
+            has_relays,
+            pairing_page,
+            arrivals,
+            ended,
+            _keeping: AbortOnDropHandle::new(keeping),
         })
     }
 
     /// This host's identity, by which devices know it.
     pub fn id(&self) -> EndpointId {
-        self.key.public()
+        self.endpoint.id()
+    }
+
+    /// Offers to pair one device within `lifetime`, at most an hour. Five minutes is plenty for one person with both
+    /// devices at hand.
+    ///
+    /// Waits up to 10 seconds for a relay, so that the link works from elsewhere. See [`Invitation::local_only`].
+    pub async fn invite(&self, lifetime: Duration) -> Invitation {
+        // Without relays the wait would only ever run out.
+        let relayed = self.has_relays
+            && timeout(RELAY_PATIENCE, self.endpoint.online())
+                .await
+                .is_ok();
+        let host = self.endpoint.addr();
+        self.door.invitations.open(lifetime, !relayed, |secret| {
+            let ticket = Ticket { secret, host };
+            match &self.pairing_page {
+                Some(page) => page.link(&ticket),
+                None => ticket.to_string(),
+            }
+        })
+    }
+
+    /// The next connection from a device on the roster, on one of the app's protocols; `None` once the host has stopped.
+    /// A device that isn't on the roster never comes out here: its connection is closed with
+    /// [`NOT_PAIRED`](crate::NOT_PAIRED).
+    pub async fn accept(&self) -> Option<DeviceConnection> {
+        self.arrivals.recv().await.ok()
     }
 
     /// The devices this host trusts, the one that paired first at the front.
-    pub fn devices(&self) -> &[Device] {
-        self.roster.devices()
+    pub fn devices(&self) -> Vec<Device> {
+        self.door.roster.devices()
     }
 
     /// Changes the name a device is shown by. Spaces around it are dropped.
-    pub fn rename(&mut self, id: EndpointId, name: &str) -> Result<(), ChangeError> {
-        self.roster.rename(&self.folder, id, name)
+    pub async fn rename(&self, id: EndpointId, name: &str) -> Result<(), ChangeError> {
+        self.door.roster.rename(id, name).await
     }
 
-    /// Takes a device off the roster, for good: to come back it has to pair again. Returns what the roster knew of it,
-    /// so that the app can delete what it kept for the device.
-    pub fn revoke(&mut self, id: EndpointId) -> Result<Device, ChangeError> {
-        self.roster.remove(&self.folder, id)
+    /// Takes a device off the roster, for good, and closes its connections: to come back it has to pair again. Returns
+    /// what the roster knew of it, so that the app can delete what it kept for the device.
+    pub async fn revoke(&self, id: EndpointId) -> Result<Device, ChangeError> {
+        let device = self.door.roster.remove(id).await?;
+        self.door.open.close(id);
+        Ok(device)
     }
-}
 
-fn folder_error(error: PrivateFolderError, shared_file: fn(PathBuf) -> OpenError) -> OpenError {
-    match error {
-        PrivateFolderError::FolderShared(path) => OpenError::FolderShared(path),
-        PrivateFolderError::FileShared(path) => shared_file(path),
-        PrivateFolderError::InUse(path) => OpenError::InUse(path),
-        PrivateFolderError::Io { path, source } => OpenError::Io { path, source },
-    }
-}
-
-fn key_error(error: IdentityError) -> OpenError {
-    match error {
-        IdentityError::Damaged(path) => OpenError::KeyDamaged(path),
-        IdentityError::Folder(error) => folder_error(error, OpenError::KeyShared),
-    }
-}
-
-fn roster_error(error: RosterError) -> OpenError {
-    match error {
-        RosterError::Damaged { path, source } => OpenError::RosterDamaged {
-            path,
-            source: source.into(),
-        },
-        RosterError::Newer { path, version } => OpenError::RosterNewer { path, version },
-        RosterError::Folder(error) => folder_error(error, OpenError::RosterShared),
+    /// Closes every connection and waits until the devices have been told, or a few seconds have passed. Dropping a host
+    /// instead leaves them to notice by silence.
+    pub async fn stop(&self) {
+        self.door.invitations.end();
+        self.endpoint.close().await;
+        self.ended.cancelled().await;
     }
 }

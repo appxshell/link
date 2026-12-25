@@ -3,6 +3,8 @@
 What link offers to the programs that embed it, one file per unit. It describes what exists; what is still planned is in
 the [design pages](../design/README.md).
 
-| Unit                     | What it is for                                                                                                                 | Not for                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
-| [Host, in Rust](host.md) | An always-on program's identity and the devices it trusts: list, rename, revoke (server, daemon, device list, trusted devices) | Connecting to a host, or anything in TSX: neither exists yet |
+| Unit                                    | What it is for                                                                                                                                          | Not for                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| [Host, in Rust](host.md)                | An always-on program that lets devices pair and accepts the ones it trusts: invite, accept, list, rename, revoke (server, daemon, QR code, device list) | Connecting to a host, which is the client's. Anything in TSX, which doesn't exist yet |
+| [Client, in Rust](client.md)            | An app on another device that joins hosts and connects to them (pair, paste a link, dial, known hosts)                                                  | Accepting devices, which is the host's                                                |
+| [Pairing link and protocol](pairing.md) | The exact link, ticket and messages, for a pairing page or for work on link itself                                                                      | Embedding link: a host makes links and a client reads them                            |

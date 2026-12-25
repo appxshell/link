@@ -1,0 +1,146 @@
+# Client, in Rust
+
+`link_core::Client`.
+
+## Usage
+
+For the app on a person's other device: a phone, a laptop. It joins hosts with a pairing link, remembers them, and
+connects to them.
+
+Search terms: join, pair, scan, paste a link, connect, dial, remote, known hosts, forget a host.
+
+## When not to use
+
+| Need                                     | Use instead                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Accept devices and decide who is trusted | [Host](host.md)                                                                            |
+| Remove this device from a host's roster  | `Host::revoke` on the host. `Client::forget` only makes this device forget the host        |
+| Tell whether a host is online            | Nothing yet: [Presence](../design/connections.md#presence) comes with the control protocol |
+
+## API
+
+### Functions
+
+| Name                        | Type                               | Description                                                                                                                                                                                          |
+| --------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Client::start(config)`     | `Result<Client, StartError>`       | Starts the client that lives in the state folder, or a new one there, as [`Host::start`](host.md#functions) does. The folder is held until the `Client` has stopped and is dropped                   |
+| `Client::id()`              | `EndpointId`                       | This device's identity                                                                                                                                                                               |
+| `Client::pair(link)`        | `Result<JoinedHost, PairError>`    | Joins the host that made the link. Ask the person before calling it: anyone can make a link that leads to their own host. Calling it again with the same link is safe when the first answer was lost |
+| `Client::hosts()`           | `Vec<JoinedHost>`                  | The hosts this device has joined, the first joined at the front. Whether each still trusts it shows only on connecting                                                                               |
+| `Client::connect(id, alpn)` | `Result<Connection, ConnectError>` | Connects to a joined host on one of the app's protocols, directly or through a relay. The connection is iroh's                                                                                       |
+| `Client::forget(id)`        | `Result<JoinedHost, ForgetError>`  | Takes a host off the list. Open connections stay, and the host keeps this device on its roster until someone revokes it there                                                                        |
+| `Client::stop()`            | `()`                               | Closes every connection and waits until the hosts have been told, or a few seconds have passed                                                                                                       |
+
+All but `id` and `hosts` are `async` and need a Tokio runtime. All take `&self`.
+
+**A host that doesn't trust this device** closes the connection with the code `link_core::NOT_PAIRED`. That can come
+just after `connect` returned a connection, so look for it where a stream fails or the connection closes:
+
+```rust
+use link_core::{NOT_PAIRED, iroh::endpoint::ConnectionError};
+
+fn has_to_pair_again(error: &ConnectionError) -> bool {
+    matches!(error, ConnectionError::ApplicationClosed(closed) if closed.error_code == NOT_PAIRED)
+}
+```
+
+### `ClientConfig`
+
+| Field          | Type        | Description                                                                                                         |
+| -------------- | ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| `state_folder` | `PathBuf`   | [The state folder](host.md#the-state-folder). It holds `hosts.json` instead of a roster                             |
+| `key_store`    | `KeyStore`  | Where the secret key is kept, [as for a host](host.md#keystore)                                                     |
+| `name`         | `String`    | What hosts show this device as, such as "Aning's phone". 1 to 64 characters, none a control character               |
+| `relays`       | `RelayMode` | The relays this device may be reached at, [as for a host](host.md#hostconfig). It reaches a host through the host's |
+
+### `PairingLink`
+
+Parses from the text of a pairing link, or of a ticket alone, with `text.parse()`. Spaces and line breaks anywhere in it
+are dropped, since a terminal may wrap a copied link. Which site the link is on isn't checked: the system or the person
+brought it here. Text that holds no ticket is refused with `InvalidLink`, and so is a ticket in a format this version
+doesn't know.
+
+| Name        | Type         | Description                                                         |
+| ----------- | ------------ | ------------------------------------------------------------------- |
+| `host_id()` | `EndpointId` | The identity of the host it leads to, to tell a host already joined |
+
+### `JoinedHost`
+
+| Field    | Type         | Description                                    |
+| -------- | ------------ | ---------------------------------------------- |
+| `id`     | `EndpointId` | The host's identity                            |
+| `name`   | `String`     | Shown to people. The host chose it             |
+| `joined` | `SystemTime` | When this device paired with it, to the second |
+
+### Errors
+
+`PairError`:
+
+| Variant         | When                                                                                                             | What to tell the person                            |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `Used`          | Another device has paired with this link                                                                         | Make a new link on the host                        |
+| `Expired`       | It wasn't used in time                                                                                           | The same                                           |
+| `Unknown`       | The host doesn't know this invitation: it was cancelled, or the host has restarted since                         | The same                                           |
+| `Unreachable`   | The host didn't answer within 30 seconds, or the connection was lost before it did                               | Check that the host is running and both are online |
+| `HostFailed`    | The host couldn't save the pairing. The link still works                                                         | Look at the host                                   |
+| `NotUnderstood` | The host's answer makes no sense to this version                                                                 | Update both                                        |
+| `NotSaved`      | The host trusts this device, but the list of joined hosts couldn't be written. Pairing again with the link works | Free some space, then use the same link again      |
+
+`ConnectError`: `UnknownHost` when no joined host has this identity, and `Unreachable` with iroh's error when no
+connection could be made. `ForgetError`: `UnknownHost`, and `NotSaved` when the list couldn't be written.
+[`StartError`](host.md#starterror) is the host's.
+
+`PairError`, `ConnectError` and `ForgetError` can gain variants, and `JoinedHost` fields, in a compatible release.
+
+## Example
+
+Join a host with a link the person pasted, then send it a message:
+
+```rust
+use link_core::{Client, ClientConfig, KeyStore, PairingLink, iroh::RelayMode};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let client = Client::start(ClientConfig {
+        state_folder: "/home/aning/.local/state/my-app/link".into(),
+        key_store: KeyStore::File,
+        name: "Aning's laptop".to_owned(),
+        relays: RelayMode::custom(["https://relay.example.com".parse()?]),
+    })
+    .await?;
+
+    let mut text = String::new();
+    println!("Paste the link:");
+    std::io::stdin().read_line(&mut text)?;
+    let link: PairingLink = text.parse()?;
+    let host = client.pair(&link).await?;
+    println!("Joined {}", host.name);
+
+    let connection = client.connect(host.id, b"xshell/my-app/1").await?;
+    let (mut send, mut receive) = connection.open_bi().await?;
+    send.write_all(b"hello").await?;
+    send.finish()?;
+    println!("{}", String::from_utf8_lossy(&receive.read_to_end(64 * 1024).await?));
+    client.stop().await;
+    Ok(())
+}
+```
+
+## `hosts.json`
+
+```json
+{
+  "version": 1,
+  "hosts": [
+    {
+      "id": "3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29",
+      "name": "Home computer",
+      "joined": 1798000000,
+      "addresses": [{ "Relay": "https://relay.example.com/" }, { "Ip": "192.168.1.20:52117" }]
+    }
+  ]
+}
+```
+
+`addresses` are those of the pairing link, as iroh writes its `TransportAddr`. They aren't updated yet, so a host that
+has changed relay has to be paired with again. The file follows the rules of [`roster.json`](host.md#rosterjson).

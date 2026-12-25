@@ -61,7 +61,7 @@ What follows from living inside apps:
   Computer name", such as "DSH · Home computer", so nobody mixes them up.
 - **The host's program not running looks the same as the computer being off.** Devices see "host offline" and can't
   tell which.
-- **Each app has its own iroh endpoint**: one UDP port and one connection to the relay each. The cost is expected to be
+- **Each app has its own iroh endpoint** in each role it plays: one UDP port and one connection to the relay each. The cost is expected to be
   small; [M0a measures it](evidence.md#to-measure-in-m0a).
 - **The host is Rust or NSH.** Node programs can't embed link.
 
@@ -77,6 +77,5 @@ What follows from living inside apps:
 | [Evidence](evidence.md)                         | What is verified, what waits for M0a, what is still open                          |
 
 When a unit gets its first code, its interface moves to `docs/reference/`, which is then its one source, along with the
-exact formats these pages leave out: the ticket and the messages of the pairing and control protocols. The host's
-identity and roster are [there](../reference/host.md) already.
-The page here keeps the reasons and the behaviour.
+exact formats these pages leave out. The [host](../reference/host.md), the [client](../reference/client.md) and the
+[pairing link and protocol](../reference/pairing.md) are there already; the control protocol's messages will be. The page here keeps the reasons and the behaviour.
