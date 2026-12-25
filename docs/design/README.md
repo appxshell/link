@@ -77,5 +77,6 @@ What follows from living inside apps:
 | [Evidence](evidence.md)                         | What is verified, what waits for M0a, what is still open                          |
 
 When a unit gets its first code, its interface moves to `docs/reference/`, which is then its one source, along with the
-exact formats these pages leave out: the ticket, the roster file and the messages of the pairing and control protocols.
+exact formats these pages leave out: the ticket and the messages of the pairing and control protocols. The host's
+identity and roster are [there](../reference/host.md) already.
 The page here keeps the reasons and the behaviour.

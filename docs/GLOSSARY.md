@@ -31,6 +31,10 @@ _Avoid_: account, user id
 **Key store**:
 The place an embedding app's secret key is kept.
 
+**State folder**:
+The folder an embedding app gives link for its files. Only the user running the app can open it.
+_Avoid_: config folder, data directory
+
 **Roster**:
 A host's own list of the devices it trusts: identity, name, platform, when it joined, when it was last online.
 _Avoid_: allowlist (that is a relay setting), device group, contacts

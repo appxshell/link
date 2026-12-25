@@ -5,7 +5,7 @@ connecting; `xshell-link`, an nshm around it, gives it to [NSH](https://nsh.dev)
 The only thing we run is a relay. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
 
 The [design pages](design/README.md) are upstream of this file: what link does, and how it behaves on the wire, is
-decided there; this file says how the code is organised. The code is a skeleton so far: a module, folder or file below
+decided there; this file says how the code is organised. The code has only begun: a module, folder or file below
 that isn't in the repository yet is where that code will go. What has been verified and what still waits for
 measurement is in [design/evidence.md](design/evidence.md).
 
@@ -89,11 +89,12 @@ crates/link-core/src/
   roster/                     a host's trusted devices, and the file they live in
   connection/                 the iroh endpoint, ALPNs, relay list, streams, paths
   identity/                   the app's key and where it is stored
+  private_folder/             the state folder: closed to other users, one host at a time, files written whole
 examples/host/                sample host
 examples/client/              sample client
 deploy/                       compose file and configuration for the relay and the discovery service
 tools/                        gate.ts: the checks below that no other tool judges
-docs/                         this file, GLOSSARY, design/, decisions/, specs/, later reference/
+docs/                         this file, GLOSSARY, design/, decisions/, specs/, reference/
 website/                      link.xshell.app
 skills/appxshell-link/        the skill for agents using link, generated in part from docs/reference/
 ```
@@ -117,8 +118,10 @@ flowchart TD
   client --> control
   pairing --> connection
   control --> connection
-  roster --> identity
   connection --> identity
+  host --> identity
+  roster --> private_folder
+  identity --> private_folder
 ```
 
 - `host` and `client` are the two public entries, and never import each other. A program may use both.
@@ -126,8 +129,8 @@ flowchart TD
   asking its management policy.
 - `connection` is the only module that creates an iroh endpoint. Every incoming connection passes `host`'s roster check
   before a stream reaches the app; only the pairing ALPN skips it.
-- `roster` is the only module that touches the roster file, and only the running host opens it. A host's own command
-  line asks the running host.
+- `private_folder` is the only module that touches files. `roster` alone reads and writes the roster through it, and
+  only the running host has it open. A host's own command line asks the running host.
 - No module reads environment variables or picks a folder. The embedding program passes the key store, the state
   folder, the relay list and the ALPNs it accepts.
 
@@ -169,7 +172,8 @@ macOS, Windows and Linux, and cross-compiles for iOS and Android.
 `nsh compat` came with NSH 0.11.0. It is not part of `make check` until there is a release to compare with.
 
 Tests go through the public entries: a host and a client in one process, over a direct path and over a test relay.
-Pairing, revocation and presence are tested there, not module by module. What needs real devices and networks is
+Pairing, revocation and presence are tested there, not module by module. Until something pairs, a test that needs a
+paired device starts from a roster file. What needs real devices and networks is
 walked by hand and recorded in [design/evidence.md](design/evidence.md).
 
 ## Milestones

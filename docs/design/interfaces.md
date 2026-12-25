@@ -7,13 +7,14 @@ Rust and TSX offer the same shape: start a role, pair, then requests and streams
 
 ## Host, in Rust
 
-What `link-core` gives a program that plays host:
+What `link-core` gives a program that plays host. Its identity and roster exist, and are described in the
+[reference](../reference/host.md); the rest is a draft.
 
 | Group             | What it does                                                                                                                                                                                     |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Start and stop    | Start with a key store, a state folder, a relay list, the ALPNs to accept and the address of the app's pairing page, if it has one. Stopping says goodbye to connected devices, then disconnects |
 | Invitations       | Make one: the pairing link (the ticket alone without a pairing page), which is also the QR code's content, and when it expires; from M1 the short code. Cancel one                               |
-| Devices           | List (identity, name, platform, joined, last online), rename, revoke                                                                                                                             |
+| Devices           | List, rename, revoke: built, in the [reference](../reference/host.md). Revoking also ends the device's connections, once there are any                                                           |
 | Events            | Paired, revoked, connected, disconnected, path changed between direct and relayed. Each carries the device's identity                                                                            |
 | Streams           | Accept and open two-way and one-way streams, each with the device at the other end. They are iroh's own stream types, so a host can set priority and stop or reset one                           |
 | Paths             | For one device: direct or relayed now, and the round-trip time                                                                                                                                   |

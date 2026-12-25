@@ -2,7 +2,7 @@
 
 link.xshell: App X Shell's device-to-device connections, built on iroh (link.xshell.app): direct connections first, a
 relay as fallback, self-hostable. It is a platform-layer package that apps embed, not an app. The design is settled and
-in `docs/`; the code is a skeleton that builds and connects nothing yet.
+in `docs/`; in code there is only a host's identity and roster so far.
 
 Before changing anything, load the organization's skills: `bunx skills add appxshell/skills` (and `bunx skills add longbridge/nsh` for NSH work). They teach how to work at each stage. The rules (branches, commits, pull requests, languages, releases, names) are written only in [CONTRIBUTING](https://github.com/appxshell/.github/blob/main/CONTRIBUTING.md); this file adds only what is particular to this repository.
 
@@ -46,6 +46,7 @@ version in `package.json` under `engines.nsh`.
 | What link is for, its principles, the whole system       | [docs/design/README.md](docs/design/README.md)                                         |
 | Keys, the roster, invitations, revocation                | [docs/design/identity-and-pairing.md](docs/design/identity-and-pairing.md)             |
 | ALPNs, streams, presence, discovery, platforms           | [docs/design/connections.md](docs/design/connections.md)                               |
+| What an app can call today, and the files link keeps     | [docs/reference/README.md](docs/reference/README.md)                                   |
 | Anything an app calls, or the connection UI              | [docs/design/interfaces.md](docs/design/interfaces.md)                                 |
 | Anything that decides who gets in, or what a relay sees  | [docs/design/security.md](docs/design/security.md)                                     |
 | `deploy/`, Link Relay, self-hosting                      | [docs/design/relay.md](docs/design/relay.md)                                           |
