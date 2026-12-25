@@ -11,7 +11,7 @@ repository = "https://github.com/appxshell/link"
 [workspace.dependencies]
 iroh = "1.7"
 link-core = { path = "crates/link-core", version = "0.0.0" }
-nsh-core = "0.10.1"
+nsh-core = "0.11.0"
 tokio = "1"
 
 [package]
