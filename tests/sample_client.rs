@@ -20,7 +20,7 @@ use link_core::{
 };
 use nsh_core::prelude::Registry;
 use nsh_engine::{Bundle, EngineConfig};
-use nsh_testing::{DialogAnswer, Headless};
+use nsh_testing::Headless;
 use tempfile::TempDir;
 use tokio::{runtime::Runtime, time::timeout};
 
@@ -194,9 +194,21 @@ async fn echo(mut send: SendStream, mut receive: RecvStream) {
 
 /// Pastes `link` and agrees to join.
 fn join(app: &mut Headless, link: &str) {
-    app.on_dialog(|_| DialogAnswer::Press("Join".to_owned()));
-    app.type_text("text:Pairing link", link).unwrap();
+    app.type_text("label:Pairing link", link).unwrap();
     app.press("role:button[Join]").unwrap();
+    app.press("id:join-question >> role:button[Join]").unwrap();
+}
+
+/// Waits until the question before joining is gone.
+fn answered(app: &mut Headless) {
+    app.wait_for_gone("id:join-question", Duration::from_secs(30))
+        .unwrap();
+}
+
+/// Waits until the computer is joined and the question is gone.
+fn joined(app: &mut Headless) {
+    shows(app, "role:button[Send]");
+    answered(app);
 }
 
 /// Waits for `text`, longer than NSH's own steps do: this goes over a network.
@@ -211,13 +223,13 @@ fn a_person_joins_by_link_and_is_answered_after_a_restart_too() {
     let mut app = open(data.path());
 
     join(&mut app, &computer.invite());
-    shows(&mut app, "Joined Home computer.");
+    joined(&mut app);
     app.press("role:button[Send]").unwrap();
     shows(&mut app, "hello, from Home computer");
     drop(app);
 
     let mut app = open(data.path());
-    shows(&mut app, "Home computer");
+    joined(&mut app);
     app.press("role:button[Send]").unwrap();
     shows(&mut app, "hello, from Home computer");
 }
@@ -229,10 +241,13 @@ fn a_person_sees_whether_the_computer_is_online_and_how_it_is_reached() {
     let mut app = open(data.path());
 
     join(&mut app, &computer.invite());
-    shows(&mut app, "text:/^Online, direct, [0-9]+ ms$/");
+    shows(
+        &mut app,
+        "id:status >> text:/^Online · Direct · [0-9]+ ms$/",
+    );
 
     computer.stop();
-    shows(&mut app, "Offline");
+    shows(&mut app, "id:status >> text:Offline");
 }
 
 #[test]
@@ -241,7 +256,7 @@ fn a_person_is_answered_while_the_computer_counts() {
     let data = tempfile::tempdir().unwrap();
     let mut app = open(data.path());
     join(&mut app, &computer.invite());
-    shows(&mut app, "Joined Home computer.");
+    joined(&mut app);
 
     app.press("role:button[Count]").unwrap();
     shows(&mut app, "text:/^[2-9]$/");
@@ -275,7 +290,7 @@ fn a_used_link_is_refused_and_joins_nothing() {
     let [first, second] = [(); 2].map(|()| tempfile::tempdir().unwrap());
     let mut app = open(first.path());
     join(&mut app, &link);
-    shows(&mut app, "Joined Home computer.");
+    joined(&mut app);
     drop(app);
 
     let mut app = open(second.path());
@@ -283,9 +298,35 @@ fn a_used_link_is_refused_and_joins_nothing() {
 
     shows(
         &mut app,
-        "This invitation has already been used. Make a new link on the computer.",
+        "This link has already been used. Make a new one on the computer.",
     );
-    assert!(app.shows("None yet"));
+    assert!(!app.shows("role:button[Try again]"));
+    app.press("role:button[Close]").unwrap();
+    assert!(app.shows("No computers joined yet"));
+}
+
+#[test]
+fn a_pairing_that_could_not_be_saved_is_tried_again_with_the_same_link() {
+    let [first, second] = [(); 2].map(|()| Computer::start());
+    let data = tempfile::tempdir().unwrap();
+    let mut app = open(data.path());
+    join(&mut app, &first.invite());
+    joined(&mut app);
+    // A folder where the list of joined hosts goes, so that it can't be written.
+    let list = data.path().join("link/hosts.json");
+    fs::remove_file(&list).unwrap();
+    fs::create_dir(&list).unwrap();
+
+    join(&mut app, &second.invite());
+    shows(
+        &mut app,
+        "This device couldn't save the change. Free some space, then try again.",
+    );
+    fs::remove_dir(&list).unwrap();
+    app.press("role:button[Try again]").unwrap();
+
+    answered(&mut app);
+    assert_eq!(app.screen().count("text:Forget"), Ok(2));
 }
 
 #[test]
@@ -294,18 +335,21 @@ fn a_removed_device_is_told_and_can_forget_the_computer() {
     let data = tempfile::tempdir().unwrap();
     let mut app = open(data.path());
     join(&mut app, &computer.invite());
-    shows(&mut app, "Joined Home computer.");
+    joined(&mut app);
     computer.remove_every_device();
-    shows(&mut app, "It has removed this device");
+    shows(
+        &mut app,
+        "Removed this device. Join it again with a new link",
+    );
 
     app.press("role:button[Send]").unwrap();
     shows(
         &mut app,
         "The computer has removed this device. Join it again with a new link.",
     );
-    app.on_dialog(|_| DialogAnswer::Press("Forget".to_owned()));
-    app.press("role:button[Forget]").unwrap();
+    app.press("text:Forget").unwrap();
+    app.press("id:forget-question >> role:button[Forget]")
+        .unwrap();
 
-    shows(&mut app, "Forgot Home computer.");
-    assert!(app.shows("None yet"));
+    shows(&mut app, "No computers joined yet");
 }

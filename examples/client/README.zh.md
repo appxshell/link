@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-用 `xshell-link` 写的最小 NSH 应用：用配对链接加入电脑，记住它们，显示哪些在线、走直连还是中继，给它们发消息，还能让它们在一条一直开着的流上数数。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始，给自己的应用加上配对。
+用 `xshell-link` 写的最小 NSH 应用：用配对链接加入电脑，记住它们，显示哪些在线、走直连还是中继，给它们发消息，还能让它们在一条一直开着的流上数数。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始写自己的应用。画面上和配对有关的部分，都是 link 的[连接界面（英文）](../../docs/reference/connection-ui.md)。
 
 ## 运行
 
@@ -12,7 +12,7 @@
 nsh run examples/client
 ```
 
-在同一台或另一台电脑上启动示例宿主，把它显示的链接粘贴进来，按 **Join** 并确认，然后发一条消息：回答是同样的文本，后面加上宿主的名字。按 **Count**，宿主每秒发来一个数，直到你按停；这期间发消息照样马上得到回答。
+在同一台或另一台电脑上启动示例宿主，把它显示的链接粘贴进来，按**加入**并确认，然后发一条消息：回答是同样的文本，后面加上宿主的名字。按**数数**，宿主每秒发来一个数，直到你按停；这期间发消息照样马上得到回答。
 
 在手机上运行：`nsh run examples/client --target ios` 或 `--target android`。要从别处连到宿主，给**宿主**配一个中继就行，应用从链接里得到它。
 
@@ -52,10 +52,12 @@ nsh run examples/client
 ## 代码结构
 
 - `App.tsx`：入口
-- `src/connection.ts`：唯一调用 `Link` 的文件，负责启动、加入前的确认和发消息
-- `src/failures.ts`：link 的每个错误码对应给人看的话
-- `src/presence.ts`：把宿主的在线状态写成文字
-- `src/Home.tsx`、`src/HostCard.tsx`、`src/controls.tsx`：界面
+- `theme.json`：ui.xshell 给应用用的主题，原样照搬；你的应用在里面填自己的颜色
+- `src/Home.tsx`：用连接界面拼成的整个画面
+- `src/Messages.tsx`：示例和一台宿主之间做的事：发消息和数数
+- `src/connection.ts`：启动，以及示例宿主的协议
+- `src/failures.ts`：发消息或数数失败时给人看的话
+- `locales/app.yml`：示例自己的文字，三种语言；连接界面自带它的文字
 - `App.test.tsx`：用 `nsh test` 单独测界面；仓库根目录的 `tests/sample_client.rs` 让应用和真正的宿主连着测
 
-它只用 [`xshell-link` 提供给所有应用的接口（英文）](../../docs/reference/link.md)。
+它只用 `xshell-link` 提供给所有应用的东西：[`Link` 接口](../../docs/reference/link.md)和连接界面（说明都是英文）。

@@ -5,7 +5,8 @@ English | [简体中文](README.zh.md)
 The smallest NSH app on `xshell-link`: it joins computers with a pairing link, remembers them, shows
 which are online and by which path, sends them messages and
 lets them count on a stream that stays open.
-Use it with the [sample host](../host/README.md) to try link, and as a start for pairing in an app of your own.
+Use it with the [sample host](../host/README.md) to try link, and as a start for an app of your own. All that has to do
+with pairing on its screen is link's [connection UI](../../docs/reference/connection-ui.md).
 
 ## Run it
 
@@ -62,11 +63,13 @@ The page and these two files aren't at link.xshell.app yet. Until they are, past
 ## How it is made
 
 - `App.tsx`: the entry
-- `src/connection.ts`: the only file that calls `Link`: starting, the question before joining, sending
-- `src/failures.ts`: what a person reads for each of link's error codes
-- `src/presence.ts`: a host's presence in words
-- `src/Home.tsx`, `src/HostCard.tsx`, `src/controls.tsx`: the screen
+- `theme.json`: ui.xshell's theme for apps, unchanged. Yours has your colors in it
+- `src/Home.tsx`: the screen, put together from the connection UI
+- `src/Messages.tsx`: what the sample does with a host: messages and the count
+- `src/connection.ts`: starting, and the sample host's protocol
+- `src/failures.ts`: what a person reads when a message or a count fails
+- `locales/app.yml`: the sample's own words in three languages; the connection UI brings its own
 - `App.test.tsx`: the screen alone, with `nsh test`. `tests/sample_client.rs` at the repository's root runs the app
   against a real host
 
-It uses only [what `xshell-link` offers any app](../../docs/reference/link.md).
+It uses only what `xshell-link` offers any app: [`Link`](../../docs/reference/link.md) and the connection UI.
