@@ -161,6 +161,31 @@ async fn a_device_scans_the_code_pairs_and_is_answered() {
 }
 
 #[tokio::test]
+async fn a_request_is_answered_while_the_host_counts() {
+    let (host_folder, phone_folder) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let mut host = SampleHost::start(&host_folder.path().join("link"), None, &[]);
+    let (link, _) = host.invitation().await;
+    let phone = client(&phone_folder, RelayMode::Disabled).await;
+    let joined = phone.pair(&link.parse().unwrap()).await.unwrap();
+
+    let (mut send, receive) = phone.open(joined.id, SAMPLE).await.unwrap();
+    send.write_all(b"count\n").await.unwrap();
+    let mut lines = BufReader::new(receive).lines();
+    assert_eq!(lines.next_line().await.unwrap().unwrap(), "1");
+    assert_eq!(lines.next_line().await.unwrap().unwrap(), "2");
+    let answer = phone.request(joined.id, SAMPLE, b"hello").await.unwrap();
+    assert_eq!(answer, b"hello, from Home computer");
+    let early = timeout(Duration::from_millis(1), lines.next_line()).await;
+    assert!(early.is_err(), "the answer comes before the next number");
+    assert_eq!(lines.next_line().await.unwrap().unwrap(), "3");
+
+    send.finish().unwrap();
+    while lines.next_line().await.unwrap().is_some() {}
+    host.until(|line| line.starts_with("Aning's phone: counted to "))
+        .await;
+}
+
+#[tokio::test]
 async fn a_paired_device_finds_the_host_after_it_was_replaced() {
     let (_relay, url) = relay().await;
     let (host_folder, phone_folder) = (TempDir::new().unwrap(), TempDir::new().unwrap());

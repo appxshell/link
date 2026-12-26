@@ -26,6 +26,10 @@ An app has two ways to talk, and link adds no protocol of its own on top of eith
 - **Request**: one stream, bytes there and bytes back.
 - **Two-way stream**: open as long as both want it. One-way streams exist too, on the Rust side.
 
+A device's requests and streams to one host on one protocol share one connection, which the client makes for the first
+and keeps. Making one takes several round trips, and through a relay each is long. The connection isn't used for new
+ones after the host was offline in between: it may be dead without knowing.
+
 A host can also open streams to a connected device. link doesn't proxy HTTP
 ([0005](../decisions/0005-app-protocols-on-streams.md)), and lending a host's local port to a device is not in the first
 version.

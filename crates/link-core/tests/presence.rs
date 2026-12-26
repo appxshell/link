@@ -4,24 +4,15 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
-    Client, Host, PairingLink, Path, Presence,
-    iroh::{Endpoint, EndpointId, RelayMode, RelayUrl, endpoint::presets},
+    Client, Host, Path, Presence,
+    iroh::{EndpointId, RelayMode},
 };
 use support::{
-    APP, MINUTES, by_relay_only, client, client_config, host_config, paired, read, relay,
-    state_folder,
+    APP, HandMadeHost, MINUTES, by_relay_only, client, client_config, host_config, paired,
+    phone_without_relay, read, relay, state_folder,
 };
-use tempfile::TempDir;
-use tokio::{
-    io::{AsyncBufReadExt, BufReader},
-    time::timeout,
-};
-use tokio_util::task::AbortOnDropHandle;
-
-const PAIR: &[u8] = b"xshell/link/pair/1";
-const CONTROL: &[u8] = b"xshell/link/ctl/1";
+use tokio::time::timeout;
 
 /// Waits until the client sees the host as `wanted`, and returns how long that took.
 async fn sees(client: &Client, host: EndpointId, wanted: impl Fn(Presence) -> bool) -> Duration {
@@ -36,80 +27,6 @@ async fn sees(client: &Client, host: EndpointId, wanted: impl Fn(Presence) -> bo
         panic!("it stays {:?}", client.presence(host));
     }
     start.elapsed()
-}
-
-/// A client that knows of no relay but those of its hosts.
-async fn phone_without_relay() -> (Client, TempDir) {
-    let (parent, folder) = state_folder();
-    let mut config = client_config(&folder, "Phone");
-    config.relays = RelayMode::custom([]);
-    (Client::start(config).await.unwrap(), parent)
-}
-
-/// A host that this test plays by the protocols in `docs/reference/`, to be what a real one isn't at will: reachable
-/// over its relay alone, and silent.
-struct HandMadeHost {
-    endpoint: Endpoint,
-    _answering: AbortOnDropHandle<()>,
-}
-
-impl HandMadeHost {
-    /// Answers `pings` pings on each connection, and then says nothing more.
-    async fn start(relay: RelayUrl, pings: usize) -> Self {
-        let endpoint = Endpoint::builder(presets::Minimal)
-            .relay_mode(RelayMode::custom([relay]))
-            .clear_ip_transports()
-            .alpns(vec![PAIR.to_vec(), CONTROL.to_vec()])
-            .bind()
-            .await
-            .unwrap();
-        endpoint.online().await;
-        let accepting = endpoint.clone();
-        let answering = tokio::spawn(async move {
-            while let Some(incoming) = accepting.accept().await {
-                let connection = incoming.await.unwrap();
-                tokio::spawn(async move {
-                    let (mut send, mut receive) = connection.accept_bi().await.unwrap();
-                    if connection.alpn() == PAIR {
-                        receive.read_to_end(1024).await.unwrap();
-                        send.write_all(br#"{"paired":{"host":"Hand-made"}}"#)
-                            .await
-                            .unwrap();
-                        send.finish().unwrap();
-                    } else {
-                        let mut lines = BufReader::new(receive).lines();
-                        for _ in 0..pings {
-                            let Ok(Some(line)) = lines.next_line().await else {
-                                return;
-                            };
-                            let pong = line.replace("ping", "pong") + "\n";
-                            send.write_all(pong.as_bytes()).await.unwrap();
-                        }
-                        // With the stream still open: only the silence tells.
-                        connection.closed().await;
-                    }
-                    connection.closed().await;
-                });
-            }
-        });
-        Self {
-            endpoint,
-            _answering: AbortOnDropHandle::new(answering),
-        }
-    }
-
-    fn id(&self) -> EndpointId {
-        self.endpoint.id()
-    }
-
-    fn link(&self) -> PairingLink {
-        let host = EndpointTicket::new(self.endpoint.addr()).encode_bytes();
-        let bytes = [&[7; 16][..], &host].concat();
-        let ticket = data_encoding::BASE32_NOPAD.encode(&bytes);
-        format!("link1{}", ticket.to_ascii_lowercase())
-            .parse()
-            .unwrap()
-    }
 }
 
 fn online(presence: Presence) -> bool {

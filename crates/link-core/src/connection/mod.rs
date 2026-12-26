@@ -55,10 +55,7 @@ pub(crate) fn path_now(connection: &Connection) -> Option<(Path, Duration)> {
     Some((way, path.rtt()))
 }
 
-/// Whether the host has closed the connection because it doesn't trust this device.
-pub(crate) fn turned_away(connection: &Connection) -> bool {
-    matches!(
-        connection.close_reason(),
-        Some(ConnectionError::ApplicationClosed(closed)) if closed.error_code == NOT_PAIRED
-    )
+/// Whether a connection ended because the host doesn't trust this device.
+pub(crate) fn means_not_paired(error: &ConnectionError) -> bool {
+    matches!(error, ConnectionError::ApplicationClosed(closed) if closed.error_code == NOT_PAIRED)
 }

@@ -20,7 +20,7 @@ mod start;
 
 pub use client::{
     Changes, Client, ClientConfig, ConnectError, ForgetError, JoinedHost, PairError, Presence,
-    RequestError,
+    RequestError, StreamError,
 };
 pub use connection::{NOT_PAIRED, Path};
 pub use host::{DeviceConnection, Host, HostConfig};

@@ -14,7 +14,7 @@ use tokio::{
     time::{sleep, timeout},
 };
 
-use crate::connection::{DONE, Path, path_now, turned_away};
+use crate::connection::{DONE, Path, means_not_paired, path_now};
 
 pub(crate) const ALPN: &[u8] = b"xshell/link/ctl/1";
 
@@ -119,7 +119,9 @@ pub(crate) async fn stay(connection: &Connection, online: impl Fn(Path, Duration
     if let Err(error) = ended {
         tracing::debug!(%error, "lost touch with the host");
     }
-    let not_paired = turned_away(connection);
+    let not_paired = connection
+        .close_reason()
+        .is_some_and(|reason| means_not_paired(&reason));
     connection.close(DONE, b"done");
     if not_paired {
         Ended::NotPaired
