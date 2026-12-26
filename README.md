@@ -9,7 +9,7 @@ connections first, a relay as fallback, and you can host the relay yourself. lin
 apps embed. Website: link.xshell.app.
 
 The code has only begun: in Rust, a device pairs with a host by a one-time link and connects to it, directly or through
-a relay ([reference](docs/reference/README.md)). There is nothing for NSH apps to call yet. The design is settled and
+a relay ([reference](docs/reference/README.md)), and a [sample host](examples/host/README.md) shows it from a terminal. There is nothing for NSH apps to call yet. The design is settled and
 written down in [Design docs](#design-docs).
 
 ## How it works

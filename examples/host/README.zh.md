@@ -1,0 +1,62 @@
+# 示例宿主
+
+[English](README.md) | 简体中文
+
+用 `link-core` 做宿主的最小程序：没有界面，也不依赖 NSH。它在终端里用二维码显示配对链接，记住配对过的设备，并回答设备发来的消息。可以拿它试用 link，也可以从它开始写自己的宿主。
+
+示例接入端现在还不能配对，链接指向的页面也还没有，这两样是下一步。在那之前，可以用[接入端参考文档（英文）](../../docs/reference/client.md#example)里的程序接收链接。
+
+## 运行
+
+需要 Rust。在仓库根目录执行：
+
+```sh
+cargo run -p sample-host -- --state-folder ~/.local/state/sample-host --name "Home computer"
+```
+
+```
+Home computer is running. Press Ctrl-C to stop it.
+
+To pair a device, scan this with its camera or paste the link in the app.
+It lets one device in, within 5 minutes.
+
+（二维码）
+
+https://link.xshell.app/pair#link1…
+
+Aning's phone has paired
+Aning's phone is connected
+Aning's phone: "hello"
+```
+
+它会回答 `hello, from Home computer`。第一条链接会自动显示；要再加一台设备，就按回车，或者启动时加上 `--invite`。谁先看到链接谁就能用，所以等链接用过或过期之后，再把终端里的内容发给别人。
+
+| 选项                   | 作用                                                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------- |
+| `--state-folder`       | 存放密钥和已配对设备的文件夹，必填。丢了这个文件夹，所有设备都要重新配对               |
+| `--name`               | 设备上显示的名字，不填就是 “Sample host”                                               |
+| `--relay <URL>`        | 别处的设备经哪个中继连过来，可以写多个。不填的话，只有能直接连到这台电脑的设备才连得上 |
+| `--pairing-page <URL>` | 链接指向的页面，需要有应用认领它。不填就是 `https://link.xshell.app/pair`              |
+| `--invite`             | 已经有设备配对过，启动时也显示一条新链接                                               |
+
+Link Relay 上线之前，开发时可以用 iroh 的公共中继，亚洲的是 `--relay https://aps1-1.relay.n0.iroh.link`。中继看得到哪些设备在什么时候连接，看不到内容。
+
+## 在 Docker 里运行
+
+```sh
+docker build -f examples/host/Dockerfile -t sample-host .
+docker run -d --name sample-host --restart unless-stopped -v sample-host:/var/lib/sample-host \
+  sample-host --name "Home server" --relay https://aps1-1.relay.n0.iroh.link
+docker logs sample-host
+```
+
+二维码和链接在日志里。密钥和已配对的设备存在这个命名卷里，所以容器可以删掉重建，换成新镜像也行，谁都不用重新配对。记得给它一个中继：Docker 有自己的网络，外面的设备很少能直接连到容器。在 Linux 上，加 `--network host` 也能直连。
+
+要再加一台设备，先停掉容器，再带上 `--invite` 运行一次；或者用 `-it` 运行，然后按回车。
+
+## 代码结构
+
+- `src/main.rs`：选项，以及接受连接、回答消息和停止的主循环
+- `src/invitation.rs`：二维码，以及一次邀请的结果
+
+它只用 [`link-core` 提供给所有程序的接口](../../docs/reference/README.md)。它自己的协议 `xshell/sample/1` 是每条消息一个双向流：发去文本，收回同样的文本，后面加上 `, from` 和宿主的名字。

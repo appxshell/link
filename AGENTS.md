@@ -2,7 +2,7 @@
 
 link.xshell: App X Shell's device-to-device connections, built on iroh (link.xshell.app): direct connections first, a
 relay as fallback, self-hostable. It is a platform-layer package that apps embed, not an app. The design is settled and
-in `docs/`; in code there is so far only `link-core`'s pairing and connecting, with nothing in TSX.
+in `docs/`; in code there is so far only `link-core`'s pairing and connecting and the sample host, with nothing in TSX.
 
 Before changing anything, load the organization's skills: `bunx skills add appxshell/skills` (and `bunx skills add longbridge/nsh` for NSH work). They teach how to work at each stage. The rules (branches, commits, pull requests, languages, releases, names) are written only in [CONTRIBUTING](https://github.com/appxshell/.github/blob/main/CONTRIBUTING.md); this file adds only what is particular to this repository.
 
@@ -19,6 +19,8 @@ version in `package.json` under `engines.nsh`.
 - `make test`: the Rust tests, the gate's own, and the sample client headless.
 - `make check-target TARGET=<Rust target>`: whether both crates compile for a phone. CI runs it for iOS and Android.
 - `nsh run examples/client`: opens the sample client.
+- `cargo run -p sample-host -- --state-folder <folder>`: starts the sample host; [its README](examples/host/README.md)
+  has the options and Docker.
 
 ## Working here
 
