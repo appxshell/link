@@ -6,7 +6,7 @@ import { type JoinedHost, Link } from "xshell-link";
 
 import { inWords } from "./failures";
 
-/** The sample host's own protocol: text there, text back. */
+/** The sample host's own protocol: text there, text back; or, after a first line `count`, a number a second. */
 const SAMPLE = "xshell/sample/1";
 
 const SYSTEMS: Record<string, string> = {
@@ -89,6 +89,36 @@ export async function send(host: JoinedHost, text: string): Promise<string> {
   } catch (error) {
     return inWords(error);
   }
+}
+
+/** A count that is running. `stop` ends it; `ended` resolves then, or with why it broke off. */
+export type Count = { stop: () => void; ended: Promise<string> };
+
+/** Lets a host count, and calls `onNumber` with each number as it comes. */
+export function count(host: JoinedHost, onNumber: (number: string) => void): Count {
+  const opening = Link.open(host.id, SAMPLE);
+  const run = async () => {
+    try {
+      const stream = await opening;
+      await stream.send(new TextEncoder().encode("count\n"));
+      const decoder = new TextDecoder();
+      let rest = "";
+      for (;;) {
+        // eslint-disable-next-line no-await-in-loop -- the next bytes come after these
+        const bytes = await stream.read();
+        if (bytes === null) return "";
+        // A line can come in pieces, and several at once.
+        const lines = (rest + decoder.decode(bytes, { stream: true })).split("\n");
+        rest = lines.pop() ?? "";
+        lines.forEach(onNumber);
+      }
+    } catch (error) {
+      return inWords(error);
+    }
+  };
+  // The host sees the end of this side, and ends its own.
+  const stop = () => void opening.then((stream) => stream.finish()).catch(() => {});
+  return { stop, ended: run() };
 }
 
 /** Forgets a host, once the person has agreed. */

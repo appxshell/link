@@ -47,7 +47,8 @@ rust-version = "1.97"
 [dependencies]
 link-core.workspace = true
 nsh-core.workspace = true
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["macros", "sync"] }
+tokio-util.workspace = true
 
 [dev-dependencies]
 nsh-base.workspace = true
