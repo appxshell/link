@@ -1,10 +1,11 @@
-// One joined host: a message to send, the last answer, and a way to forget the host.
+// One joined host: whether it can be reached, a message to send, the last answer, and a way to forget the host.
 
 import { signal, Text, View } from "nsh";
 import type { JoinedHost } from "xshell-link";
 
 import { forget, send } from "./connection";
 import { Action, Field } from "./controls";
+import { presenceInWords } from "./presence";
 
 export function HostCard(props: { host: JoinedHost }) {
   const draft = signal("hello");
@@ -21,7 +22,12 @@ export function HostCard(props: { host: JoinedHost }) {
   return (
     <View testID="host" class="gap-3 rounded-(--radius) border border-border bg-card p-4">
       <View class="flex-row items-center justify-between gap-2">
-        <Text class="flex-1 text-card-foreground">{props.host.name}</Text>
+        <View class="flex-1">
+          <Text class="text-card-foreground">{props.host.name}</Text>
+          <Text testID="presence" class="text-sm text-muted-foreground">
+            {presenceInWords(props.host.presence)}
+          </Text>
+        </View>
         <Action label="Forget" quiet onPress={() => void forget(props.host)} />
       </View>
       <View class="flex-row items-center gap-2">

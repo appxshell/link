@@ -27,19 +27,18 @@ command line goes through the running host to use these, and never edits the ros
 ## Client, in Rust
 
 The mirror image, built as far as the [reference](../reference/client.md) says: start and stop, join a host with a
-pairing link or ticket, list joined hosts, send one a request or connect to it, forget one. Still to come: their
-presence and path, and from M1 joining with a short code.
+pairing link or ticket, list joined hosts, their presence and path, send
+one a request or connect to it, forget one. Still to come: from M1 joining with a short code.
 
 ## TSX
 
 As a client, built as the [reference](../reference/link.md) says: start, join a host with a pairing link, the joined
-hosts, requests, forget one. The rest is a draft:
+hosts with their presence and path, requests, forget one. The rest is a draft:
 
 ```ts
 import { Link } from "xshell-link";
 
 // As a client: the app people see
-const hosts = await Link.hosts(); // built; to come in each host: online or not, direct or relayed
 const stream = await Link.open(hostId, "xshell/dsh/1"); // a two-way stream: stream.send(…), stream.on("data", …)
 
 // As a host: an always-on NSH program

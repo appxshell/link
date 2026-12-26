@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-用 `xshell-link` 写的最小 NSH 应用：用配对链接加入电脑，记住它们，给它们发消息。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始，给自己的应用加上配对。
+用 `xshell-link` 写的最小 NSH 应用：用配对链接加入电脑，记住它们，显示哪些在线、走直连还是中继，给它们发消息。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始，给自己的应用加上配对。
 
 ## 运行
 
@@ -54,6 +54,7 @@ nsh run examples/client
 - `App.tsx`：入口
 - `src/connection.ts`：唯一调用 `Link` 的文件，负责启动、加入前的确认和发消息
 - `src/failures.ts`：link 的每个错误码对应给人看的话
+- `src/presence.ts`：把宿主的在线状态写成文字
 - `src/Home.tsx`、`src/HostCard.tsx`、`src/controls.tsx`：界面
 - `App.test.tsx`：用 `nsh test` 单独测界面；仓库根目录的 `tests/sample_client.rs` 让应用和真正的宿主连着测
 

@@ -4,17 +4,16 @@ mod support;
 
 use std::{fs, time::Duration};
 
-use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
-    Client, ConnectError, ForgetError, Host, NOT_PAIRED, PairingLink, RequestError,
+    Client, ConnectError, ForgetError, Host, NOT_PAIRED, RequestError,
     iroh::{
-        RelayMode, SecretKey, TransportAddr,
+        RelayMode, SecretKey,
         endpoint::{Connection, ConnectionError},
     },
 };
 use support::{
-    APP, MINUTES, answer_next, client, client_config, host_config, paired, read, relay, request,
-    state_folder,
+    APP, MINUTES, answer_next, by_relay_only, client, client_config, host_config, paired, read,
+    relay, request, state_folder,
 };
 use tokio::time::timeout;
 
@@ -28,27 +27,6 @@ async fn turned_away(connection: &Connection) {
         ConnectionError::ApplicationClosed(closed) if closed.error_code == NOT_PAIRED
     );
     assert!(not_paired, "{error:?}");
-}
-
-/// `link` with only the relay in it, so that a device has no other way to begin with.
-fn by_relay_only(link: &str) -> PairingLink {
-    let (page, ticket) = link.split_once('#').unwrap();
-    let digits = ticket.strip_prefix("link1").unwrap().to_ascii_uppercase();
-    let bytes = data_encoding::BASE32_NOPAD
-        .decode(digits.as_bytes())
-        .unwrap();
-    let (secret, host) = bytes.split_at(16);
-    let mut host = EndpointTicket::decode_bytes(host)
-        .unwrap()
-        .endpoint_addr()
-        .clone();
-    host.addrs.retain(TransportAddr::is_relay);
-    assert!(!host.addrs.is_empty(), "the link holds a relay");
-    let bytes = [secret, &EndpointTicket::new(host).encode_bytes()].concat();
-    let ticket = data_encoding::BASE32_NOPAD.encode(&bytes);
-    format!("{page}#link1{}", ticket.to_ascii_lowercase())
-        .parse()
-        .unwrap()
 }
 
 #[tokio::test]

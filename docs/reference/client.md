@@ -4,18 +4,18 @@
 
 ## Usage
 
-For the app on a person's other device: a phone, a laptop. It joins hosts with a pairing link, remembers them, and
-connects to them.
+For the app on a person's other device: a phone, a laptop. It joins hosts with a pairing link, remembers them, connects
+to them, and knows at any time which can be reached and by which path.
 
-Search terms: join, pair, scan, paste a link, connect, dial, remote, known hosts, forget a host.
+Search terms: join, pair, scan, paste a link, connect, dial, remote, known hosts, forget a host, online, offline,
+presence, status, latency, direct, relayed.
 
 ## When not to use
 
-| Need                                     | Use instead                                                                                |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Accept devices and decide who is trusted | [Host](host.md)                                                                            |
-| Remove this device from a host's roster  | `Host::revoke` on the host. `Client::forget` only makes this device forget the host        |
-| Tell whether a host is online            | Nothing yet: [Presence](../design/connections.md#presence) comes with the control protocol |
+| Need                                     | Use instead                                                                         |
+| ---------------------------------------- | ----------------------------------------------------------------------------------- |
+| Accept devices and decide who is trusted | [Host](host.md)                                                                     |
+| Remove this device from a host's roster  | `Host::revoke` on the host. `Client::forget` only makes this device forget the host |
 
 ## API
 
@@ -26,13 +26,18 @@ Search terms: join, pair, scan, paste a link, connect, dial, remote, known hosts
 | `Client::start(config)`              | `Result<Client, StartError>`       | Starts the client that lives in the state folder, or a new one there, as [`Host::start`](host.md#functions) does. The folder is held until the `Client` has stopped and is dropped                                                                                         |
 | `Client::id()`                       | `EndpointId`                       | This device's identity                                                                                                                                                                                                                                                     |
 | `Client::pair(link)`                 | `Result<JoinedHost, PairError>`    | Joins the host that made the link. Ask the person before calling it: anyone can make a link that leads to their own host. Calling it again with the same link is safe when the first answer was lost                                                                       |
-| `Client::hosts()`                    | `Vec<JoinedHost>`                  | The hosts this device has joined, the first joined at the front. Whether each still trusts it shows only on connecting                                                                                                                                                     |
+| `Client::hosts()`                    | `Vec<JoinedHost>`                  | The hosts this device has joined, the first joined at the front                                                                                                                                                                                                            |
+| `Client::presence(id)`               | `Option<Presence>`                 | Whether a joined host can be reached now. `None` when this device hasn't joined it                                                                                                                                                                                         |
+| `Client::changes()`                  | `Changes`                          | Tells when `hosts` or the presence of one has changed: `while changes.next().await { … }`. Several changes may count as one. `next` returns `false` once the client is dropped                                                                                             |
 | `Client::connect(id, alpn)`          | `Result<Connection, ConnectError>` | Connects to a joined host on one of the app's protocols, directly or through a relay. The connection is iroh's                                                                                                                                                             |
 | `Client::request(id, alpn, message)` | `Result<Vec<u8>, RequestError>`    | One request to a joined host: sends `message` on a stream of its own and returns the whole answer, up to 16 MiB. It connects for each request, so for many in a row keep a connection from `connect`. Waits as long as the host takes to answer while the connection lasts |
 | `Client::forget(id)`                 | `Result<JoinedHost, ForgetError>`  | Takes a host off the list. Open connections stay, and the host keeps this device on its roster until someone revokes it there                                                                                                                                              |
 | `Client::stop()`                     | `()`                               | Closes every connection and waits until the hosts have been told, or a few seconds have passed                                                                                                                                                                             |
 
-All but `id` and `hosts` are `async` and need a Tokio runtime. All take `&self`.
+All but `id`, `hosts`, `presence` and `changes` are `async` and need a Tokio runtime. All take `&self`.
+
+From `start` to `stop` a client stays in touch with every host it has joined, over [a connection of link's
+own](control.md), and looks for those it has lost. The app does nothing for it.
 
 **A host that doesn't trust this device** closes the connection with the code `link_core::NOT_PAIRED`. That can come
 just after `connect` returned a connection, so look for it where a stream fails or the connection closes:
@@ -73,6 +78,18 @@ doesn't know.
 | `name`   | `String`     | Shown to people. The host chose it             |
 | `joined` | `SystemTime` | When this device paired with it, to the second |
 
+### `Presence`
+
+| Variant                       | When                                                                                                                                                                                                                        | What to tell the person       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `Connecting`                  | The client has started, or has just paired with the host, and hasn't found out yet. For 12 seconds at most                                                                                                                  | Connecting                    |
+| `Online { path, round_trip }` | The host answers. `path` is a `Path`: `Direct` from one device to the other, or `Relayed`. `round_trip` is a `Duration` in whole milliseconds, at least one                                                                 | Online, and the path          |
+| `Offline`                     | It can't be reached: at once when the host stops, within 12 seconds when it vanishes. A computer that is off looks like a program that isn't running. The client goes on looking, so it turns `Online` again within seconds | Offline                       |
+| `NotPaired`                   | The host doesn't trust this device any more                                                                                                                                                                                 | Join it again with a new link |
+
+It says how things stood a moment ago. `Offline` is no reason not to try: a `connect` that gets through makes the client
+look again at once.
+
 ### Errors
 
 `PairError`:
@@ -101,7 +118,7 @@ connection could be made. `RequestError`:
 `ForgetError`: `UnknownHost`, and `NotSaved` when the list couldn't be written.
 [`StartError`](host.md#starterror) is the host's.
 
-`PairError`, `ConnectError`, `RequestError` and `ForgetError` can gain variants, and `JoinedHost` fields, in a
+`Presence`, `PairError`, `ConnectError`, `RequestError` and `ForgetError` can gain variants, and `JoinedHost` fields, in a
 compatible release.
 
 ## Example
@@ -132,6 +149,35 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", String::from_utf8_lossy(&answer));
     client.stop().await;
     Ok(())
+}
+```
+
+Show which hosts are online, on every change:
+
+```rust
+use link_core::{Client, Path, Presence};
+
+async fn show(client: &Client) {
+    let mut changes = client.changes();
+    loop {
+        for host in client.hosts() {
+            let now = match client.presence(host.id) {
+                Some(Presence::Online { path: Path::Direct, round_trip }) => {
+                    format!("online, direct, {} ms", round_trip.as_millis())
+                }
+                Some(Presence::Online { round_trip, .. }) => {
+                    format!("online, relayed, {} ms", round_trip.as_millis())
+                }
+                Some(Presence::Connecting) => "connecting".to_owned(),
+                Some(Presence::NotPaired) => "has removed this device".to_owned(),
+                _ => "offline".to_owned(),
+            };
+            println!("{}: {now}", host.name);
+        }
+        if !changes.next().await {
+            return;
+        }
+    }
 }
 ```
 

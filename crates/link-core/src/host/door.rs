@@ -13,6 +13,7 @@ use tracing::{debug, warn};
 use super::{DeviceConnection, open_connections::OpenConnections};
 use crate::{
     connection::NOT_PAIRED,
+    control,
     pairing::{self, Answer, Claimed, Invitations, Refusal, Request},
     roster::{ChangeError, Roster},
 };
@@ -62,7 +63,8 @@ impl Door {
         }
     }
 
-    /// Hands a device's connection to the app and stays with it to the end. Anyone else's is closed.
+    /// Stays with a device's connection to the end: link's own answers it on the control protocol, and the app gets it
+    /// on the others. Anyone else's is closed.
     async fn admit(&self, connection: Connection, app: &Sender<DeviceConnection>) {
         let id = connection.remote_id();
         let mut closed = pin!(connection.weak_handle().closed());
@@ -74,6 +76,12 @@ impl Door {
             return;
         };
         self.seen(id).await;
+        if connection.alpn() == control::ALPN {
+            if let Err(error) = control::answer(&connection).await {
+                debug!(%id, %error, "a device's control connection ended");
+            }
+            return self.seen(id).await;
+        }
         select! {
             sent = app.send(DeviceConnection { device, connection }) => {
                 if sent.is_ok() {

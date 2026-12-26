@@ -8,6 +8,7 @@
 
 mod client;
 mod connection;
+mod control;
 mod host;
 mod identity;
 mod name;
@@ -18,9 +19,10 @@ mod saved_list;
 mod start;
 
 pub use client::{
-    Client, ClientConfig, ConnectError, ForgetError, JoinedHost, PairError, RequestError,
+    Changes, Client, ClientConfig, ConnectError, ForgetError, JoinedHost, PairError, Presence,
+    RequestError,
 };
-pub use connection::NOT_PAIRED;
+pub use connection::{NOT_PAIRED, Path};
 pub use host::{DeviceConnection, Host, HostConfig};
 pub use identity::KeyStore;
 /// The iroh this crate is built with. Its stream types are part of link-core's interface, so take it from here: another

@@ -31,7 +31,7 @@ a device.
 | `Host::devices()`        | `Vec<Device>`                 | The roster, the device that paired first at the front                                                                                                                                                            |
 | `Host::rename(id, name)` | `Result<(), ChangeError>`     | Changes a device's name. Drops the spaces around it; 1 to 64 characters are left, none a control character                                                                                                       |
 | `Host::revoke(id)`       | `Result<Device, ChangeError>` | Takes a device off the roster and closes its connections. Returns what the roster knew of it, so the app can delete what it kept for the device. To come back, the device has to pair again                      |
-| `Host::stop()`           | `()`                          | Closes every connection and waits until the devices have been told, or a few seconds have passed. Dropping a `Host` instead leaves them to notice by silence                                                     |
+| `Host::stop()`           | `()`                          | Closes every connection and waits until the devices have been told, or a few seconds have passed. They then show the host offline at once. Dropping a `Host` instead leaves them to notice by silence            |
 
 All but `id` and `devices` are `async` and need a Tokio runtime. All take `&self`, so an `Arc<Host>` serves several
 tasks. `rename` and `revoke` have saved the change when they return, and finish it even when their future is dropped; on
@@ -79,13 +79,13 @@ Dropping an `Invitation` changes nothing: the link stays good until it is used o
 
 ### `Device`
 
-| Field         | Type                 | Description                                                                                                  |
-| ------------- | -------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `id`          | `EndpointId`         | The device's identity                                                                                        |
-| `name`        | `String`             | Shown to people. The device chose it when it paired                                                          |
-| `platform`    | `Platform`           | `Android`, `Ios`, `Linux`, `Macos`, `Windows`, or `Unknown` for a newer one                                  |
-| `joined`      | `SystemTime`         | When it paired, to the second                                                                                |
-| `last_online` | `Option<SystemTime>` | When a connection of its last began or ended, to the second; `None` when it hasn't connected since it paired |
+| Field         | Type                 | Description                                                                                                                                                                         |
+| ------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | `EndpointId`         | The device's identity                                                                                                                                                               |
+| `name`        | `String`             | Shown to people. The device chose it when it paired                                                                                                                                 |
+| `platform`    | `Platform`           | `Android`, `Ios`, `Linux`, `Macos`, `Windows`, or `Unknown` for a newer one                                                                                                         |
+| `joined`      | `SystemTime`         | When it paired, to the second                                                                                                                                                       |
+| `last_online` | `Option<SystemTime>` | When a connection of its last began or ended, to the second; `None` when it hasn't connected since it paired. A [client](client.md) connects when it starts and stays until it ends |
 
 ### `StartError`
 
@@ -120,7 +120,8 @@ a compatible release.
 
 ## Who gets in
 
-- **A device on the roster**, on the app's ALPNs. Its connection comes out of `accept`.
+- **A device on the roster**, on the app's ALPNs. Its connection comes out of `accept`. It also gets through on link's
+  [control protocol](control.md), by which it sees that the host is online; the app doesn't hear of that one.
 - **A device with an open invitation**, on link's pairing ALPN, and only onto the roster. It connects again for the rest.
 - **Nobody else.** A connection from any other identity is closed with the code `link_core::NOT_PAIRED` before the app
   hears of it. A revoked device's connections close with the same code, so a device that sees it knows to pair again.

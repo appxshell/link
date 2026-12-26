@@ -43,11 +43,18 @@ How streams share a connection. The numbers are defaults read in the source of i
 
 ## Presence
 
-- A host says goodbye to connected devices before it stops or the computer sleeps, so they see it offline at once.
-- When a host vanishes without a goodbye, devices notice by silence. The target is 10 to 15 seconds.
+- From its start to its end a client keeps a connection to each joined host for this alone, beside the app's own. The
+  app always knows, and it costs a few small packets every few seconds.
+- A host says goodbye to connected devices before it stops, so they see it offline at once. Closing the connection is
+  the goodbye. Before the computer sleeps it should do the same; that isn't built.
+- When a host vanishes without a goodbye, devices notice by silence. The target is within 15 seconds.
 - iroh's defaults alone don't reach that on a relayed path: it sends a keep-alive every 5 seconds and gives up on a
-  direct path after 15, but on a relayed path only after 30, to survive the relay reconnecting. So link needs a shorter
-  check of its own over the control protocol. M0a settles its timing.
+  direct path after 15, but on a relayed path only after 30, to survive the relay reconnecting. So link has a shorter
+  check of its own over the control protocol: the device asks every few seconds, and the host answers. M0a settles
+  [its timing](../reference/control.md#timing). One thing to look at: on a relay a large answer to the same device
+  shares one TCP connection with the check, and could hold it up.
+- Presence decides nothing: a device may try a host that shows offline, and an app's connection isn't closed when the
+  check fails.
 - "Offline" means only that the host can't be reached. link can't tell a computer that is off from a program that isn't
   running.
 

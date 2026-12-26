@@ -4,16 +4,13 @@ use std::error::Error;
 
 use iroh::{
     EndpointId,
-    endpoint::{Connection, ConnectionError, ReadToEndError, VarInt},
+    endpoint::{Connection, ReadToEndError},
 };
 
-use crate::connection::NOT_PAIRED;
+use crate::connection::{DONE, turned_away};
 
 /// The longest answer that is read, in bytes. It is held in memory whole.
 const MAX_ANSWER: usize = 16 * 1024 * 1024;
-
-/// Closes a connection that has done its work.
-const DONE: VarInt = VarInt::from_u32(0);
 
 /// Why a request has no answer.
 #[derive(Debug, thiserror::Error)]
@@ -39,13 +36,10 @@ pub enum RequestError {
 /// Sends `message` and returns the answer. Closes the connection.
 pub(super) async fn ask(connection: &Connection, message: &[u8]) -> Result<Vec<u8>, RequestError> {
     let answer = exchange(connection, message).await;
-    let turned_away = matches!(
-        connection.close_reason(),
-        Some(ConnectionError::ApplicationClosed(closed)) if closed.error_code == NOT_PAIRED
-    );
+    let not_paired = turned_away(connection);
     connection.close(DONE, b"done");
     match answer {
-        Err(RequestError::Interrupted(_)) if turned_away => Err(RequestError::NotPaired),
+        Err(RequestError::Interrupted(_)) if not_paired => Err(RequestError::NotPaired),
         answer => answer,
     }
 }

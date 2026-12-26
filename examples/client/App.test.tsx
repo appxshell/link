@@ -8,7 +8,12 @@ import type { App } from "nsh/test";
 const LINK =
   "https://link.xshell.app/pair#link1aaaqeayeaudaocajbifqydiob4adw2rhxthlnjbnmkr2rubkn4gxgzjscv3r3ysduy5masfbrnm5ukia";
 
-const HOST = { id: "3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29", name: "Home computer" };
+const JOINED = {
+  id: "3b6a27bcceb6a42d62a3a8d02a6f0d73653215771de243a63ac048a18b59da29",
+  name: "Home computer",
+  joined: 0,
+  presence: { state: "connecting" },
+};
 
 type Stand = { pair?: (link: string) => unknown; start?: () => unknown };
 
@@ -22,7 +27,7 @@ async function sample(stand: Stand = {}, url?: string) {
         "Link.start": stand.start ?? (() => null),
         "Link.pair": (link: string) => {
           paired.push(link);
-          return stand.pair?.(link) ?? { ...HOST, joined: 0 };
+          return stand.pair?.(link) ?? JOINED;
         },
       },
     },
@@ -80,7 +85,7 @@ test("a second link waits until the first is done with", async () => {
       await new Promise<void>((resolve) => {
         finish = resolve;
       });
-      return { ...HOST, joined: 0 };
+      return JOINED;
     },
   });
   answer(app, "Join");

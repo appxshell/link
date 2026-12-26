@@ -1,6 +1,7 @@
 //! The client role: an app on another device that joins hosts and connects to them.
 
 mod joined_hosts;
+mod presence;
 mod request;
 
 use std::{error::Error, path::PathBuf, sync::Arc, time::Duration};
@@ -8,8 +9,12 @@ use std::{error::Error, path::PathBuf, sync::Arc, time::Duration};
 use iroh::{Endpoint, EndpointId, RelayMode, endpoint::Connection};
 use tokio::time::timeout;
 
-use self::joined_hosts::JoinedHosts;
-pub use self::{joined_hosts::JoinedHost, request::RequestError};
+pub use self::{
+    joined_hosts::JoinedHost,
+    presence::{Changes, Presence},
+    request::RequestError,
+};
+use self::{joined_hosts::JoinedHosts, presence::Presences};
 use crate::{
     connection::open_endpoint,
     identity::KeyStore,
@@ -23,7 +28,9 @@ use crate::{
 /// How long reaching a host may take, to pair or for a request. Without a limit of its own, a person would wait on iroh's.
 const REACH: Duration = Duration::from_secs(20);
 
-/// A client: it joins hosts with a pairing link, remembers them and connects to them.
+/// A client: it joins hosts with a pairing link, remembers them, connects to them, and knows which can be reached.
+///
+/// From its start it stays in touch with every joined host, on a connection of its own beside the app's.
 ///
 /// Its methods need a Tokio runtime.
 ///
@@ -50,6 +57,7 @@ pub struct Client {
     endpoint: Endpoint,
     name: String,
     hosts: JoinedHosts,
+    presences: Presences,
 }
 
 /// What a [`Client`] starts with. link picks none of it for a program.
@@ -142,10 +150,15 @@ impl Client {
         let endpoint = open_endpoint(key, config.relays, Vec::new())
             .await
             .map_err(|error| StartError::Network(error.into()))?;
+        let presences = Presences::new(endpoint.clone());
+        for host in hosts.hosts() {
+            presences.follow(host.address());
+        }
         Ok(Self {
             endpoint,
             name,
             hosts,
+            presences,
         })
     }
 
@@ -182,12 +195,23 @@ impl Client {
             .add(host.clone())
             .await
             .map_err(|error| PairError::NotSaved(error.into()))?;
+        self.presences.follow(host.address());
         Ok(host)
     }
 
     /// The hosts this device has joined, the first joined at the front.
     pub fn hosts(&self) -> Vec<JoinedHost> {
         self.hosts.hosts()
+    }
+
+    /// Whether a joined host can be reached now; `None` when this device hasn't joined it.
+    pub fn presence(&self, host: EndpointId) -> Option<Presence> {
+        self.presences.of(host)
+    }
+
+    /// Tells when [`hosts`](Self::hosts) or the [`presence`](Self::presence) of one has changed.
+    pub fn changes(&self) -> Changes {
+        self.presences.changes()
     }
 
     /// Connects to a joined host on one of the app's protocols, directly or through a relay.
@@ -199,10 +223,13 @@ impl Client {
             .hosts
             .host(host)
             .ok_or(ConnectError::UnknownHost(host))?;
-        self.endpoint
+        let connection = self
+            .endpoint
             .connect(host.address(), alpn)
             .await
-            .map_err(ConnectError::Unreachable)
+            .map_err(ConnectError::Unreachable)?;
+        self.presences.look_now(host.id);
+        Ok(connection)
     }
 
     /// Sends `message` to a joined host on one of the app's protocols, on a connection of its own, and returns the whole
@@ -226,11 +253,14 @@ impl Client {
     /// Takes a host off the list and returns it. Open connections stay, and the host keeps this device on its roster
     /// until someone revokes it there.
     pub async fn forget(&self, host: EndpointId) -> Result<JoinedHost, ForgetError> {
-        self.hosts.remove(host).await
+        let gone = self.hosts.remove(host).await?;
+        self.presences.unfollow(host);
+        Ok(gone)
     }
 
     /// Closes every connection and waits until the hosts have been told, or a few seconds have passed.
     pub async fn stop(&self) {
+        self.presences.end();
         self.endpoint.close().await;
     }
 }

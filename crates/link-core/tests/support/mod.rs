@@ -9,9 +9,10 @@ use std::{
 };
 
 use iroh_relay::server::{RelayConfig, Server, ServerConfig};
+use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
     Client, ClientConfig, DeviceConnection, Host, HostConfig, Invitation, KeyStore, PairingLink,
-    iroh::{RelayMode, RelayUrl, endpoint::Connection},
+    iroh::{RelayMode, RelayUrl, TransportAddr, endpoint::Connection},
 };
 use tempfile::TempDir;
 
@@ -101,4 +102,25 @@ pub async fn relay() -> (Server, RelayUrl) {
     let server = Server::spawn(config).await.unwrap();
     let url = format!("http://{}", server.http_addr().unwrap());
     (server, url.parse().unwrap())
+}
+
+/// `link` with only the relay in it, so that a device has no other way to begin with.
+pub fn by_relay_only(link: &str) -> PairingLink {
+    let (page, ticket) = link.split_once('#').unwrap();
+    let digits = ticket.strip_prefix("link1").unwrap().to_ascii_uppercase();
+    let bytes = data_encoding::BASE32_NOPAD
+        .decode(digits.as_bytes())
+        .unwrap();
+    let (secret, host) = bytes.split_at(16);
+    let mut host = EndpointTicket::decode_bytes(host)
+        .unwrap()
+        .endpoint_addr()
+        .clone();
+    host.addrs.retain(TransportAddr::is_relay);
+    assert!(!host.addrs.is_empty(), "the link holds a relay");
+    let bytes = [secret, &EndpointTicket::new(host).encode_bytes()].concat();
+    let ticket = data_encoding::BASE32_NOPAD.encode(&bytes);
+    format!("{page}#link1{}", ticket.to_ascii_lowercase())
+        .parse()
+        .unwrap()
 }

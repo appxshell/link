@@ -1,14 +1,20 @@
-//! `Link`, as TSX sees it: starting as a client, pairing, joined hosts and requests.
+//! `Link`, as TSX sees it: starting as a client, pairing, joined hosts with their presence, and requests.
 //!
 //! link-core does the work on the runtime's threads. What is here turns TSX's values into its own and back, and keeps the
 //! app's one client.
 
 mod failure;
 
-use std::{sync::Arc, time::SystemTime};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::SystemTime,
+};
 
 use link_core::{
-    Client, ClientConfig, InvalidLink, KeyStore, PairingLink,
+    Changes, Client, ClientConfig, InvalidLink, KeyStore, PairingLink,
     iroh::{EndpointId, RelayMode, RelayUrl},
 };
 use nsh_core::prelude::*;
@@ -32,6 +38,60 @@ pub struct ClientOptions {
     pub relays: Option<Vec<String>>,
 }
 
+/// The way data travels to a host.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PropEnum)]
+#[prop(rename = "HostPath")]
+pub enum Path {
+    /// From one device to the other.
+    Direct,
+    /// Through a relay.
+    Relayed,
+}
+
+impl From<link_core::Path> for Path {
+    fn from(path: link_core::Path) -> Self {
+        match path {
+            link_core::Path::Direct => Self::Direct,
+            link_core::Path::Relayed => Self::Relayed,
+        }
+    }
+}
+
+/// Whether a host can be reached now. `connecting`: this device has just begun to look for it. `offline`: it can't be
+/// reached, and this device goes on looking. `notPaired`: it doesn't trust this device any more.
+#[derive(Debug, Clone, PartialEq, JsObject)]
+#[prop(tag = "state", rename = "HostPresence")]
+pub enum Presence {
+    /// This device has just begun to look for it.
+    Connecting,
+    /// It answers.
+    Online {
+        /// The way data travels to it now.
+        path: Path,
+        /// How long a message there and back takes, in milliseconds.
+        round_trip: f64,
+    },
+    /// It can't be reached.
+    Offline,
+    /// It doesn't trust this device any more.
+    NotPaired,
+}
+
+impl From<link_core::Presence> for Presence {
+    fn from(presence: link_core::Presence) -> Self {
+        match presence {
+            link_core::Presence::Connecting => Self::Connecting,
+            link_core::Presence::Online { path, round_trip } => Self::Online {
+                path: path.into(),
+                round_trip: round_trip.as_millis() as f64,
+            },
+            link_core::Presence::NotPaired => Self::NotPaired,
+            // A later link-core may tell more ways apart in which a host can't be reached.
+            _ => Self::Offline,
+        }
+    }
+}
+
 /// A host this device has joined.
 #[derive(Debug, Clone, PartialEq, JsObject)]
 pub struct JoinedHost {
@@ -41,21 +101,32 @@ pub struct JoinedHost {
     pub name: String,
     /// When this device paired with it, to the second.
     pub joined: SystemTime,
+    /// Whether it can be reached now, and by which path.
+    pub presence: Presence,
 }
 
-impl From<link_core::JoinedHost> for JoinedHost {
-    fn from(host: link_core::JoinedHost) -> Self {
+impl JoinedHost {
+    /// `host` as `client` sees it now.
+    fn seen(client: &Client, host: link_core::JoinedHost) -> Self {
         Self {
             id: host.id.to_string(),
             name: host.name,
             joined: host.joined,
+            // Forgotten just now, it is as good as offline.
+            presence: client
+                .presence(host.id)
+                .map_or(Presence::Offline, Into::into),
         }
     }
 }
 
 /// The app's one client, once it has started.
 #[derive(Debug, Clone, Default)]
-struct Running(Arc<OnceCell<Arc<Client>>>);
+struct Running {
+    client: Arc<OnceCell<Arc<Client>>>,
+    /// Whether the accessor of joined hosts follows it already.
+    shown: Arc<AtomicBool>,
+}
 
 #[module]
 impl Link {
@@ -80,21 +151,23 @@ impl Link {
             relays: RelayMode::custom(relays),
         };
         let running = running();
+        let first = Arc::clone(&running.client);
         off_engine(async move {
-            running
-                .0
+            first
                 .get_or_try_init(async || Client::start(config).await.map(Arc::new))
                 .await
                 .map(|_| ())
         })
         .await
         .map_err(start_failed)?;
-        show_hosts();
+        if !running.shown.swap(true, Ordering::Relaxed) {
+            keep_showing_hosts(client()?.changes());
+        }
         Ok(())
     }
 
-    /// The hosts this device has joined, the first joined at the front, as an accessor that follows every change. Empty
-    /// until `start` has resolved.
+    /// The hosts this device has joined, the first joined at the front, each with whether it can be reached now, as an
+    /// accessor that follows every change. Empty until `start` has resolved.
     pub fn hosts(_cx: &mut ModuleCx) -> Signal<Vec<JoinedHost>> {
         global()
     }
@@ -108,9 +181,12 @@ impl Link {
     pub async fn pair(link: String) -> Result<JoinedHost, JsError> {
         let link = read(&link)?;
         let client = client()?;
-        let host = off_engine(async move { client.pair(&link).await }).await;
+        let joining = Arc::clone(&client);
+        let host = off_engine(async move { joining.pair(&link).await })
+            .await
+            .map_err(failed)?;
         show_hosts();
-        Ok(host.map_err(failed)?.into())
+        Ok(JoinedHost::seen(&client, host))
     }
 
     /// Sends a message to a joined host on one of the app's protocols, such as `"xshell/my-app/1"`, and resolves with
@@ -131,9 +207,12 @@ impl Link {
     pub async fn forget(host: String) -> Result<JoinedHost, JsError> {
         let client = client()?;
         let host = identity(&host)?;
-        let forgotten = off_engine(async move { client.forget(host).await }).await;
+        let forgetting = Arc::clone(&client);
+        let forgotten = off_engine(async move { forgetting.forget(host).await })
+            .await
+            .map_err(failed)?;
         show_hosts();
-        Ok(forgotten.map_err(failed)?.into())
+        Ok(JoinedHost::seen(&client, forgotten))
     }
 }
 
@@ -142,15 +221,32 @@ fn running() -> Running {
 }
 
 fn client() -> Result<Arc<Client>, JsError> {
-    running().0.get().cloned().ok_or_else(not_started)
+    running().client.get().cloned().ok_or_else(not_started)
 }
 
 /// Brings the accessor of joined hosts up to date.
 fn show_hosts() {
     if let Ok(client) = client() {
-        let hosts: Vec<JoinedHost> = client.hosts().into_iter().map(Into::into).collect();
+        let hosts: Vec<JoinedHost> = client
+            .hosts()
+            .into_iter()
+            .map(|host| JoinedHost::seen(&client, host))
+            .collect();
         global().set(hosts);
     }
+}
+
+/// Brings it up to date now and on every change, for as long as the app's client is there.
+fn keep_showing_hosts(mut changes: Changes) {
+    show_hosts();
+    // Not the caller's to end: a component may have started link.
+    Owner::detached().run(|| {
+        spawn(async move {
+            while changes.next().await {
+                show_hosts();
+            }
+        });
+    });
 }
 
 fn read(link: &str) -> Result<PairingLink, JsError> {

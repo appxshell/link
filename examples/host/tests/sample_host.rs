@@ -221,6 +221,16 @@ async fn a_host_told_to_stop_says_goodbye() {
     let phone = client(&phone_folder, RelayMode::Disabled).await;
     let joined = phone.pair(&link.parse().unwrap()).await.unwrap();
     let (connection, _) = send(&phone, joined.id, "hello").await;
+    let mut changes = phone.changes();
+    let online = async {
+        while !matches!(
+            phone.presence(joined.id),
+            Some(link_core::Presence::Online { .. })
+        ) {
+            changes.next().await;
+        }
+    };
+    timeout(PATIENCE, online).await.unwrap();
 
     // What Docker and systemd send.
     let told = std::process::Command::new("kill")
@@ -229,7 +239,13 @@ async fn a_host_told_to_stop_says_goodbye() {
         .unwrap();
     assert!(told.success());
 
-    timeout(Duration::from_secs(5), connection.closed())
+    let offline = async {
+        connection.closed().await;
+        while phone.presence(joined.id) != Some(link_core::Presence::Offline) {
+            changes.next().await;
+        }
+    };
+    timeout(Duration::from_secs(5), offline)
         .await
         .expect("the device hears it at once");
     host.says("Home computer has stopped.").await;

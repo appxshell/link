@@ -2,12 +2,12 @@
 
 use std::{error::Error, time::Duration};
 
-use iroh::endpoint::{Connection, SendStream, VarInt};
+use iroh::endpoint::{Connection, SendStream};
 use serde::{Deserialize, Serialize};
 use tokio::time::timeout;
 
 use super::secret::Secret;
-use crate::roster::Platform;
+use crate::{connection::DONE, roster::Platform};
 
 pub(crate) const ALPN: &[u8] = b"xshell/link/pair/1";
 
@@ -16,9 +16,6 @@ const MAX_MESSAGE: usize = 1024;
 
 /// How long each side waits for the other.
 const PATIENCE: Duration = Duration::from_secs(10);
-
-/// Closes a connection that has done its work.
-const DONE: VarInt = VarInt::from_u32(0);
 
 type BoxError = Box<dyn Error + Send + Sync>;
 

@@ -12,6 +12,7 @@ use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle};
 use self::{door::Door, open_connections::OpenConnections};
 use crate::{
     connection::{RESERVED_ALPNS, open_endpoint},
+    control,
     identity::KeyStore,
     name,
     pairing::{self, Invitation, Invitations, PairingPage, Ticket},
@@ -112,7 +113,7 @@ impl Host {
             let reserved = String::from_utf8_lossy(reserved).into_owned();
             return Err(StartError::ReservedAlpn(reserved));
         }
-        alpns.push(pairing::ALPN.to_vec());
+        alpns.extend([pairing::ALPN, control::ALPN].map(<[u8]>::to_vec));
 
         let (state_folder, key_store) = (config.state_folder, config.key_store);
         let (key, roster) = blocking(move || {
