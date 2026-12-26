@@ -6,7 +6,7 @@ use std::{fs, time::Duration};
 
 use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
-    Client, ConnectError, ForgetError, Host, NOT_PAIRED, PairingLink,
+    Client, ConnectError, ForgetError, Host, NOT_PAIRED, PairingLink, RequestError,
     iroh::{
         RelayMode, SecretKey, TransportAddr,
         endpoint::{Connection, ConnectionError},
@@ -169,14 +169,14 @@ async fn a_client_connects_only_to_hosts_it_has_joined() {
 #[tokio::test]
 async fn a_relay_is_enough_to_pair_and_talk_and_find_a_restarted_host() {
     let (relay, url) = relay().await;
-    let relays = RelayMode::custom([url]);
     let (_host_parent, host_folder) = state_folder();
     let mut on_relay = host_config(&host_folder);
-    on_relay.relays = relays.clone();
+    on_relay.relays = RelayMode::custom([url]);
     let host = Host::start(on_relay.clone()).await.unwrap();
     let (_phone_parent, phone_folder) = state_folder();
     let mut config = client_config(&phone_folder, "Phone");
-    config.relays = relays;
+    // It knows of no relay but the link's.
+    config.relays = RelayMode::custom([]);
     let phone = Client::start(config).await.unwrap();
 
     let invitation = host.invite(MINUTES).await;
@@ -214,4 +214,69 @@ async fn a_host_that_reaches_no_relay_still_invites() {
 
     assert!(invitation.local_only());
     phone.pair(&read(&invitation)).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_request_brings_the_whole_answer() {
+    let (host, phone, _folders) = paired().await;
+
+    let (answer, _arrival) =
+        tokio::join!(phone.request(host.id(), APP, b"hello"), answer_next(&host));
+
+    assert_eq!(answer.unwrap(), b"hello, Aning's phone");
+}
+
+#[tokio::test]
+async fn an_answer_that_comes_before_the_whole_message_was_read_counts() {
+    let (host, phone, _folders) = paired().await;
+    let message = vec![0; 8 * 1024 * 1024];
+
+    let refuse = async {
+        let arrival = host.accept().await.unwrap();
+        let (mut send, receive) = arrival.connection.accept_bi().await.unwrap();
+        // Dropped, it tells the device to send no more.
+        drop(receive);
+        send.write_all(b"too long").await.unwrap();
+        send.finish().unwrap();
+        arrival
+    };
+    let (answer, _arrival) = tokio::join!(phone.request(host.id(), APP, &message), refuse);
+
+    assert_eq!(answer.unwrap(), b"too long");
+}
+
+#[tokio::test]
+async fn a_request_says_why_it_has_no_answer() {
+    let (host, phone, _folders) = paired().await;
+
+    let stranger = SecretKey::generate().public();
+    assert!(matches!(
+        phone.request(stranger, APP, b"hello").await,
+        Err(RequestError::UnknownHost(id)) if id == stranger
+    ));
+    assert!(matches!(
+        phone.request(host.id(), b"xshell/other/1", b"hello").await,
+        Err(RequestError::Unreachable(_))
+    ));
+    let hang_up = async {
+        let arrival = host.accept().await.unwrap();
+        arrival.connection.accept_bi().await.unwrap();
+        arrival.connection.close(7_u32.into(), b"busy");
+    };
+    let (answer, ()) = tokio::join!(phone.request(host.id(), APP, b"hello"), hang_up);
+    assert!(matches!(answer, Err(RequestError::Interrupted(_))));
+    let go_on = async {
+        let arrival = host.accept().await.unwrap();
+        let (mut send, _receive) = arrival.connection.accept_bi().await.unwrap();
+        // Ends when the device has had enough.
+        while send.write_all(&[0; 64 * 1024]).await.is_ok() {}
+    };
+    let (answer, ()) = tokio::join!(phone.request(host.id(), APP, b"hello"), go_on);
+    assert!(matches!(answer, Err(RequestError::AnswerTooLong)));
+
+    host.revoke(phone.id()).await.unwrap();
+    assert!(matches!(
+        phone.request(host.id(), APP, b"hello").await,
+        Err(RequestError::NotPaired)
+    ));
 }

@@ -21,15 +21,16 @@ Search terms: join, pair, scan, paste a link, connect, dial, remote, known hosts
 
 ### Functions
 
-| Name                        | Type                               | Description                                                                                                                                                                                          |
-| --------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Client::start(config)`     | `Result<Client, StartError>`       | Starts the client that lives in the state folder, or a new one there, as [`Host::start`](host.md#functions) does. The folder is held until the `Client` has stopped and is dropped                   |
-| `Client::id()`              | `EndpointId`                       | This device's identity                                                                                                                                                                               |
-| `Client::pair(link)`        | `Result<JoinedHost, PairError>`    | Joins the host that made the link. Ask the person before calling it: anyone can make a link that leads to their own host. Calling it again with the same link is safe when the first answer was lost |
-| `Client::hosts()`           | `Vec<JoinedHost>`                  | The hosts this device has joined, the first joined at the front. Whether each still trusts it shows only on connecting                                                                               |
-| `Client::connect(id, alpn)` | `Result<Connection, ConnectError>` | Connects to a joined host on one of the app's protocols, directly or through a relay. The connection is iroh's                                                                                       |
-| `Client::forget(id)`        | `Result<JoinedHost, ForgetError>`  | Takes a host off the list. Open connections stay, and the host keeps this device on its roster until someone revokes it there                                                                        |
-| `Client::stop()`            | `()`                               | Closes every connection and waits until the hosts have been told, or a few seconds have passed                                                                                                       |
+| Name                                 | Type                               | Description                                                                                                                                                                                                                                                                |
+| ------------------------------------ | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Client::start(config)`              | `Result<Client, StartError>`       | Starts the client that lives in the state folder, or a new one there, as [`Host::start`](host.md#functions) does. The folder is held until the `Client` has stopped and is dropped                                                                                         |
+| `Client::id()`                       | `EndpointId`                       | This device's identity                                                                                                                                                                                                                                                     |
+| `Client::pair(link)`                 | `Result<JoinedHost, PairError>`    | Joins the host that made the link. Ask the person before calling it: anyone can make a link that leads to their own host. Calling it again with the same link is safe when the first answer was lost                                                                       |
+| `Client::hosts()`                    | `Vec<JoinedHost>`                  | The hosts this device has joined, the first joined at the front. Whether each still trusts it shows only on connecting                                                                                                                                                     |
+| `Client::connect(id, alpn)`          | `Result<Connection, ConnectError>` | Connects to a joined host on one of the app's protocols, directly or through a relay. The connection is iroh's                                                                                                                                                             |
+| `Client::request(id, alpn, message)` | `Result<Vec<u8>, RequestError>`    | One request to a joined host: sends `message` on a stream of its own and returns the whole answer, up to 16 MiB. It connects for each request, so for many in a row keep a connection from `connect`. Waits as long as the host takes to answer while the connection lasts |
+| `Client::forget(id)`                 | `Result<JoinedHost, ForgetError>`  | Takes a host off the list. Open connections stay, and the host keeps this device on its roster until someone revokes it there                                                                                                                                              |
+| `Client::stop()`                     | `()`                               | Closes every connection and waits until the hosts have been told, or a few seconds have passed                                                                                                                                                                             |
 
 All but `id` and `hosts` are `async` and need a Tokio runtime. All take `&self`.
 
@@ -46,12 +47,12 @@ fn has_to_pair_again(error: &ConnectionError) -> bool {
 
 ### `ClientConfig`
 
-| Field          | Type        | Description                                                                                                         |
-| -------------- | ----------- | ------------------------------------------------------------------------------------------------------------------- |
-| `state_folder` | `PathBuf`   | [The state folder](host.md#the-state-folder). It holds `hosts.json` instead of a roster                             |
-| `key_store`    | `KeyStore`  | Where the secret key is kept, [as for a host](host.md#keystore)                                                     |
-| `name`         | `String`    | What hosts show this device as, such as "Aning's phone". 1 to 64 characters, none a control character               |
-| `relays`       | `RelayMode` | The relays this device may be reached at, [as for a host](host.md#hostconfig). It reaches a host through the host's |
+| Field          | Type        | Description                                                                                                                                                                                                                                                                    |
+| -------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `state_folder` | `PathBuf`   | [The state folder](host.md#the-state-folder). It holds `hosts.json` instead of a roster                                                                                                                                                                                        |
+| `key_store`    | `KeyStore`  | Where the secret key is kept, [as for a host](host.md#keystore)                                                                                                                                                                                                                |
+| `name`         | `String`    | What hosts show this device as, such as "Aning's phone". 1 to 64 characters, none a control character                                                                                                                                                                          |
+| `relays`       | `RelayMode` | The relays this device may be reached at, [as for a host](host.md#hostconfig). It reaches a host through the host's, except with `RelayMode::Disabled`, which leaves only direct paths. To use hosts' relays and none of your own, pass an empty list: `RelayMode::custom([])` |
 
 ### `PairingLink`
 
@@ -87,10 +88,21 @@ doesn't know.
 | `NotSaved`      | The host trusts this device, but the list of joined hosts couldn't be written. Pairing again with the link works | Free some space, then use the same link again      |
 
 `ConnectError`: `UnknownHost` when no joined host has this identity, and `Unreachable` with iroh's error when no
-connection could be made. `ForgetError`: `UnknownHost`, and `NotSaved` when the list couldn't be written.
+connection could be made. `RequestError`:
+
+| Variant         | When                                                                                                             | What to tell the person                            |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `UnknownHost`   | No joined host has this identity                                                                                 | Join the host first                                |
+| `Unreachable`   | No connection could be made within 20 seconds, or the host doesn't speak this protocol. The message was not sent | Check that the host is running and both are online |
+| `NotPaired`     | The host doesn't trust this device any more                                                                      | Join it again with a new link                      |
+| `Interrupted`   | The connection or the stream ended before the whole answer arrived. The host may have acted on the message       | Look at the host before sending it again           |
+| `AnswerTooLong` | The answer is over 16 MiB                                                                                        | Nothing: use a stream of `connect` for it          |
+
+`ForgetError`: `UnknownHost`, and `NotSaved` when the list couldn't be written.
 [`StartError`](host.md#starterror) is the host's.
 
-`PairError`, `ConnectError` and `ForgetError` can gain variants, and `JoinedHost` fields, in a compatible release.
+`PairError`, `ConnectError`, `RequestError` and `ForgetError` can gain variants, and `JoinedHost` fields, in a
+compatible release.
 
 ## Example
 
@@ -116,11 +128,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let host = client.pair(&link).await?;
     println!("Joined {}", host.name);
 
-    let connection = client.connect(host.id, b"xshell/my-app/1").await?;
-    let (mut send, mut receive) = connection.open_bi().await?;
-    send.write_all(b"hello").await?;
-    send.finish()?;
-    println!("{}", String::from_utf8_lossy(&receive.read_to_end(64 * 1024).await?));
+    let answer = client.request(host.id, b"xshell/my-app/1", b"hello").await?;
+    println!("{}", String::from_utf8_lossy(&answer));
     client.stop().await;
     Ok(())
 }
