@@ -22,7 +22,7 @@ pub use self::{
 };
 use self::{joined_hosts::JoinedHosts, presence::Presences, shared_connections::SharedConnections};
 use crate::{
-    connection::open_endpoint,
+    connection::open_client_endpoint,
     identity::KeyStore,
     name,
     pairing::{self, Answer, AskError, PairingLink, Refusal, Request},
@@ -155,7 +155,7 @@ impl Client {
             Ok::<_, StartError>((key_store.load(&folder)?, hosts))
         })
         .await?;
-        let endpoint = open_endpoint(key, config.relays, Vec::new())
+        let endpoint = open_client_endpoint(key, config.relays)
             .await
             .map_err(|error| StartError::Network(error.into()))?;
         let presences = Presences::new(endpoint.clone(), hosts.downgrade());

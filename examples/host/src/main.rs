@@ -54,6 +54,11 @@ struct Options {
     #[arg(long, value_name = "URL")]
     next_relay: Vec<RelayUrl>,
 
+    /// Don't say on the local network where this host is. Paired devices there then find it only while its address is the
+    /// one they know, or through a relay
+    #[arg(long)]
+    unannounced: bool,
+
     /// The page that pairing links lead to. The app must have claimed it for a link to open the app
     #[arg(
         long,
@@ -119,6 +124,7 @@ async fn start(options: Options) -> Result<Host, StartError> {
         name: options.name,
         relays,
         next_relays: options.next_relay,
+        announce_locally: !options.unannounced,
         pairing_page: Some(options.pairing_page),
         alpns: vec![SAMPLE.to_vec()],
     })

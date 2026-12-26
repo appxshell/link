@@ -6,25 +6,13 @@ use std::{fs, path::Path, time::Duration};
 
 use link_core::{
     Client, Host, HostConfig, KeyStore, Presence,
-    iroh::{EndpointId, RelayMode, SecretKey},
+    iroh::{RelayMode, SecretKey},
 };
 use support::{
-    MINUTES, by_relay_only, client_config, host_config, paired, phone_without_relay, port_of, read,
-    relay, state_folder, stop_and_take_its_port,
+    MINUTES, by_relay_only, client_config, comes_online, host_config, paired, phone_without_relay,
+    port_of, read, relay, state_folder, stop_and_take_its_port,
 };
 use tokio::time::{sleep, timeout};
-
-async fn comes_online(client: &Client, host: EndpointId) {
-    let mut changes = client.changes();
-    let online = async {
-        while !matches!(client.presence(host), Some(Presence::Online { .. })) {
-            changes.next().await;
-        }
-    };
-    if timeout(Duration::from_secs(30), online).await.is_err() {
-        panic!("it stays {:?}", client.presence(host));
-    }
-}
 
 /// Waits until the client in `folder` has saved an address of its host with `part` in it.
 async fn remembers(folder: &Path, part: &str) {

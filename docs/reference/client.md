@@ -38,7 +38,8 @@ presence, status, latency, direct, relayed.
 All but `id`, `hosts`, `presence` and `changes` are `async` and need a Tokio runtime. All take `&self`.
 
 From `start` to `stop` a client stays in touch with every host it has joined, over [a connection of link's
-own](control.md), and looks for those it has lost. The app does nothing for it.
+own](control.md), and looks for those it has lost, at the addresses it knows and [on the local
+network](local-network.md). The app does nothing for it.
 
 **Requests and streams to one host on one protocol share a connection.** The client makes it for the first of them and
 keeps it, so that the next ones start at once. When it has ended, or the host was offline in between, the next one gets
