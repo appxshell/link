@@ -6,8 +6,8 @@ The smallest program that plays host on `link-core`: no screen, no NSH. It shows
 terminal, remembers the devices that pair, and answers what they send. Use it to try link, and as a start for a host of
 your own.
 
-The sample client can't pair yet, and the page its links lead to isn't there yet either: both come next. Until then,
-the program in [the client's reference](../../docs/reference/client.md#example) can take the link.
+The [sample client](../client/README.md) is the app for the other device. The page the links lead to isn't up yet, so
+paste the link in the app instead of scanning the code.
 
 ## Run it
 

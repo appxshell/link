@@ -1,15 +1,12 @@
-// The sample client: the smallest NSH app on xshell-link. What it will do is the first milestone,
-// docs/specs/2026-12-22-first-connection.md.
+// The sample client: the smallest NSH app on xshell-link. It joins hosts with a pairing link and sends them messages, as
+// the first milestone (docs/specs/2026-12-22-first-connection.md) asks. README.md says how to run it.
 
-import { mount, Text, View } from "nsh";
-import { Link } from "xshell-link";
+import { mount } from "nsh";
+import { Window } from "nsh/desktop";
 
-function App() {
-  return (
-    <View class="flex-1 items-center justify-center p-6 bg-background">
-      <Text class="text-foreground">{Link ? "xshell-link is linked" : "xshell-link is missing"}</Text>
-    </View>
-  );
-}
+import { start } from "./src/connection";
+import { Home } from "./src/Home";
 
-mount(() => <App />);
+void start();
+
+mount(() => <Window id="main">{Home}</Window>);

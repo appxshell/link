@@ -8,9 +8,11 @@ Device-to-device connections for App X Shell apps, built on [iroh](https://githu
 connections first, a relay as fallback, and you can host the relay yourself. link is not an app: it is a package that
 apps embed. Website: link.xshell.app.
 
-The code has only begun: in Rust, a device pairs with a host by a one-time link and connects to it, directly or through
-a relay ([reference](docs/reference/README.md)), and a [sample host](examples/host/README.md) shows it from a terminal. There is nothing for NSH apps to call yet. The design is settled and
-written down in [Design docs](#design-docs).
+The code has only begun: a device pairs with a host by a one-time link and sends it requests, directly or through a
+relay. Rust programs can play both roles and NSH apps the client ([reference](docs/reference/README.md)). A
+[sample host](examples/host/README.md) for the terminal and a [sample client](examples/client/README.md) show it, on one
+computer so far: nothing has been measured on real phones and networks. The design is settled and written down in
+[Design docs](#design-docs).
 
 ## How it works
 

@@ -5,6 +5,8 @@
   "build": 1,
   "nsh": ">=0.11.0",
   "appearance": "system",
+  "links": [{ "host": "link.xshell.app", "paths": ["/pair"] }],
+  "window": { "title": "link.xshell Sample Client", "defaultSize": { "width": 480, "height": 720 } },
   "dependencies": {
     "xshell-link": { "path": "../.." }
   }

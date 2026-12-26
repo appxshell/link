@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- The sample client's pairing page: what a pairing link opens when the app doesn't. It is one file with nothing from
+     elsewhere, because it can read the ticket: a script of someone else's could take it. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Join with the link.xshell sample client</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 32rem;
+        margin: 0 auto;
+        padding: 3rem 1.25rem;
+      }
+      button {
+        min-height: 2.75rem;
+        padding: 0 1.25rem;
+        font: inherit;
+      }
+      [lang]:not(html) {
+        display: none;
+      }
+      html[lang="en"] [lang="en"],
+      html[lang="zh"] [lang="zh"] {
+        display: revert;
+      }
+      body:not(.invited) .invited,
+      body.invited .uninvited {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>
+        <span lang="en">Join in the app</span>
+        <span lang="zh">在 App 里加入</span>
+      </h1>
+      <section class="invited">
+        <p lang="en">
+          This is an invitation to pair with someone's computer, for the link.xshell sample client. If the app is on
+          this device, copy the link, open the app and paste it.
+        </p>
+        <p lang="zh">
+          这是和一台电脑配对的邀请，用 link.xshell 的示例 App 打开。如果这台设备上已经装了它，复制链接，打开 App
+          粘贴进去。
+        </p>
+        <button id="copy" type="button">
+          <span lang="en">Copy the link</span>
+          <span lang="zh">复制链接</span>
+        </button>
+        <p id="copied" role="status"></p>
+        <p lang="en">The link works once, for a few minutes. Use it only if you know who made it.</p>
+        <p lang="zh">链接几分钟内有效，只能用一次。不清楚是谁给的，就不要用。</p>
+      </section>
+      <section class="uninvited">
+        <p lang="en">There is no invitation in this address. Scan the code again, or copy the whole link.</p>
+        <p lang="zh">这个地址里没有邀请。请重新扫码，或者复制完整的链接。</p>
+      </section>
+      <p lang="en">
+        No app yet? The sample client is for developers and isn't in any store:
+        <a href="https://github.com/appxshell/link/tree/main/examples/client">build it from its source</a>.
+      </p>
+      <p lang="zh">
+        还没有 App？示例 App 是给开发者用的，没有上架：<a
+          href="https://github.com/appxshell/link/blob/main/examples/client/README.zh.md"
+          >从源码构建</a
+        >。
+      </p>
+    </main>
+    <script>
+      const chinese = navigator.language.toLowerCase().startsWith("zh");
+      document.documentElement.lang = chinese ? "zh" : "en";
+      const showInvitation = () => document.body.classList.toggle("invited", /^#link\d/.test(location.hash));
+      showInvitation();
+      addEventListener("hashchange", showInvitation);
+      document.getElementById("copy").addEventListener("click", async () => {
+        const say = (en, zh) => {
+          document.getElementById("copied").textContent = chinese ? zh : en;
+        };
+        try {
+          await navigator.clipboard.writeText(location.href);
+          say("Copied.", "已复制。");
+        } catch {
+          say("Copy the address of this page instead.", "没能复制，请直接复制本页的地址。");
+        }
+      });
+    </script>
+  </body>
+</html>

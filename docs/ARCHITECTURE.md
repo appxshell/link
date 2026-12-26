@@ -61,7 +61,8 @@ flowchart TD
   `link-core = { git = "https://github.com/appxshell/link" }`.
 - `xshell-link` holds no connection logic. If a Rust host would need it too, it belongs in `link-core`.
 - link depends on ui.xshell; ui.xshell never depends on link.
-- Nothing imports `examples/`. The examples use only what an app can: public interfaces, no internal path.
+- Nothing imports `examples/`, except the tests in `tests/`, which run the sample client. The examples use only what an
+  app can: public interfaces, no internal path.
 - No module names an app. What an app does with a device (its protocol, permissions, push) stays in the app.
 
 ## Layout
@@ -73,7 +74,7 @@ package.json                  pins Bun and the NSH CLI, turns on the git hook, l
 Makefile                      check, fix, test; check-target compiles both crates for a phone
 src/                          xshell-link in Rust
   lib.rs                      the #[native_module("xshell-link")] entry, nothing else
-  link/                       the Link module: roles, streams and events as TSX sees them
+  link/                       the Link module: roles, pairing, requests, streams and events as TSX sees them
   access/                     which app or signed package may use which ALPN
   lifecycle/                  pausing and resuming with the app; key storage on Android
 ui/                           the connection UI in TSX, one folder per component
@@ -94,7 +95,8 @@ crates/link-core/src/
   saved_list/                 a list that is the same in memory as in its file: the roster, the joined hosts
   private_folder/             the state folder: closed to other users, one role at a time, files written whole
 examples/host/                sample host
-examples/client/              sample client
+examples/client/              sample client, and the page its pairing links lead to
+tests/                        the sample client against a real host, headless
 deploy/                       compose file and configuration for the relay and the discovery service
 tools/                        gate.ts: the checks below that no other tool judges
 docs/                         this file, GLOSSARY, design/, decisions/, specs/, reference/
@@ -181,7 +183,9 @@ macOS, Windows and Linux, and cross-compiles for iOS and Android.
 
 Tests go through the public entries: a host and a client in one process, over a direct path and over a test relay.
 Pairing, revocation and presence are tested there, not module by module. What needs real devices and networks is
-walked by hand and recorded in [design/evidence.md](design/evidence.md).
+walked by hand and recorded in [design/evidence.md](design/evidence.md). The TSX API is tested through the sample
+client: `nsh test` gives an app no folder to keep a key in, so the way to a real host runs in `tests/`, on NSH's own
+driver.
 
 ## Milestones
 
