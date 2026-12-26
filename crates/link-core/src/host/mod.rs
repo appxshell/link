@@ -5,13 +5,13 @@ mod open_connections;
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use iroh::{Endpoint, EndpointId, RelayMode, endpoint::Connection};
+use iroh::{Endpoint, EndpointId, RelayMode, RelayUrl, endpoint::Connection};
 use tokio::time::timeout;
 use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle};
 
 use self::{door::Door, open_connections::OpenConnections};
 use crate::{
-    connection::{RESERVED_ALPNS, open_endpoint},
+    connection::{RESERVED_ALPNS, open_host_endpoint},
     control,
     identity::KeyStore,
     name,
@@ -39,6 +39,7 @@ const RELAY_PATIENCE: Duration = Duration::from_secs(10);
 ///     key_store: KeyStore::File,
 ///     name: "Home computer".to_owned(),
 ///     relays: RelayMode::custom(["https://relay.example.com".parse()?]),
+///     next_relays: Vec::new(),
 ///     pairing_page: Some("https://my-app.example.com/pair".to_owned()),
 ///     alpns: vec![b"xshell/my-app/1".to_vec()],
 /// })
@@ -79,6 +80,10 @@ pub struct HostConfig {
     pub name: String,
     /// The relays it can be reached through. [`RelayMode::Default`] is iroh's public ones, which are for development.
     pub relays: RelayMode,
+    /// Relays that `relays` will name later, for a move without pairing again. The host isn't reached through them yet,
+    /// but every device that connects remembers them. Once all have, start the host with these as its `relays`. Usually
+    /// empty.
+    pub next_relays: Vec<RelayUrl>,
     /// The page of the app's own site that pairing links lead to: `https`, with no `#`. `None` when the app has no site;
     /// an invitation is then a ticket to paste.
     pub pairing_page: Option<String>,
@@ -123,8 +128,10 @@ impl Host {
             Ok::<_, StartError>((key_store.load(&folder)?, roster))
         })
         .await?;
-        let has_relays = !config.relays.relay_map().is_empty();
-        let endpoint = open_endpoint(key, config.relays, alpns)
+        let mut relays: Vec<RelayUrl> = config.relays.relay_map().urls();
+        let has_relays = !relays.is_empty();
+        relays.extend(config.next_relays);
+        let endpoint = open_host_endpoint(key, config.relays, alpns)
             .await
             .map_err(|error| StartError::Network(error.into()))?;
 
@@ -133,15 +140,17 @@ impl Host {
             roster,
             invitations: Arc::new(Invitations::default()),
             open: OpenConnections::default(),
+            endpoint: endpoint.clone(),
+            relays,
         });
         // One place is enough: a connection that waits for the app waits at the door.
         let (app, arrivals) = async_channel::bounded(1);
         let ended = CancellationToken::new();
         let keeping = tokio::spawn({
-            let (door, endpoint) = (Arc::clone(&door), endpoint.clone());
+            let door = Arc::clone(&door);
             let at_end = ended.clone().drop_guard();
             async move {
-                door.keep(endpoint, app).await;
+                door.keep(app).await;
                 drop(at_end);
             }
         });

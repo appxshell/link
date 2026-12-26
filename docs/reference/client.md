@@ -227,5 +227,5 @@ async fn show(client: &Client) {
 }
 ```
 
-`addresses` are those of the pairing link, as iroh writes its `TransportAddr`. They aren't updated yet, so a host that
-has changed relay has to be paired with again. The file follows the rules of [`roster.json`](host.md#rosterjson).
+`addresses` are where the host was last known to be, as iroh writes its `TransportAddr`: at first those of the pairing
+link, then [those the host tells](host.md#where-devices-find-it) each time the device connects. The file follows the rules of [`roster.json`](host.md#rosterjson).

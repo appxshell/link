@@ -43,6 +43,7 @@ can use it, so share the terminal's output only once the link is used or has exp
 | `--state-folder`       | Where it keeps its key and its paired devices. Required. Losing the folder is losing every pairing                                                       |
 | `--name`               | What devices show it as. "Sample host" if not given                                                                                                      |
 | `--relay <URL>`        | A relay that devices elsewhere reach it through; can be given more than once. Without one, only devices that can reach the computer directly get through |
+| `--next-relay <URL>`   | A relay it will move to. Devices that connect meanwhile remember it, so that nobody pairs again: once all have, start it with that relay as `--relay`    |
 | `--pairing-page <URL>` | The page its links lead to, which an app has to claim. `https://link.xshell.app/pair` if not given                                                       |
 | `--invite`             | Show a link at start even if a device has already paired                                                                                                 |
 

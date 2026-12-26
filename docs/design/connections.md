@@ -64,10 +64,20 @@ How streams share a connection. The numbers are defaults read in the source of i
 
 ## Finding a host again
 
-The first version uses no discovery service. The pairing link's ticket carries the host's relay URL; when the host's
-address changes, its devices learn the new one over the control protocol and keep it in their joined hosts. Until the
-control protocol is built they keep the link's, which is enough as long as the host stays on its relay. This misses
-one case: a device away for so long that the host has meanwhile changed relay.
+The first version uses no discovery service. The pairing link's ticket carries the host's relay URL. From then on the
+host tells each device that connects where it is found, over the control protocol, and the device keeps it in its joined
+hosts:
+
+- **All the relays it may be at**, not only the one it is at. iroh picks the nearest of a host's relays, and may pick
+  another after the next start.
+- **The relays it will move to.** A device that is away while the host changes relay would look for it at the old one.
+  So the person names the new relay first, and changes over once the devices have connected
+  ([how](../reference/host.md#moving-to-another-relay)).
+- **Its own addresses.** They help only as long as the port stays the same, so a host listens on a port picked by its
+  identity. A host on a home network is then found after a restart with no relay at all.
+
+This misses one case: a device that hasn't connected since before the host moved. It is found again on the same network,
+or by pairing again.
 
 M1 closes it with two additions: mDNS, to find a host on the same network with no setup, and our own `iroh-dns-server`
 (at `dns.link.xshell.app`), which a self-hoster can also run. See [Relay](relay.md#discovery). The same service

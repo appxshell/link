@@ -49,6 +49,11 @@ struct Options {
     #[arg(long, value_name = "URL")]
     relay: Vec<RelayUrl>,
 
+    /// A relay this host will move to. Devices that connect meanwhile remember it, so that they still find the host once
+    /// it is started with that relay instead. Give it again for more
+    #[arg(long, value_name = "URL")]
+    next_relay: Vec<RelayUrl>,
+
     /// The page that pairing links lead to. The app must have claimed it for a link to open the app
     #[arg(
         long,
@@ -113,6 +118,7 @@ async fn start(options: Options) -> Result<Host, StartError> {
         key_store: KeyStore::File,
         name: options.name,
         relays,
+        next_relays: options.next_relay,
         pairing_page: Some(options.pairing_page),
         alpns: vec![SAMPLE.to_vec()],
     })

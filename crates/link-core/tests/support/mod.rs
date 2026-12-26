@@ -3,7 +3,7 @@
 #![allow(dead_code, reason = "each test file uses a part of it")]
 
 use std::{
-    net::Ipv4Addr,
+    net::{Ipv4Addr, UdpSocket},
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -13,12 +13,15 @@ use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
     Client, ClientConfig, DeviceConnection, Host, HostConfig, Invitation, KeyStore, PairingLink,
     iroh::{
-        Endpoint, EndpointId, RelayMode, RelayUrl, TransportAddr,
+        Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, TransportAddr,
         endpoint::{Connection, presets},
     },
 };
 use tempfile::TempDir;
-use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::{
+    io::{AsyncBufReadExt, BufReader},
+    time::{sleep, timeout},
+};
 use tokio_util::task::AbortOnDropHandle;
 
 const PAIR: &[u8] = b"xshell/link/pair/1";
@@ -43,6 +46,7 @@ pub fn host_config(folder: &Path) -> HostConfig {
         key_store: KeyStore::File,
         name: "Home computer".to_owned(),
         relays: RelayMode::Disabled,
+        next_relays: Vec::new(),
         pairing_page: Some("https://app.example/pair".to_owned()),
         alpns: vec![APP.to_vec()],
     }
@@ -112,25 +116,57 @@ pub async fn relay() -> (Server, RelayUrl) {
     (server, url.parse().unwrap())
 }
 
-/// `link` with only the relay in it, so that a device has no other way to begin with.
-pub fn by_relay_only(link: &str) -> PairingLink {
-    let (page, ticket) = link.split_once('#').unwrap();
+/// The secret in a pairing link, and where it says the host is.
+fn ticket(link: &str) -> ([u8; 16], EndpointAddr) {
+    let (_, ticket) = link.split_once('#').unwrap();
     let digits = ticket.strip_prefix("link1").unwrap().to_ascii_uppercase();
     let bytes = data_encoding::BASE32_NOPAD
         .decode(digits.as_bytes())
         .unwrap();
-    let (secret, host) = bytes.split_at(16);
-    let mut host = EndpointTicket::decode_bytes(host)
-        .unwrap()
-        .endpoint_addr()
-        .clone();
+    let (secret, host) = bytes.split_first_chunk().unwrap();
+    let host = EndpointTicket::decode_bytes(host).unwrap();
+    (*secret, host.endpoint_addr().clone())
+}
+
+/// A pairing link that says `host` is there.
+fn link_to(secret: [u8; 16], host: EndpointAddr) -> PairingLink {
+    let bytes = [&secret[..], &EndpointTicket::new(host).encode_bytes()].concat();
+    let ticket = data_encoding::BASE32_NOPAD.encode(&bytes);
+    let ticket = ticket.to_ascii_lowercase();
+    format!("link1{ticket}").parse().unwrap()
+}
+
+/// The port that an invitation of the host leads to.
+pub async fn port_of(host: &Host) -> u16 {
+    let invitation = host.invite(MINUTES).await;
+    let (_, address) = ticket(invitation.link());
+    let mut on_this_computer = address.ip_addrs().filter(|address| address.is_ipv4());
+    on_this_computer.next().unwrap().port()
+}
+
+/// Stops the host and holds its port. While what this returns is kept, the next start has to take another.
+pub async fn stop_and_take_its_port(host: Host) -> UdpSocket {
+    let port = port_of(&host).await;
+    host.stop().await;
+    drop(host);
+    let taken = async {
+        loop {
+            if let Ok(socket) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port)) {
+                break socket;
+            }
+            // The last tasks of its endpoint are still ending.
+            sleep(Duration::from_millis(10)).await;
+        }
+    };
+    timeout(Duration::from_secs(10), taken).await.unwrap()
+}
+
+/// `link` with only the relay in it, so that a device has no other way to begin with.
+pub fn by_relay_only(link: &str) -> PairingLink {
+    let (secret, mut host) = ticket(link);
     host.addrs.retain(TransportAddr::is_relay);
     assert!(!host.addrs.is_empty(), "the link holds a relay");
-    let bytes = [secret, &EndpointTicket::new(host).encode_bytes()].concat();
-    let ticket = data_encoding::BASE32_NOPAD.encode(&bytes);
-    format!("{page}#link1{}", ticket.to_ascii_lowercase())
-        .parse()
-        .unwrap()
+    link_to(secret, host)
 }
 
 /// A client that knows of no relay but those of its hosts.
@@ -203,11 +239,6 @@ impl HandMadeHost {
     }
 
     pub fn link(&self) -> PairingLink {
-        let host = EndpointTicket::new(self.endpoint.addr()).encode_bytes();
-        let bytes = [&[7; 16][..], &host].concat();
-        let ticket = data_encoding::BASE32_NOPAD.encode(&bytes);
-        format!("link1{}", ticket.to_ascii_lowercase())
-            .parse()
-            .unwrap()
+        link_to([7; 16], self.endpoint.addr())
     }
 }

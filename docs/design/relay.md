@@ -11,6 +11,9 @@ one we run: upstream [`iroh-relay`](https://github.com/n0-computer/iroh/tree/mai
 | Default       | Nothing: link's relay list holds our relay in Singapore                                                                   | Most people                                                                  |
 | Host your own | The Docker Compose file in `deploy/`: the relay, and the discovery service if wanted. Then change the app's relay setting | People with a server, teams, anyone who wants to keep metadata to themselves |
 
+A host that changes relay tells its devices beforehand, so that nobody pairs again
+([how](../reference/host.md#moving-to-another-relay)).
+
 There is no relay built into a host: link has no program of its own to carry one
 ([0001](../decisions/0001-package-not-program.md)).
 

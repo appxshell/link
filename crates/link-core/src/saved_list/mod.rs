@@ -78,6 +78,12 @@ impl<F: ListFile> SavedList<F> {
         look(&self.entries.read().unwrap_or_else(PoisonError::into_inner))
     }
 
+    /// Waits for a change that is being saved.
+    pub(crate) async fn at_rest(self: &Arc<Self>) {
+        let list = Arc::clone(self);
+        blocking(move || drop(list.changing.lock().unwrap_or_else(PoisonError::into_inner))).await;
+    }
+
     /// Lets `edit` change the list and saves it. The list changes only when `edit` and the file both succeed, and does
     /// so even when nobody waits for this future any more.
     pub(crate) async fn change<R, E>(
