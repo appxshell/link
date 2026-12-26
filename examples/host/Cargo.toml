@@ -9,7 +9,18 @@ rust-version = "1.91"
 publish = false
 
 [dependencies]
+clap.workspace = true
 link-core.workspace = true
+qrcode.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "sync"] }
+
+[dev-dependencies]
+# The relay itself, so that a test can find a restarted host through one.
+iroh-relay = { workspace = true, features = ["server"] }
+# Reads the QR code back, as a phone's camera does.
+rqrr.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "process", "time"] }
 
 [lints]
 workspace = true
