@@ -16,7 +16,10 @@ iroh = "1.7"
 iroh-relay = "1.7"
 iroh-tickets = "1"
 link-core = { path = "crates/link-core", version = "0.0.0" }
+nsh-base = "0.11.0"
 nsh-core = "0.11.0"
+nsh-engine = "0.11.0"
+nsh-testing = { version = "0.11.0", default-features = false, features = ["bundle"] }
 qrcode = { version = "0.15", default-features = false }
 rand = "0.10"
 rqrr = { version = "0.11", default-features = false }
@@ -44,6 +47,21 @@ rust-version = "1.97"
 [dependencies]
 link-core.workspace = true
 nsh-core.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+nsh-base.workspace = true
+nsh-engine.workspace = true
+nsh-testing.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "time"] }
+
+# The system asks the person before the app may connect to a computer on the same network, and shows this.
+[package.metadata.nsh.ios.infoPlist]
+NSLocalNetworkUsageDescription = "Connects directly to your other devices when they are on the same network."
+
+[package.metadata.nsh.macos.infoPlist]
+NSLocalNetworkUsageDescription = "Connects directly to your other devices when they are on the same network."
 
 [lints]
 workspace = true

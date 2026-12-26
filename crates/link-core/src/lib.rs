@@ -17,7 +17,9 @@ mod roster;
 mod saved_list;
 mod start;
 
-pub use client::{Client, ClientConfig, ConnectError, ForgetError, JoinedHost, PairError};
+pub use client::{
+    Client, ClientConfig, ConnectError, ForgetError, JoinedHost, PairError, RequestError,
+};
 pub use connection::NOT_PAIRED;
 pub use host::{DeviceConnection, Host, HostConfig};
 pub use identity::KeyStore;

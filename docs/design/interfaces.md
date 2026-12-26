@@ -3,7 +3,8 @@
 What an embedding app calls. These are drafts: names and types are settled in `docs/reference/`, which is written
 before each interface's code and is then the one source.
 
-Rust and TSX offer the same shape: start a role, pair, then requests and streams that carry a device.
+Rust and TSX offer the same shape: start a role, pair, then requests and streams that carry a device. An NSH app plays
+the client; a host in TSX is for always-on NSH programs.
 
 ## Host, in Rust
 
@@ -26,19 +27,19 @@ command line goes through the running host to use these, and never edits the ros
 ## Client, in Rust
 
 The mirror image, built as far as the [reference](../reference/client.md) says: start and stop, join a host with a
-pairing link or ticket, list joined hosts, connect to one, forget one. Still to come: their presence and path, and from
-M1 joining with a short code.
+pairing link or ticket, list joined hosts, send one a request or connect to it, forget one. Still to come: their
+presence and path, and from M1 joining with a short code.
 
 ## TSX
+
+As a client, built as the [reference](../reference/link.md) says: start, join a host with a pairing link, the joined
+hosts, requests, forget one. The rest is a draft:
 
 ```ts
 import { Link } from "xshell-link";
 
 // As a client: the app people see
-await Link.start(); // read or make the key, start the endpoint
-await Link.pair(link); // join a host, once the person agrees: a link that opened the app, or one they pasted
-const hosts = Link.hosts; // an accessor: joined hosts, online or not, direct or relayed
-const reply = await Link.request(hostId, "xshell/dsh/1", bytes); // one request
+const hosts = await Link.hosts(); // built; to come in each host: online or not, direct or relayed
 const stream = await Link.open(hostId, "xshell/dsh/1"); // a two-way stream: stream.send(…), stream.on("data", …)
 
 // As a host: an always-on NSH program

@@ -1,14 +1,15 @@
 //! The client role: an app on another device that joins hosts and connects to them.
 
 mod joined_hosts;
+mod request;
 
 use std::{error::Error, path::PathBuf, sync::Arc, time::Duration};
 
 use iroh::{Endpoint, EndpointId, RelayMode, endpoint::Connection};
 use tokio::time::timeout;
 
-pub use self::joined_hosts::JoinedHost;
 use self::joined_hosts::JoinedHosts;
+pub use self::{joined_hosts::JoinedHost, request::RequestError};
 use crate::{
     connection::open_endpoint,
     identity::KeyStore,
@@ -19,7 +20,7 @@ use crate::{
     start::StartError,
 };
 
-/// How long reaching a host to pair may take. Without a limit of its own, a person would wait on iroh's.
+/// How long reaching a host may take, to pair or for a request. Without a limit of its own, a person would wait on iroh's.
 const REACH: Duration = Duration::from_secs(20);
 
 /// A client: it joins hosts with a pairing link, remembers them and connects to them.
@@ -40,8 +41,7 @@ const REACH: Duration = Duration::from_secs(20);
 ///
 /// let link: PairingLink = pasted.parse()?;
 /// let host = client.pair(&link).await?;
-/// let connection = client.connect(host.id, b"xshell/my-app/1").await?;
-/// let (mut send, mut receive) = connection.open_bi().await?;
+/// let answer = client.request(host.id, b"xshell/my-app/1", b"hello").await?;
 /// # Ok(())
 /// # }
 /// ```
@@ -62,8 +62,9 @@ pub struct ClientConfig {
     pub key_store: KeyStore,
     /// What hosts show this device as, such as "Aning's phone": 1 to 64 characters, none a control character.
     pub name: String,
-    /// The relays this device can be reached through. [`RelayMode::Default`] is iroh's public ones, which are for
-    /// development.
+    /// The relays this device can be reached through. It reaches a host through the host's, except with
+    /// [`RelayMode::Disabled`], which leaves only direct paths; for hosts' relays and none of its own, pass an empty
+    /// [`RelayMode::custom`]. [`RelayMode::Default`] is iroh's public ones, which are for development.
     pub relays: RelayMode,
 }
 
@@ -202,6 +203,24 @@ impl Client {
             .connect(host.address(), alpn)
             .await
             .map_err(ConnectError::Unreachable)
+    }
+
+    /// Sends `message` to a joined host on one of the app's protocols, on a connection of its own, and returns the whole
+    /// answer, up to 16 MiB. It waits for the answer as long as the connection lasts.
+    pub async fn request(
+        &self,
+        host: EndpointId,
+        alpn: &[u8],
+        message: &[u8],
+    ) -> Result<Vec<u8>, RequestError> {
+        let connection = timeout(REACH, self.connect(host, alpn))
+            .await
+            .map_err(|elapsed| RequestError::Unreachable(elapsed.into()))?
+            .map_err(|error| match error {
+                ConnectError::UnknownHost(id) => RequestError::UnknownHost(id),
+                ConnectError::Unreachable(error) => RequestError::Unreachable(error.into()),
+            })?;
+        request::ask(&connection, message).await
     }
 
     /// Takes a host off the list and returns it. Open connections stay, and the host keeps this device on its roster

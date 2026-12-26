@@ -6,7 +6,7 @@
 
 App X Shell 应用之间的设备直连，基于 [iroh](https://github.com/n0-computer/iroh)：直连优先，中继兜底，中继可以自己部署。link 不是一个应用，而是嵌进应用里的包。站点 link.xshell.app。
 
-代码刚起步：在 Rust 里，设备已经能用一次性链接和宿主配对，再直连或经中继连接（[接口参考，英文](docs/reference/README.md)），还有一个在终端里运行的[示例宿主](examples/host/README.zh.md)；NSH 应用能调用的接口还没有。设计已经定下，写在[设计文档](#设计文档)里。
+代码刚起步：设备已经能用一次性链接和宿主配对，再直连或经中继发送请求。Rust 程序可以当宿主或接入端，NSH 应用可以当接入端（[接口参考，英文](docs/reference/README.md)）。有一个在终端里运行的[示例宿主](examples/host/README.zh.md)和一个[示例接入端](examples/client/README.zh.md)；目前只在一台电脑上跑通过，还没有在真实的手机和网络上测过。设计已经定下，写在[设计文档](#设计文档)里。
 
 ## 工作方式
 
