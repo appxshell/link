@@ -18,7 +18,7 @@ use link_core::{
 };
 use support::{
     APP, HandMadeHost, MINUTES, answer_next, by_relay_only, client, client_config, host_config,
-    paired, phone_without_relay, read, relay, request, state_folder,
+    paired, phone_without_relay, read, relay, request, state_folder, stop_and_take_its_port,
 };
 use tokio::{
     io::{AsyncBufReadExt, BufReader},
@@ -172,12 +172,12 @@ async fn a_relay_is_enough_to_pair_and_talk_and_find_a_restarted_host() {
     assert!(passed_on() > 0, "the relay carried the pairing");
 
     let connection = phone.connect(host.id(), APP).await.unwrap();
-    let (reply, _arrival) = tokio::join!(request(&connection, "hello"), answer_next(&host));
+    let (reply, arrival) = tokio::join!(request(&connection, "hello"), answer_next(&host));
     assert_eq!(reply, "hello, Phone");
 
-    // On its new start the host listens on another port, and only the relay is where it was.
-    host.stop().await;
-    drop(host);
+    // On its new start the host has to take another port, and only the relay is where it was.
+    drop(arrival);
+    let _taken = stop_and_take_its_port(host).await;
     let host = Host::start(on_relay).await.unwrap();
     host.invite(MINUTES).await;
     let before = passed_on();

@@ -1,11 +1,14 @@
 //! The iroh endpoint, which only this module makes, the codes link closes connections with, and the path a connection
 //! takes.
 
-use std::time::Duration;
+use std::{
+    net::{Ipv4Addr, Ipv6Addr},
+    time::Duration,
+};
 
 use iroh::{
-    Endpoint, RelayMode, SecretKey,
-    endpoint::{BindError, Connection, ConnectionError, VarInt, presets},
+    Endpoint, EndpointId, RelayMode, SecretKey,
+    endpoint::{BindError, BindOpts, Builder, Connection, ConnectionError, VarInt, presets},
 };
 
 /// What a host closes a connection with when the device isn't on its roster, or has just been taken off it.
@@ -26,12 +29,46 @@ pub(crate) async fn open_endpoint(
     relays: RelayMode,
     alpns: Vec<Vec<u8>>,
 ) -> Result<Endpoint, BindError> {
+    builder(key, relays, alpns).bind().await
+}
+
+/// Opens the endpoint of a host, on the same port at every start unless another program has it. A device on the same
+/// network then finds the host again where it was, with no relay in between.
+pub(crate) async fn open_host_endpoint(
+    key: SecretKey,
+    relays: RelayMode,
+    alpns: Vec<Vec<u8>>,
+) -> Result<Endpoint, BindError> {
+    let port = port_of(key.public());
+    let on_port = builder(key.clone(), relays.clone(), alpns.clone())
+        .bind_addr((Ipv4Addr::UNSPECIFIED, port))
+        .and_then(|builder| {
+            // As iroh does without a port: not every computer has IPv6.
+            let optional = BindOpts::default().set_is_required(false);
+            builder.bind_addr_with_opts((Ipv6Addr::UNSPECIFIED, port), optional)
+        });
+    if let Ok(builder) = on_port {
+        match builder.bind().await {
+            Ok(endpoint) => return Ok(endpoint),
+            Err(error) => tracing::debug!(%error, port, "the host's own port isn't free"),
+        }
+    }
+    open_endpoint(key, relays, alpns).await
+}
+
+fn builder(key: SecretKey, relays: RelayMode, alpns: Vec<Vec<u8>>) -> Builder {
     Endpoint::builder(presets::Minimal)
         .secret_key(key)
         .relay_mode(relays)
         .alpns(alpns)
-        .bind()
-        .await
+}
+
+/// The port a host tries first: one of those free for any program's use, picked by its identity, so that nothing has to
+/// be remembered and two hosts on one computer seldom want the same.
+fn port_of(host: EndpointId) -> u16 {
+    const FIRST: u16 = 49152;
+    let [high, low, ..] = *host.as_bytes();
+    FIRST + u16::from_be_bytes([high, low]) % (u16::MAX - FIRST + 1)
 }
 
 /// The way a connection's data travels.

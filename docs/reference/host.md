@@ -47,6 +47,7 @@ Every field is given: link picks no folder, no relay and no name for a program.
 | `key_store`    | `KeyStore`       | Where the secret key is kept                                                                                                                                                                                                            |
 | `name`         | `String`         | What devices show this host as, such as "Home computer". The rules of a device's name                                                                                                                                                   |
 | `relays`       | `RelayMode`      | iroh's type. `RelayMode::custom([url])` for relays of your own. `RelayMode::Disabled` for none, and then only devices that can reach the host directly connect. `RelayMode::Default` is iroh's public relays, which are for development |
+| `next_relays`  | `Vec<RelayUrl>`  | Relays that `relays` will name later. Devices remember them; the host isn't reached through them yet. See [Moving to another relay](#moving-to-another-relay). Empty at all other times                                                 |
 | `pairing_page` | `Option<String>` | The page of the app's own site that [pairing links](pairing.md#the-link) lead to: `https`, with no `#`. `None` when the app has no site, and then an invitation is the ticket alone                                                     |
 | `alpns`        | `Vec<Vec<u8>>`   | The app's own protocols, such as `b"xshell/<app>/1"`, the preferred first. None may start with `xshell/link/`                                                                                                                           |
 
@@ -144,6 +145,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         key_store: KeyStore::File,
         name: "Home computer".to_owned(),
         relays: RelayMode::custom(["https://relay.example.com".parse()?]),
+        next_relays: Vec::new(),
         pairing_page: Some("https://my-app.example.com/pair".to_owned()),
         alpns: vec![b"xshell/my-app/1".to_vec()],
     };
@@ -192,6 +194,27 @@ fn key_store() -> Result<KeyStore, Box<dyn std::error::Error>> {
     Ok(KeyStore::Supplied(key))
 }
 ```
+
+## Where devices find it
+
+A host tells every device that connects where it is found: all its relays and its own addresses, and again when one of
+them changes. The device remembers it for the next time. So a paired device finds the host again
+
+- **at any relay it knows of**, wherever both are. A host with several relays may use another one after each start;
+- **at its address on the same network**, without a relay too. A host listens on the same UDP port at every start,
+  between 49152 and 65535 and picked by its identity. Another program that has the port makes it take any other, and
+  then a device needs the relay, or the port to be free again at the next start.
+
+A device that knows neither any more has to pair again. That is one that hasn't connected since before the host moved,
+and a host without a relay that got a new address on its network.
+
+### Moving to another relay
+
+1. Start the host with `next_relays` naming the new relay, and `relays` as before.
+2. Wait until every device has connected once. `Device::last_online` tells.
+3. Start the host with the new relay in `relays`, and `next_relays` empty. The old relay can go.
+
+A device that was missed still finds the host on the same network, and learns the new relay there.
 
 ## The state folder
 

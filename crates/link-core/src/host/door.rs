@@ -4,7 +4,7 @@ use std::{pin::pin, sync::Arc, time::Duration};
 
 use async_channel::Sender;
 use iroh::{
-    Endpoint, EndpointId,
+    Endpoint, EndpointId, RelayUrl,
     endpoint::{Connection, Incoming},
 };
 use tokio::{select, task::JoinSet, time::timeout};
@@ -29,15 +29,18 @@ pub(super) struct Door {
     pub(super) roster: Roster,
     pub(super) invitations: Arc<Invitations>,
     pub(super) open: OpenConnections,
+    pub(super) endpoint: Endpoint,
+    /// The relays devices are told of: those the host may be at, and those it will move to.
+    pub(super) relays: Vec<RelayUrl>,
 }
 
 impl Door {
     /// Answers all who come until the endpoint closes and the last of them has left. Devices on the roster go to `app`.
-    pub(super) async fn keep(self: Arc<Self>, endpoint: Endpoint, app: Sender<DeviceConnection>) {
+    pub(super) async fn keep(self: Arc<Self>, app: Sender<DeviceConnection>) {
         let mut visitors = JoinSet::new();
         loop {
             select! {
-                incoming = endpoint.accept() => match incoming {
+                incoming = self.endpoint.accept() => match incoming {
                     Some(incoming) => {
                         let (door, app) = (Arc::clone(&self), app.clone());
                         visitors.spawn(async move { door.answer(incoming, &app).await });
@@ -77,7 +80,8 @@ impl Door {
         };
         self.seen(id).await;
         if connection.alpn() == control::ALPN {
-            if let Err(error) = control::answer(&connection).await {
+            let answering = control::answer(&connection, &self.endpoint, &self.relays);
+            if let Err(error) = answering.await {
                 debug!(%id, %error, "a device's control connection ended");
             }
             return self.seen(id).await;

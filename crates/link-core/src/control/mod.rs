@@ -1,16 +1,19 @@
 //! The control protocol, `xshell/link/ctl/1`: what link says to itself between a host and a device, for as long as both
-//! are there. A device learns from it whether its host can be reached now.
+//! are there. A device learns from it whether its host can be reached now, and where to find it later.
 //!
 //! The messages are in `docs/reference/control.md`. One line of JSON each, on one two-way stream that the device opens.
 
-use std::{error::Error, time::Duration};
+use std::{error::Error, net::SocketAddr, time::Duration};
 
-use iroh::endpoint::{Connection, RecvStream, SendStream};
+use iroh::{
+    Endpoint, EndpointAddr, RelayUrl, TransportAddr, Watcher,
+    endpoint::{Connection, RecvStream, SendStream},
+};
 use serde::{Deserialize, Serialize};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, BufReader},
     select,
-    sync::Notify,
+    sync::{Mutex, Notify},
     time::{sleep, timeout},
 };
 
@@ -39,6 +42,51 @@ struct Line {
     /// The host answers with the ping's number.
     #[serde(skip_serializing_if = "Option::is_none")]
     pong: Option<u64>,
+    /// The host says where devices find it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    address: Option<HostAddress>,
+}
+
+/// Where a host is found: what its devices remember for the next time.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub(crate) struct HostAddress {
+    /// Every relay it may be at, now or later.
+    relays: Vec<RelayUrl>,
+    /// Its own addresses, on its network and as others see it.
+    direct: Vec<SocketAddr>,
+}
+
+impl HostAddress {
+    /// The most that a host says of each, so that it fits in a line.
+    const MOST_RELAYS: usize = 8;
+    const MOST_DIRECT: usize = 24;
+
+    fn new(relays: &[RelayUrl], now: &EndpointAddr) -> Self {
+        Self {
+            relays: relays.iter().take(Self::MOST_RELAYS).cloned().collect(),
+            direct: now.ip_addrs().take(Self::MOST_DIRECT).copied().collect(),
+        }
+    }
+
+    /// What a device remembers that knew `before`. Where the host names no relay, or no address of its own, those known
+    /// before stay: it may be without only for now, and an old one does no harm.
+    pub(crate) fn after(self, before: &EndpointAddr) -> EndpointAddr {
+        let mut after = EndpointAddr::new(before.id)
+            .with_addrs(self.relays.into_iter().map(TransportAddr::Relay))
+            .with_addrs(self.direct.into_iter().map(TransportAddr::Ip));
+        if after.relay_urls().next().is_none() {
+            after
+                .addrs
+                .extend(before.relay_urls().cloned().map(TransportAddr::Relay));
+        }
+        if after.ip_addrs().next().is_none() {
+            after
+                .addrs
+                .extend(before.ip_addrs().copied().map(TransportAddr::Ip));
+        }
+        after
+    }
 }
 
 /// How a device's time with its host ended.
@@ -50,25 +98,51 @@ pub(crate) enum Ended {
     Gone,
 }
 
-/// The host's side: answers a device until it leaves.
-pub(crate) async fn answer(connection: &Connection) -> Result<(), BoxError> {
-    let (mut send, receive) = connection.accept_bi().await?;
-    let mut lines = Lines::new(receive);
-    while let Some(line) = lines.next().await? {
-        if line.ping.is_some() {
-            let pong = Line {
-                pong: line.ping,
+/// The host's side: tells a device where `endpoint` is found, now and on every change, and answers until it leaves.
+/// `relays` are all that devices should know, and not only the one it is at.
+pub(crate) async fn answer(
+    connection: &Connection,
+    endpoint: &Endpoint,
+    relays: &[RelayUrl],
+) -> Result<(), BoxError> {
+    let (send, receive) = connection.accept_bi().await?;
+    let send = Mutex::new(send);
+    let tell = async {
+        let mut watcher = endpoint.watch_addr();
+        let mut now = watcher.get();
+        loop {
+            let address = Line {
+                address: Some(HostAddress::new(relays, &now)),
                 ..Line::default()
             };
-            say(&mut send, &pong).await?;
+            say(&mut *send.lock().await, &address).await?;
+            now = watcher.updated().await?;
         }
-    }
-    Ok(())
+    };
+    let listen = async {
+        let mut lines = Lines::new(receive);
+        while let Some(line) = lines.next().await? {
+            if line.ping.is_some() {
+                let pong = Line {
+                    pong: line.ping,
+                    ..Line::default()
+                };
+                say(&mut *send.lock().await, &pong).await?;
+            }
+        }
+        Ok(())
+    };
+    select! { ended = tell => ended, ended = listen => ended }
 }
 
 /// The device's side: stays with the host until one of them leaves, and calls `online` with the path and its round trip
-/// each time the host answers and each time the path changes. Closes the connection.
-pub(crate) async fn stay(connection: &Connection, online: impl Fn(Path, Duration)) -> Ended {
+/// each time the host answers and each time the path changes, and `found_at` with each address the host tells. Closes
+/// the connection.
+pub(crate) async fn stay<Saving: Future<Output = ()>>(
+    connection: &Connection,
+    online: impl Fn(Path, Duration),
+    found_at: impl Fn(HostAddress) -> Saving,
+) -> Ended {
     let show = || {
         // Between two paths there is none for a moment.
         if let Some((path, round_trip)) = path_now(connection) {
@@ -92,9 +166,12 @@ pub(crate) async fn stay(connection: &Connection, online: impl Fn(Path, Duration
         let listen = async {
             let mut lines = Lines::new(receive);
             // Whatever the host says shows that it is there.
-            while timeout(SILENCE, lines.next()).await??.is_some() {
+            while let Some(line) = timeout(SILENCE, lines.next()).await?? {
                 answered.notify_one();
                 show();
+                if let Some(address) = line.address {
+                    found_at(address).await;
+                }
             }
             Ok::<_, BoxError>(())
         };

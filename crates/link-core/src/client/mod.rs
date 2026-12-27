@@ -158,9 +158,9 @@ impl Client {
         let endpoint = open_endpoint(key, config.relays, Vec::new())
             .await
             .map_err(|error| StartError::Network(error.into()))?;
-        let presences = Presences::new(endpoint.clone());
+        let presences = Presences::new(endpoint.clone(), hosts.downgrade());
         for host in hosts.hosts() {
-            presences.follow(host.address());
+            presences.follow(host.id);
         }
         Ok(Self {
             endpoint,
@@ -204,7 +204,7 @@ impl Client {
             .add(host.clone())
             .await
             .map_err(|error| PairError::NotSaved(error.into()))?;
-        self.presences.follow(host.address());
+        self.presences.follow(host.id);
         Ok(host)
     }
 
@@ -290,6 +290,8 @@ impl Client {
     pub async fn stop(&self) {
         self.presences.end();
         self.endpoint.close().await;
+        // So that the folder is free once the client is dropped.
+        self.hosts.at_rest().await;
     }
 }
 
