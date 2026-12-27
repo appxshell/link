@@ -5,9 +5,12 @@
   "build": 1,
   "nsh": ">=0.11.0",
   "appearance": "system",
+  "theme": "theme.json",
+  "locales": ["zh-CN", "zh-TW"],
   "links": [{ "host": "link.xshell.app", "paths": ["/pair"] }],
   "window": { "title": "link.xshell Sample Client", "defaultSize": { "width": 480, "height": 720 } },
   "dependencies": {
-    "xshell-link": { "path": "../.." }
+    "xshell-link": { "path": "../.." },
+    "xshell-ui": { "github": "appxshell/ui", "rev": "465567e9e14f999d03501c32cba4f28b52a3230d" }
   }
 }

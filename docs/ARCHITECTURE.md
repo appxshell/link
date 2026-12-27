@@ -78,7 +78,8 @@ src/                          xshell-link in Rust
   access/                     which app or signed package may use which ALPN
   lifecycle/                  pausing and resuming with the app; key storage on Android
 ui/                           the connection UI in TSX, one folder per component
-  pair-device/                PairDevice
+  words.ts                    what they say, in each language
+  pair-device/                PairDevice, PairingLinks, and the question before joining that both ask
   host-list/                  HostList
   link-status/                LinkStatus
 nsh-api/                      generated: xshell-link's API record (nsh compat record)
@@ -110,7 +111,8 @@ skills/appxshell-link/        the skill for agents using link, generated in part
 - The connection UI is imported from `xshell-link/ui`, not `xshell-link`: NSH refuses a TSX export with the same
   specifier as the Rust module.
 - A folder is created when it gets its first file. A new top-level folder is added here first.
-- `nsh.json` arrives with the connection UI. Until then the root's `Cargo.toml` says all that NSH needs.
+- `nsh.json` pins the version of ui.xshell that the connection UI is tested with. An app that names ui.xshell itself
+  decides for both.
 - No catch-all folders. A helper two modules of `link-core` need means a missing concept; name it in the glossary.
 
 ## Inside link-core
@@ -174,13 +176,13 @@ relay, so nothing would vary across one.
 `make check`, `make fix` and `make test` are the entry points; CI runs `check` and `test` on every pull request, on
 macOS, Windows and Linux, and cross-compiles for iOS and Android.
 
-| Check                | Fails on                                                                                                |
-| -------------------- | ------------------------------------------------------------------------------------------------------- |
-| Format and lint      | `cargo fmt`, Clippy warnings, `bun fmt`, `bun lint`                                                     |
-| NSH                  | `nsh check` on the sample client, which checks the TSX API and the connection UI as an app uses them    |
-| Dependency direction | An NSH or ui.xshell crate anywhere in `link-core`'s dependency tree; an app's name in any module        |
-| Layout               | A top-level folder that Layout above doesn't list                                                       |
-| Public interface     | A break in xshell-link's API without a breaking version (`nsh compat check`), from the first release on |
+| Check                | Fails on                                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Format and lint      | `cargo fmt`, Clippy warnings, `bun fmt`, `bun lint`                                                                                                           |
+| NSH                  | `nsh check` on the sample client, which checks the TSX API and the connection UI as an app uses them, and installs the ui.xshell that the tests build against |
+| Dependency direction | An NSH or ui.xshell crate anywhere in `link-core`'s dependency tree; an app's name in any module                                                              |
+| Layout               | A top-level folder that Layout above doesn't list                                                                                                             |
+| Public interface     | A break in xshell-link's API without a breaking version (`nsh compat check`), from the first release on                                                       |
 
 `nsh compat` came with NSH 0.11.0. It is not part of `make check` until there is a release to compare with.
 
@@ -192,12 +194,12 @@ driver.
 
 ## Milestones
 
-| Milestone                | Work                                                                                                                                                                                                                                                                               | Done when                                                                                                                 |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| M0a Technical check      | On a branch, try the riskiest parts first: iroh inside an nshm on macOS, iOS and Android; two processes on one computer; the Singapore relay from homes and mobile networks                                                                                                        | Every row to measure in [evidence](design/evidence.md#to-measure-in-m0a) has a runnable example and a result written back |
-| M0 First connection      | `link-core` and `xshell-link` with both roles, the two examples, one relay in Singapore and the sample client's pairing page, both under `link.xshell.app`                                                                                                                         | The criteria in [its spec](specs/2026-12-22-first-connection.md) pass                                                     |
-| M1 Ready for others      | The first app (DSH Shell) connects through link; the connection UI; local network discovery (built) and our own discovery service, and with it pairing by short code; `deploy/` with a self-hosting guide in both languages; a second relay region if users' locations call for it | DSH on a phone completes a conversation through link; someone who didn't build it hosts a relay from the guide alone      |
-| M2 More apps, more kinds | File transfer with iroh-blobs; the browser as best effort, if iroh's wasm build runs inside NSH's web runtime; apps of one family sharing an identity, if repeated pairing proves a burden; an Android foreground service where an app needs background work                       | Set when M1 is done                                                                                                       |
+| Milestone                | Work                                                                                                                                                                                                                                                                                                             | Done when                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| M0a Technical check      | On a branch, try the riskiest parts first: iroh inside an nshm on macOS, iOS and Android; two processes on one computer; the Singapore relay from homes and mobile networks                                                                                                                                      | Every row to measure in [evidence](design/evidence.md#to-measure-in-m0a) has a runnable example and a result written back |
+| M0 First connection      | `link-core` and `xshell-link` with both roles, the two examples, one relay in Singapore and the sample client's pairing page, both under `link.xshell.app`                                                                                                                                                       | The criteria in [its spec](specs/2026-12-22-first-connection.md) pass                                                     |
+| M1 Ready for others      | The first app (DSH Shell) connects through link; the connection UI (built for the client's side); local network discovery (built) and our own discovery service, and with it pairing by short code; `deploy/` with a self-hosting guide in both languages; a second relay region if users' locations call for it | DSH on a phone completes a conversation through link; someone who didn't build it hosts a relay from the guide alone      |
+| M2 More apps, more kinds | File transfer with iroh-blobs; the browser as best effort, if iroh's wasm build runs inside NSH's web runtime; apps of one family sharing an identity, if repeated pairing proves a burden; an Android foreground service where an app needs background work                                                     | Set when M1 is done                                                                                                       |
 
 M0a may change this file: what doesn't work there is changed here before M0 is built. What M0 needs from outside the
 repository (a server, domain names, devices and networks) is in [design/relay.md](design/relay.md#what-it-needs) and

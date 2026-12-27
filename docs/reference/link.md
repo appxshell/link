@@ -14,10 +14,10 @@ a host, online, offline, presence, latency, direct, relayed.
 
 ## When not to use
 
-| Need                                                    | Use instead                                                                                                                                                       |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Accept devices and decide who is trusted                | [Host, in Rust](host.md). A host in TSX isn't there yet                                                                                                           |
-| Ready-made screens for pairing and for the joined hosts | Nothing yet: the [connection UI](../design/interfaces.md#connection-ui) comes in M1. The [sample client](../../examples/client/README.md) shows how to write them |
+| Need                                                    | Use instead                                             |
+| ------------------------------------------------------- | ------------------------------------------------------- |
+| Accept devices and decide who is trusted                | [Host, in Rust](host.md). A host in TSX isn't there yet |
+| Ready-made screens for pairing and for the joined hosts | [Connection UI, in TSX](connection-ui.md)               |
 
 ## API
 

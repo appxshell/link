@@ -1,0 +1,47 @@
+_version: 2
+
+join:
+  en: Join a computer
+  zh-CN: 加入电脑
+  zh-TW: 加入電腦
+
+joined:
+  en: Joined computers
+  zh-CN: 已加入的电脑
+  zh-TW: 已加入的電腦
+
+message:
+  en: Message
+  zh-CN: 消息
+  zh-TW: 訊息
+
+send:
+  en: Send
+  zh-CN: 发送
+  zh-TW: 傳送
+
+count:
+  en: Count
+  zh-CN: 数数
+  zh-TW: 數數
+
+stop_counting:
+  en: Stop counting
+  zh-CN: 停止数数
+  zh-TW: 停止數數
+
+# By the codes in docs/reference/link.md. Pairing's own failures are the connection UI's.
+failures.ERR_LINK_UNREACHABLE:
+  en: The computer can't be reached. Check that it is running and that both devices are online.
+  zh-CN: 连不上这台电脑。请确认它正在运行，并且两台设备都已联网。
+  zh-TW: 連不上這部電腦。請確認它正在執行，並且兩部裝置都已連網。
+
+failures.ERR_LINK_NOT_PAIRED:
+  en: The computer has removed this device. Join it again with a new link.
+  zh-CN: 这台电脑已移除这台设备。请用新链接重新加入。
+  zh-TW: 這部電腦已移除這部裝置。請用新連結重新加入。
+
+failures.ERR_LINK_INTERRUPTED:
+  en: The connection ended before the answer came. The computer may have the message.
+  zh-CN: 还没收到回答，连接就断了。电脑可能已经收到消息。
+  zh-TW: 還沒收到回答，連線就斷了。電腦可能已經收到訊息。
