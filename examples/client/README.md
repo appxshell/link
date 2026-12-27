@@ -2,7 +2,8 @@
 
 English | [简体中文](README.zh.md)
 
-The smallest NSH app on `xshell-link`: it joins computers with a pairing link, remembers them, and sends them messages.
+The smallest NSH app on `xshell-link`: it joins computers with a pairing link, remembers them, shows
+which are online and by which path, and sends them messages.
 Use it with the [sample host](../host/README.md) to try link, and as a start for pairing in an app of your own.
 
 ## Run it
@@ -61,6 +62,7 @@ The page and these two files aren't at link.xshell.app yet. Until they are, past
 - `App.tsx`: the entry
 - `src/connection.ts`: the only file that calls `Link`: starting, the question before joining, sending
 - `src/failures.ts`: what a person reads for each of link's error codes
+- `src/presence.ts`: a host's presence in words
 - `src/Home.tsx`, `src/HostCard.tsx`, `src/controls.tsx`: the screen
 - `App.test.tsx`: the screen alone, with `nsh test`. `tests/sample_client.rs` at the repository's root runs the app
   against a real host

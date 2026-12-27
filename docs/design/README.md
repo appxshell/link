@@ -78,4 +78,5 @@ What follows from living inside apps:
 
 When a unit gets its first code, its interface moves to `docs/reference/`, which is then its one source, along with the
 exact formats these pages leave out. The [host](../reference/host.md), the [client](../reference/client.md) and the
-[pairing link and protocol](../reference/pairing.md) are there already; the control protocol's messages will be. The page here keeps the reasons and the behaviour.
+[pairing link and protocol](../reference/pairing.md) and the [control protocol](../reference/control.md) are there
+already. The page here keeps the reasons and the behaviour.

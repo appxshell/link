@@ -6,7 +6,7 @@ use std::{fs, time::Duration};
 
 use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
-    Host, InvalidLink, PairError, PairingLink, Platform,
+    Client, Host, InvalidLink, PairError, PairingLink, Platform,
     iroh::{Endpoint, EndpointAddr, RelayMode, endpoint::presets},
 };
 use support::{MINUTES, client, client_config, host, host_config, read, state_folder};
@@ -71,25 +71,29 @@ async fn both_sides_remember_each_other_after_a_restart() {
     let (_host_parent, host_folder) = state_folder();
     let (_phone_parent, phone_folder) = state_folder();
     let host = Host::start(host_config(&host_folder)).await.unwrap();
-    let phone = link_core::Client::start(client_config(&phone_folder, "Phone"))
+    let phone = Client::start(client_config(&phone_folder, "Phone"))
         .await
         .unwrap();
     phone
         .pair(&read(&host.invite(MINUTES).await))
         .await
         .unwrap();
-    let (devices, hosts) = (host.devices(), phone.hosts());
+    // Not what each keeps up to date by itself: when the other was last there, and where.
+    let trusted = |host: &Host| host.devices().into_iter().map(|d| (d.id, d.name, d.joined));
+    let joined = |phone: &Client| phone.hosts().into_iter().map(|h| (h.id, h.name, h.joined));
+    let devices: Vec<_> = trusted(&host).collect();
+    let hosts: Vec<_> = joined(&phone).collect();
     host.stop().await;
     phone.stop().await;
     drop((host, phone));
 
     let host = Host::start(host_config(&host_folder)).await.unwrap();
-    let phone = link_core::Client::start(client_config(&phone_folder, "Phone"))
+    let phone = Client::start(client_config(&phone_folder, "Phone"))
         .await
         .unwrap();
 
-    assert_eq!(host.devices(), devices);
-    assert_eq!(phone.hosts(), hosts);
+    assert!(trusted(&host).eq(devices));
+    assert!(joined(&phone).eq(hosts));
 }
 
 #[tokio::test]
@@ -139,13 +143,12 @@ async fn pairing_again_replaces_the_device() {
     let (host, _host_folder) = host().await;
     let (_parent, folder) = state_folder();
     for name in ["Old name", "New name"] {
-        let phone = link_core::Client::start(client_config(&folder, name))
-            .await
-            .unwrap();
+        let phone = Client::start(client_config(&folder, name)).await.unwrap();
         phone
             .pair(&read(&host.invite(MINUTES).await))
             .await
             .unwrap();
+        phone.stop().await;
     }
 
     let names: Vec<_> = host.devices().into_iter().map(|d| d.name).collect();

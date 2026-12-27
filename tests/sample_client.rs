@@ -65,6 +65,10 @@ impl Computer {
         invitation.link().to_owned()
     }
 
+    fn stop(&self) {
+        self.runtime.block_on(self.host.stop());
+    }
+
     fn remove_every_device(&self) {
         for device in self.host.devices() {
             self.runtime.block_on(self.host.revoke(device.id)).unwrap();
@@ -132,6 +136,19 @@ fn a_person_joins_by_link_and_is_answered_after_a_restart_too() {
 }
 
 #[test]
+fn a_person_sees_whether_the_computer_is_online_and_how_it_is_reached() {
+    let computer = Computer::start();
+    let data = tempfile::tempdir().unwrap();
+    let mut app = open(data.path());
+
+    join(&mut app, &computer.invite());
+    shows(&mut app, "text:/^Online, direct, [0-9]+ ms$/");
+
+    computer.stop();
+    shows(&mut app, "Offline");
+}
+
+#[test]
 fn a_used_link_is_refused_and_joins_nothing() {
     let computer = Computer::start();
     let link = computer.invite();
@@ -159,6 +176,7 @@ fn a_removed_device_is_told_and_can_forget_the_computer() {
     join(&mut app, &computer.invite());
     shows(&mut app, "Joined Home computer.");
     computer.remove_every_device();
+    shows(&mut app, "It has removed this device");
 
     app.press("role:button[Send]").unwrap();
     shows(
