@@ -198,7 +198,8 @@ the app's data can read the key.
 
 NSH's `capabilities.network` doesn't cover link, which opens its own sockets. The package brings what the systems ask
 for: the sentence iOS and macOS show before an app may talk to devices on the same network
-(`NSLocalNetworkUsageDescription`). An app words it for itself by setting the key in its own `nsh.json`.
+(`NSLocalNetworkUsageDescription`). The same yes lets the app [find a host on the local
+network](local-network.md); it needs neither Apple's multicast entitlement nor a Bonjour entry. An app words it for itself by setting the key in its own `nsh.json`.
 
 ## Testing an app that uses it
 

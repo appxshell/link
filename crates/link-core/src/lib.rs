@@ -9,6 +9,7 @@
 mod client;
 mod connection;
 mod control;
+mod discovery;
 mod host;
 mod identity;
 mod name;

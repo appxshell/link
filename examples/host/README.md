@@ -44,6 +44,7 @@ can use it, so share the terminal's output only once the link is used or has exp
 | `--name`               | What devices show it as. "Sample host" if not given                                                                                                      |
 | `--relay <URL>`        | A relay that devices elsewhere reach it through; can be given more than once. Without one, only devices that can reach the computer directly get through |
 | `--next-relay <URL>`   | A relay it will move to. Devices that connect meanwhile remember it, so that nobody pairs again: once all have, start it with that relay as `--relay`    |
+| `--unannounced`        | Don't say on the local network where it is. Otherwise it does, and a paired device on the same network finds it at a new address and with no relay       |
 | `--pairing-page <URL>` | The page its links lead to, which an app has to claim. `https://link.xshell.app/pair` if not given                                                       |
 | `--invite`             | Show a link at start even if a device has already paired                                                                                                 |
 
@@ -61,7 +62,8 @@ docker logs sample-host
 
 The log shows the QR code and the link. The named volume holds the key and the paired devices, so the container can be
 removed and made again, from a newer image too, and nobody has to pair again. Give it a relay: from inside Docker's own
-network, others can seldom reach the container directly. On Linux, `--network host` also lets them.
+network, others can seldom reach the container directly. On Linux, `--network host` also lets them, and
+lets devices on the same network find it.
 
 For one more device, stop the container and run it once with `--invite`, or run it with `-it` and press Enter.
 

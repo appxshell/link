@@ -114,7 +114,12 @@ The public relay App X Shell runs, and the deployment anyone can use to run thei
 The relays a device may use.
 
 **Discovery**:
-Finding a host whose address isn't known: one that has moved, or one a person has only a short code for.
+Finding a host whose address isn't known: one that has moved, or one a person has only a short code for. On the same
+network by its announcement, elsewhere by the discovery service.
+
+**Announcement**:
+What a host says on its local networks so that its devices find it there: a name only they can work out, and where it is.
+_Avoid_: broadcast, advertising
 
 ### Interface
 

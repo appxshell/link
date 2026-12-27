@@ -7,9 +7,11 @@ use std::{
 };
 
 use iroh::{
-    Endpoint, EndpointId, RelayMode, SecretKey,
+    Endpoint, RelayMode, SecretKey,
     endpoint::{BindError, BindOpts, Builder, Connection, ConnectionError, VarInt, presets},
 };
+
+use crate::discovery::{LocalSearch, port_of};
 
 /// What a host closes a connection with when the device isn't on its roster, or has just been taken off it.
 ///
@@ -22,17 +24,19 @@ pub(crate) const DONE: VarInt = VarInt::from_u32(0);
 /// The start of every ALPN that is link's own.
 pub(crate) const RESERVED_ALPNS: &[u8] = b"xshell/link/";
 
-/// Opens the endpoint of one role. It uses the relays given and no discovery service, so it can be reached only by who
-/// has its address.
-pub(crate) async fn open_endpoint(
+/// Opens the endpoint of a client. It uses the relays given and looks for hosts on the local network, beside the
+/// addresses it is given. Nobody can connect to it.
+pub(crate) async fn open_client_endpoint(
     key: SecretKey,
     relays: RelayMode,
-    alpns: Vec<Vec<u8>>,
 ) -> Result<Endpoint, BindError> {
-    builder(key, relays, alpns).bind().await
+    builder(key, relays, Vec::new())
+        .address_lookup(LocalSearch)
+        .bind()
+        .await
 }
 
-/// Opens the endpoint of a host, on the same port at every start unless another program has it. A device on the same
+/// Opens the endpoint of a host, which can be reached only by who has its address, on the same port at every start unless another program has it. A device on the same
 /// network then finds the host again where it was, with no relay in between.
 pub(crate) async fn open_host_endpoint(
     key: SecretKey,
@@ -53,7 +57,7 @@ pub(crate) async fn open_host_endpoint(
             Err(error) => tracing::debug!(%error, port, "the host's own port isn't free"),
         }
     }
-    open_endpoint(key, relays, alpns).await
+    builder(key, relays, alpns).bind().await
 }
 
 fn builder(key: SecretKey, relays: RelayMode, alpns: Vec<Vec<u8>>) -> Builder {
@@ -61,14 +65,6 @@ fn builder(key: SecretKey, relays: RelayMode, alpns: Vec<Vec<u8>>) -> Builder {
         .secret_key(key)
         .relay_mode(relays)
         .alpns(alpns)
-}
-
-/// The port a host tries first: one of those free for any program's use, picked by its identity, so that nothing has to
-/// be remembered and two hosts on one computer seldom want the same.
-fn port_of(host: EndpointId) -> u16 {
-    const FIRST: u16 = 49152;
-    let [high, low, ..] = *host.as_bytes();
-    FIRST + u16::from_be_bytes([high, low]) % (u16::MAX - FIRST + 1)
 }
 
 /// The way a connection's data travels.

@@ -8,11 +8,13 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 use iroh::{Endpoint, EndpointId, RelayMode, RelayUrl, endpoint::Connection};
 use tokio::time::timeout;
 use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle};
+use tracing::warn;
 
 use self::{door::Door, open_connections::OpenConnections};
 use crate::{
     connection::{RESERVED_ALPNS, open_host_endpoint},
     control,
+    discovery::Announcement,
     identity::KeyStore,
     name,
     pairing::{self, Invitation, Invitations, PairingPage, Ticket},
@@ -40,6 +42,7 @@ const RELAY_PATIENCE: Duration = Duration::from_secs(10);
 ///     name: "Home computer".to_owned(),
 ///     relays: RelayMode::custom(["https://relay.example.com".parse()?]),
 ///     next_relays: Vec::new(),
+///     announce_locally: true,
 ///     pairing_page: Some("https://my-app.example.com/pair".to_owned()),
 ///     alpns: vec![b"xshell/my-app/1".to_vec()],
 /// })
@@ -62,6 +65,7 @@ pub struct Host {
     door: Arc<Door>,
     has_relays: bool,
     pairing_page: Option<PairingPage>,
+    announcement: Option<Announcement>,
     arrivals: async_channel::Receiver<DeviceConnection>,
     /// Cancelled once everything the host was doing has ended.
     ended: CancellationToken,
@@ -84,6 +88,10 @@ pub struct HostConfig {
     /// but every device that connects remembers them. Once all have, start the host with these as its `relays`. Usually
     /// empty.
     pub next_relays: Vec<RelayUrl>,
+    /// Whether the host says on its local networks where it is, by mDNS, so that a paired device there finds it when its
+    /// address has changed and no relay helps. It is announced by a name that tells nothing to who doesn't know its
+    /// identity, but that stays the same on every network it is on.
+    pub announce_locally: bool,
     /// The page of the app's own site that pairing links lead to: `https`, with no `#`. `None` when the app has no site;
     /// an invitation is then a ticket to paste.
     pub pairing_page: Option<String>,
@@ -135,6 +143,15 @@ impl Host {
             .await
             .map_err(|error| StartError::Network(error.into()))?;
 
+        let announcement = if config.announce_locally {
+            // Without it the host still works for whoever knows its address.
+            Announcement::start(&endpoint)
+                .inspect_err(|error| warn!(%error, "the host isn't announced on the local network"))
+                .ok()
+        } else {
+            None
+        };
+
         let door = Arc::new(Door {
             name,
             roster,
@@ -159,6 +176,7 @@ impl Host {
             door,
             has_relays,
             pairing_page,
+            announcement,
             arrivals,
             ended,
             _keeping: AbortOnDropHandle::new(keeping),
@@ -218,6 +236,9 @@ impl Host {
     /// Closes every connection and waits until the devices have been told, or a few seconds have passed. Dropping a host
     /// instead leaves them to notice by silence.
     pub async fn stop(&self) {
+        if let Some(announcement) = &self.announcement {
+            announcement.end();
+        }
         self.door.invitations.end();
         self.endpoint.close().await;
         self.ended.cancelled().await;

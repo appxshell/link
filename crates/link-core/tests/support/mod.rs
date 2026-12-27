@@ -12,6 +12,7 @@ use iroh_relay::server::{RelayConfig, Server, ServerConfig};
 use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
     Client, ClientConfig, DeviceConnection, Host, HostConfig, Invitation, KeyStore, PairingLink,
+    Presence,
     iroh::{
         Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, TransportAddr,
         endpoint::{Connection, presets},
@@ -47,6 +48,7 @@ pub fn host_config(folder: &Path) -> HostConfig {
         name: "Home computer".to_owned(),
         relays: RelayMode::Disabled,
         next_relays: Vec::new(),
+        announce_locally: false,
         pairing_page: Some("https://app.example/pair".to_owned()),
         alpns: vec![APP.to_vec()],
     }
@@ -85,6 +87,19 @@ pub async fn paired() -> (Host, Client, [TempDir; 2]) {
     let invitation = host.invite(MINUTES).await;
     client.pair(&read(&invitation)).await.unwrap();
     (host, client, [host_folder, client_folder])
+}
+
+/// Waits until the client reaches the host.
+pub async fn comes_online(client: &Client, host: EndpointId) {
+    let mut changes = client.changes();
+    let online = async {
+        while !matches!(client.presence(host), Some(Presence::Online { .. })) {
+            changes.next().await;
+        }
+    };
+    if timeout(Duration::from_secs(30), online).await.is_err() {
+        panic!("it stays {:?}", client.presence(host));
+    }
 }
 
 /// Sends `message` as one request and returns the answer.

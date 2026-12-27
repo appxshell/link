@@ -89,6 +89,7 @@ crates/link-core/src/
   control/                    the control protocol: presence, goodbye, device details, management requests
   roster/                     a host's trusted devices, and the file they live in
   connection/                 the iroh endpoint, link's close codes, paths
+  discovery/                  finding a host whose address isn't known: on the local network, later by the service
   identity/                   the app's key and where it is stored
   name/                       which names can be shown to people
   start/                      why a role can't start
@@ -122,6 +123,8 @@ flowchart TD
   client --> pairing
   client --> control
   host --> connection
+  host --> discovery
+  connection --> discovery
   client --> connection
   pairing --> roster
   host --> identity
@@ -189,12 +192,12 @@ driver.
 
 ## Milestones
 
-| Milestone                | Work                                                                                                                                                                                                                                                                       | Done when                                                                                                                 |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| M0a Technical check      | On a branch, try the riskiest parts first: iroh inside an nshm on macOS, iOS and Android; two processes on one computer; the Singapore relay from homes and mobile networks                                                                                                | Every row to measure in [evidence](design/evidence.md#to-measure-in-m0a) has a runnable example and a result written back |
-| M0 First connection      | `link-core` and `xshell-link` with both roles, the two examples, one relay in Singapore and the sample client's pairing page, both under `link.xshell.app`                                                                                                                 | The criteria in [its spec](specs/2026-12-22-first-connection.md) pass                                                     |
-| M1 Ready for others      | The first app (DSH Shell) connects through link; the connection UI; local network discovery and our own discovery service, and with it pairing by short code; `deploy/` with a self-hosting guide in both languages; a second relay region if users' locations call for it | DSH on a phone completes a conversation through link; someone who didn't build it hosts a relay from the guide alone      |
-| M2 More apps, more kinds | File transfer with iroh-blobs; the browser as best effort, if iroh's wasm build runs inside NSH's web runtime; apps of one family sharing an identity, if repeated pairing proves a burden; an Android foreground service where an app needs background work               | Set when M1 is done                                                                                                       |
+| Milestone                | Work                                                                                                                                                                                                                                                                               | Done when                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| M0a Technical check      | On a branch, try the riskiest parts first: iroh inside an nshm on macOS, iOS and Android; two processes on one computer; the Singapore relay from homes and mobile networks                                                                                                        | Every row to measure in [evidence](design/evidence.md#to-measure-in-m0a) has a runnable example and a result written back |
+| M0 First connection      | `link-core` and `xshell-link` with both roles, the two examples, one relay in Singapore and the sample client's pairing page, both under `link.xshell.app`                                                                                                                         | The criteria in [its spec](specs/2026-12-22-first-connection.md) pass                                                     |
+| M1 Ready for others      | The first app (DSH Shell) connects through link; the connection UI; local network discovery (built) and our own discovery service, and with it pairing by short code; `deploy/` with a self-hosting guide in both languages; a second relay region if users' locations call for it | DSH on a phone completes a conversation through link; someone who didn't build it hosts a relay from the guide alone      |
+| M2 More apps, more kinds | File transfer with iroh-blobs; the browser as best effort, if iroh's wasm build runs inside NSH's web runtime; apps of one family sharing an identity, if repeated pairing proves a burden; an Android foreground service where an app needs background work                       | Set when M1 is done                                                                                                       |
 
 M0a may change this file: what doesn't work there is changed here before M0 is built. What M0 needs from outside the
 repository (a server, domain names, devices and networks) is in [design/relay.md](design/relay.md#what-it-needs) and
