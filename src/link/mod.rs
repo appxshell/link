@@ -1,9 +1,11 @@
-//! `Link`, as TSX sees it: starting as a client, pairing, joined hosts with their presence, and requests.
+//! `Link`, as TSX sees it: starting as a client, pairing, joined hosts with their presence, requests and
+//! streams.
 //!
 //! link-core does the work on the runtime's threads. What is here turns TSX's values into its own and back, and keeps the
 //! app's one client.
 
 mod failure;
+mod stream;
 
 use std::{
     sync::{
@@ -21,6 +23,7 @@ use nsh_core::prelude::*;
 use tokio::sync::OnceCell;
 
 use self::failure::{failed, not_started, start_failed, unknown_host};
+pub use self::stream::LinkStream;
 
 /// The folder in the app's data folder that is link's.
 const STATE_FOLDER: &str = "link";
@@ -200,6 +203,17 @@ impl Link {
         let host = identity(&host)?;
         off_engine(async move { client.request(host, protocol.as_bytes(), &message).await })
             .await
+            .map_err(failed)
+    }
+
+    /// Opens a stream to a joined host on one of the app's protocols, which stays open as long as both sides want it. The
+    /// host hears of it with the first bytes that are sent.
+    pub async fn open(host: String, protocol: String) -> Result<LinkStream, JsError> {
+        let client = client()?;
+        let host = identity(&host)?;
+        off_engine(async move { client.open(host, protocol.as_bytes()).await })
+            .await
+            .map(LinkStream::new)
             .map_err(failed)
     }
 

@@ -3,7 +3,8 @@
 English | [简体中文](README.zh.md)
 
 The smallest NSH app on `xshell-link`: it joins computers with a pairing link, remembers them, shows
-which are online and by which path, and sends them messages.
+which are online and by which path, sends them messages and
+lets them count on a stream that stays open.
 Use it with the [sample host](../host/README.md) to try link, and as a start for pairing in an app of your own.
 
 ## Run it
@@ -15,7 +16,8 @@ nsh run examples/client
 ```
 
 Start the sample host on the same computer or another one, paste the link it shows, press **Join** and agree. Then send
-a message: the answer is the message with the host's name after it.
+a message: the answer is the message with the host's name after it. Press **Count**, and the host sends a number a
+second until you stop it; messages are still answered at once.
 
 On a phone, `nsh run examples/client --target ios` or `--target android`. To reach a host from elsewhere, give the
 _host_ a relay; the app takes it from the link.

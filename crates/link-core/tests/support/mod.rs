@@ -12,9 +12,17 @@ use iroh_relay::server::{RelayConfig, Server, ServerConfig};
 use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
     Client, ClientConfig, DeviceConnection, Host, HostConfig, Invitation, KeyStore, PairingLink,
-    iroh::{RelayMode, RelayUrl, TransportAddr, endpoint::Connection},
+    iroh::{
+        Endpoint, EndpointId, RelayMode, RelayUrl, TransportAddr,
+        endpoint::{Connection, presets},
+    },
 };
 use tempfile::TempDir;
+use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio_util::task::AbortOnDropHandle;
+
+const PAIR: &[u8] = b"xshell/link/pair/1";
+const CONTROL: &[u8] = b"xshell/link/ctl/1";
 
 /// The app protocol of these tests.
 pub const APP: &[u8] = b"xshell/test/1";
@@ -123,4 +131,83 @@ pub fn by_relay_only(link: &str) -> PairingLink {
     format!("{page}#link1{}", ticket.to_ascii_lowercase())
         .parse()
         .unwrap()
+}
+
+/// A client that knows of no relay but those of its hosts.
+pub async fn phone_without_relay() -> (Client, TempDir) {
+    let (parent, folder) = state_folder();
+    let mut config = client_config(&folder, "Phone");
+    config.relays = RelayMode::custom([]);
+    (Client::start(config).await.unwrap(), parent)
+}
+
+/// A host that a test plays by the protocols in `docs/reference/`, to be what a real one isn't at will: reachable
+/// over its relay alone, and silent.
+pub struct HandMadeHost {
+    endpoint: Endpoint,
+    _answering: AbortOnDropHandle<()>,
+}
+
+impl HandMadeHost {
+    /// Answers `pings` pings on each control connection, and one request on each of the app's. Then it says nothing more,
+    /// and leaves the connection open.
+    pub async fn start(relay: RelayUrl, pings: usize) -> Self {
+        let endpoint = Endpoint::builder(presets::Minimal)
+            .relay_mode(RelayMode::custom([relay]))
+            .clear_ip_transports()
+            .alpns(vec![PAIR.to_vec(), CONTROL.to_vec(), APP.to_vec()])
+            .bind()
+            .await
+            .unwrap();
+        endpoint.online().await;
+        let accepting = endpoint.clone();
+        let answering = tokio::spawn(async move {
+            while let Some(incoming) = accepting.accept().await {
+                let connection = incoming.await.unwrap();
+                tokio::spawn(async move {
+                    let (mut send, mut receive) = connection.accept_bi().await.unwrap();
+                    if connection.alpn() == PAIR {
+                        receive.read_to_end(1024).await.unwrap();
+                        send.write_all(br#"{"paired":{"host":"Hand-made"}}"#)
+                            .await
+                            .unwrap();
+                        send.finish().unwrap();
+                    } else if connection.alpn() == APP {
+                        receive.read_to_end(1024).await.unwrap();
+                        send.write_all(b"once").await.unwrap();
+                        send.finish().unwrap();
+                    } else {
+                        let mut lines = BufReader::new(receive).lines();
+                        for _ in 0..pings {
+                            let Ok(Some(line)) = lines.next_line().await else {
+                                return;
+                            };
+                            let pong = line.replace("ping", "pong") + "\n";
+                            send.write_all(pong.as_bytes()).await.unwrap();
+                        }
+                        // With the stream still open: only the silence tells.
+                        connection.closed().await;
+                    }
+                    connection.closed().await;
+                });
+            }
+        });
+        Self {
+            endpoint,
+            _answering: AbortOnDropHandle::new(answering),
+        }
+    }
+
+    pub fn id(&self) -> EndpointId {
+        self.endpoint.id()
+    }
+
+    pub fn link(&self) -> PairingLink {
+        let host = EndpointTicket::new(self.endpoint.addr()).encode_bytes();
+        let bytes = [&[7; 16][..], &host].concat();
+        let ticket = data_encoding::BASE32_NOPAD.encode(&bytes);
+        format!("link1{}", ticket.to_ascii_lowercase())
+            .parse()
+            .unwrap()
+    }
 }

@@ -1,19 +1,68 @@
-//! The sample client, headless, against a real host: `Link` as TSX calls it, over real connections.
+//! The sample client and a small app of the tests' own, headless, against a real host: `Link` as TSX calls it, over
+//! real connections.
 //!
 //! `nsh test` can't do this, since it gives an app no data folder to keep a key in.
 
 use std::{
+    fs,
     path::Path,
+    pin::pin,
     sync::{Arc, OnceLock},
     time::Duration,
 };
 
-use link_core::{Host, HostConfig, KeyStore, iroh::RelayMode};
+use link_core::{
+    Host, HostConfig, KeyStore,
+    iroh::{
+        RelayMode,
+        endpoint::{RecvStream, SendStream},
+    },
+};
 use nsh_core::prelude::Registry;
 use nsh_engine::{Bundle, EngineConfig};
 use nsh_testing::{DialogAnswer, Headless};
 use tempfile::TempDir;
-use tokio::runtime::Runtime;
+use tokio::{runtime::Runtime, time::timeout};
+
+const ECHO: &[u8] = b"xshell/echo/1";
+
+/// An app that puts streams through what the sample client doesn't, and shows what came of it.
+const STREAMS: &str = r#"
+import { mount, signal, Text } from "nsh";
+import { Link } from "xshell-link";
+
+const outcome = signal("");
+mount(() => <Text>{outcome()}</Text>);
+
+const bytes = (text: string) => new TextEncoder().encode(text);
+const code = (work: Promise<unknown>) => work.then(() => "none", (error) => error.code);
+
+await Link.start({ name: "Phone" });
+const host = await Link.pair("LINK");
+const seen: string[] = [];
+
+const ordered = await Link.open(host.id, "xshell/echo/1");
+for (const part of ["a", "b", "c", "d"]) void ordered.send(bytes(part.repeat(1000)));
+void ordered.finish();
+let all = "";
+for (let more = await ordered.read(); more !== null; more = await ordered.read()) all += new TextDecoder().decode(more);
+seen.push(all.replace(/(.)\1*/g, "$1"), String(all.length));
+seen.push(String(await ordered.read()), await code(ordered.send(bytes("more"))));
+
+const closed = await Link.open(host.id, "xshell/echo/1");
+await closed.send(bytes("never mind"));
+const waiting = closed.read();
+closed.close();
+seen.push(String(await waiting), await code(closed.send(bytes("more"))));
+
+const reset = await Link.open(host.id, "xshell/echo/1");
+await reset.send(bytes("reset"));
+await reset.finish();
+seen.push(await code(reset.read()));
+
+seen.push(await code(Link.open("nobody", "xshell/echo/1")));
+outcome.set(seen.join(" "));
+"#;
 
 const MINUTES: Duration = Duration::from_secs(5 * 60);
 
@@ -83,7 +132,7 @@ async fn run_host(folder: &Path) -> Arc<Host> {
         name: "Home computer".to_owned(),
         relays: RelayMode::Disabled,
         pairing_page: Some("https://link.xshell.app/pair".to_owned()),
-        alpns: vec![b"xshell/sample/1".to_vec()],
+        alpns: vec![b"xshell/sample/1".to_vec(), ECHO.to_vec()],
     })
     .await
     .unwrap();
@@ -93,8 +142,17 @@ async fn run_host(folder: &Path) -> Arc<Host> {
         while let Some(arrival) = accepting.accept().await {
             tokio::spawn(async move {
                 while let Ok((mut send, mut receive)) = arrival.connection.accept_bi().await {
-                    let message = receive.read_to_end(1024).await.unwrap();
-                    let message = String::from_utf8(message).unwrap();
+                    if arrival.connection.alpn() == ECHO {
+                        tokio::spawn(echo(send, receive));
+                        continue;
+                    }
+                    // The device's own end is not waited for: a count has none for now.
+                    let message = receive.read_chunk(1024).await.unwrap().unwrap();
+                    if message == b"count\n"[..] {
+                        tokio::spawn(count(send, receive));
+                        continue;
+                    }
+                    let message = String::from_utf8(message.to_vec()).unwrap();
                     let answer = format!("{message}, from Home computer");
                     send.write_all(answer.as_bytes()).await.unwrap();
                     send.finish().unwrap();
@@ -103,6 +161,33 @@ async fn run_host(folder: &Path) -> Arc<Host> {
         }
     });
     host
+}
+
+/// Counts, five a second, until the device ends its side.
+async fn count(mut send: SendStream, mut receive: RecvStream) {
+    let mut ended = pin!(receive.read_to_end(0));
+    for number in 1.. {
+        send.write_all(format!("{number}\n").as_bytes())
+            .await
+            .unwrap();
+        if let Ok(end) = timeout(Duration::from_millis(200), &mut ended).await {
+            end.expect("the device ends its side in order");
+            return send.finish().unwrap();
+        }
+    }
+}
+
+/// Sends back all that the device sent, once it has ended its side. After `reset` it gives the stream up instead.
+async fn echo(mut send: SendStream, mut receive: RecvStream) {
+    // An error when the device gives it up.
+    let Ok(all) = receive.read_to_end(1024 * 1024).await else {
+        return;
+    };
+    if all == b"reset" {
+        return send.reset(1_u32.into()).unwrap();
+    }
+    send.write_all(&all).await.unwrap();
+    send.finish().unwrap();
 }
 
 /// Pastes `link` and agrees to join.
@@ -146,6 +231,39 @@ fn a_person_sees_whether_the_computer_is_online_and_how_it_is_reached() {
 
     computer.stop();
     shows(&mut app, "Offline");
+}
+
+#[test]
+fn a_person_is_answered_while_the_computer_counts() {
+    let computer = Computer::start();
+    let data = tempfile::tempdir().unwrap();
+    let mut app = open(data.path());
+    join(&mut app, &computer.invite());
+    shows(&mut app, "Joined Home computer.");
+
+    app.press("role:button[Count]").unwrap();
+    shows(&mut app, "text:/^[2-9]$/");
+    app.press("role:button[Send]").unwrap();
+    shows(&mut app, "hello, from Home computer");
+    app.press("role:button[Stop counting]").unwrap();
+    shows(&mut app, "role:button[Count]");
+}
+
+#[test]
+fn a_stream_keeps_its_order_and_says_how_it_ended() {
+    let computer = Computer::start();
+    let folder = tempfile::tempdir().unwrap();
+    let entry = folder.path().join("App.tsx");
+    fs::write(&entry, STREAMS.replace("LINK", &computer.invite())).unwrap();
+    let mut config = EngineConfig::new(nsh_testing::compile_tsx(&entry, &ui_sets()).unwrap());
+    config.ui_sets = ui_sets();
+    config.data_dir = Some(folder.path().join("data"));
+    let mut app = Headless::start(config).unwrap();
+
+    shows(
+        &mut app,
+        "abcd 4000 null ERR_LINK_ENDED null ERR_LINK_ENDED ERR_LINK_INTERRUPTED ERR_LINK_UNKNOWN_HOST",
+    );
 }
 
 #[test]

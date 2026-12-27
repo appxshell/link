@@ -74,32 +74,51 @@ struct Followed {
 /// What is known of one host, which its task writes.
 #[derive(Debug, Clone)]
 struct Shown {
-    presence: Arc<Mutex<Presence>>,
+    known: Arc<Mutex<Known>>,
     changed: watch::Sender<()>,
 }
 
+#[derive(Debug, Clone, Copy)]
+struct Known {
+    presence: Presence,
+    /// How often the host was online and then wasn't.
+    losses: u64,
+}
+
 impl Shown {
-    fn new(presence: Presence, changed: &watch::Sender<()>) -> Self {
+    fn new(presence: Presence, losses: u64, changed: &watch::Sender<()>) -> Self {
         Self {
-            presence: Arc::new(Mutex::new(presence)),
+            known: Arc::new(Mutex::new(Known { presence, losses })),
             changed: changed.clone(),
         }
     }
 
     fn now(&self) -> Presence {
-        *self.lock()
+        self.lock().presence
+    }
+
+    fn losses(&self) -> u64 {
+        self.lock().losses
     }
 
     fn set(&self, presence: Presence) {
-        // Its own statement: whoever is told may look at once.
-        let before = std::mem::replace(&mut *self.lock(), presence);
-        if before != presence {
-            self.changed.send_replace(());
+        {
+            let mut known = self.lock();
+            if known.presence == presence {
+                return;
+            }
+            let was_online = matches!(known.presence, Presence::Online { .. });
+            if was_online && !matches!(presence, Presence::Online { .. }) {
+                known.losses += 1;
+            }
+            known.presence = presence;
         }
+        // Not under the lock: whoever is told may look at once.
+        self.changed.send_replace(());
     }
 
-    fn lock(&self) -> MutexGuard<'_, Presence> {
-        self.presence.lock().unwrap_or_else(PoisonError::into_inner)
+    fn lock(&self) -> MutexGuard<'_, Known> {
+        self.known.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -115,7 +134,10 @@ impl Presences {
     /// Begins to stay in touch with a host, or begins anew.
     pub(super) fn follow(&self, host: EndpointAddr) {
         let id = host.id;
-        let shown = Shown::new(Presence::Connecting, &self.changed);
+        let mut all = self.lock();
+        // What was known of its connections before says nothing any more.
+        let losses = all.get(&id).map_or(0, |before| before.shown.losses() + 1);
+        let shown = Shown::new(Presence::Connecting, losses, &self.changed);
         let look_now = Arc::new(Notify::new());
         let task = follow(
             self.endpoint.clone(),
@@ -128,7 +150,8 @@ impl Presences {
             look_now,
             task: AbortOnDropHandle::new(tokio::spawn(task)),
         };
-        self.lock().insert(id, followed);
+        all.insert(id, followed);
+        drop(all);
         self.changed.send_replace(());
     }
 
@@ -139,6 +162,13 @@ impl Presences {
 
     pub(super) fn of(&self, host: EndpointId) -> Option<Presence> {
         self.lock().get(&host).map(|followed| followed.shown.now())
+    }
+
+    /// How often a host has been lost since it was joined, or since the client started.
+    pub(super) fn losses(&self, host: EndpointId) -> u64 {
+        self.lock()
+            .get(&host)
+            .map_or(0, |followed| followed.shown.losses())
     }
 
     /// Looks for a host at once if it is lost, because something shows that it is there.
@@ -159,7 +189,7 @@ impl Presences {
         for followed in self.lock().values_mut() {
             followed.task.abort();
             // A place of its own: the task may still be writing to the one it has.
-            followed.shown = Shown::new(Presence::Offline, &self.changed);
+            followed.shown = Shown::new(Presence::Offline, 0, &self.changed);
         }
         self.changed.send_replace(());
     }

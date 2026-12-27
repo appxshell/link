@@ -8468,6 +8468,7 @@ dependencies = [
  "nsh-testing",
  "tempfile",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]

@@ -9,6 +9,7 @@ use std::{
     process::ExitCode,
     sync::Arc,
     thread,
+    time::Duration,
 };
 
 use clap::Parser;
@@ -19,10 +20,14 @@ use link_core::{
         endpoint::{RecvStream, SendStream},
     },
 };
-use tokio::{select, sync::mpsc};
+use tokio::{select, sync::mpsc, time::interval};
 
-/// The sample's own protocol: a request is one two-way stream, with text there and text back.
+/// The sample's own protocol. A request is one two-way stream, with text there and text back. A stream whose first line
+/// is [`COUNT`] stays open, and the host counts on it.
 const SAMPLE: &[u8] = b"xshell/sample/1";
+
+/// The first line of a stream on which the host sends a number a second, a line each, until the device ends its side.
+const COUNT: &[u8] = b"count\n";
 
 /// The longest message it reads, in bytes.
 const MAX_MESSAGE: usize = 64 * 1024;
@@ -130,9 +135,21 @@ async fn serve(arrival: DeviceConnection, name: String) {
 }
 
 async fn answer(mut send: SendStream, mut receive: RecvStream, device: String, name: String) {
-    let Ok(message) = receive.read_to_end(MAX_MESSAGE).await else {
-        return;
-    };
+    let mut message = Vec::new();
+    loop {
+        match receive.read_chunk(MAX_MESSAGE).await {
+            Ok(Some(more)) => message.extend_from_slice(&more),
+            // The device has said all.
+            Ok(None) => break,
+            Err(_) => return,
+        }
+        if message == COUNT {
+            return count(send, receive, &device).await;
+        }
+        if message.len() > MAX_MESSAGE {
+            return;
+        }
+    }
     let message = String::from_utf8_lossy(&message);
     // With escapes: a message comes from outside, and mustn't act on this terminal.
     println!("{device}: {message:?}");
@@ -141,6 +158,29 @@ async fn answer(mut send: SendStream, mut receive: RecvStream, device: String, n
         // Fails only when the device has already left.
         let _ = send.finish();
     }
+}
+
+/// Counts for a device, one number a second, until it ends its side or is gone.
+async fn count(mut send: SendStream, mut receive: RecvStream, device: &str) {
+    println!("{device}: counting");
+    let mut second = interval(Duration::from_secs(1));
+    let mut number = 0;
+    loop {
+        select! {
+            _ = second.tick() => {
+                number += 1;
+                if send.write_all(format!("{number}\n").as_bytes()).await.is_err() {
+                    break;
+                }
+            }
+            // Its end, or an error: either way it wants no more.
+            _ = receive.read_chunk(1) => {
+                let _ = send.finish();
+                break;
+            }
+        }
+    }
+    println!("{device}: counted to {number}");
 }
 
 /// Hears each press of Enter, when a person is there to press it.

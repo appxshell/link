@@ -32,9 +32,11 @@ Aning's phone is connected
 Aning's phone: "hello"
 ```
 
-It answers `hello, from Home computer`. The first link comes by itself. For another device, press Enter, or start it
-with `--invite`. Whoever sees a link first can use it, so share the terminal's output only once the link is used or has
-expired.
+It answers `hello, from Home computer`. To a stream that starts with the line `count` it sends a number a second, until
+the device ends its side.
+
+The first link comes by itself. For another device, press Enter, or start it with `--invite`. Whoever sees a link first
+can use it, so share the terminal's output only once the link is used or has expired.
 
 | Option                 | What it is                                                                                                                                               |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

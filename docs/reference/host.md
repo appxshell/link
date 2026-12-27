@@ -72,10 +72,10 @@ Dropping an `Invitation` changes nothing: the link stays good until it is used o
 
 ### `DeviceConnection`
 
-| Field        | Type         | Description                                                                                                              |
-| ------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `device`     | `Device`     | The device at the other end, as the roster had it when it connected                                                      |
-| `connection` | `Connection` | iroh's, to accept and open streams on. Its `alpn()` says which of the app's protocols. Dropping the last clone closes it |
+| Field        | Type         | Description                                                                                                                                                                                                                              |
+| ------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `device`     | `Device`     | The device at the other end, as the roster had it when it connected                                                                                                                                                                      |
+| `connection` | `Connection` | iroh's, to accept and open streams on. Its `alpn()` says which of the app's protocols. Dropping the last clone closes it. A device's requests and streams on one protocol share one connection, so go on accepting streams until it ends |
 
 ### `Device`
 
