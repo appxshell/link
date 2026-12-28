@@ -28,18 +28,17 @@ command line goes through the running host to use these, and never edits the ros
 
 The mirror image, built as far as the [reference](../reference/client.md) says: start and stop, join a host with a
 pairing link or ticket, list joined hosts, their presence and path, send
-one a request or connect to it, forget one. Still to come: from M1 joining with a short code.
+one a request, open a stream or connect to it, forget one. Still to come: from M1 joining with a short code.
 
 ## TSX
 
 As a client, built as the [reference](../reference/link.md) says: start, join a host with a pairing link, the joined
-hosts with their presence and path, requests, forget one. The rest is a draft:
+hosts with their presence and path, requests, two-way streams, forget one. A stream is read piece by
+piece, `await stream.read()`, rather than through a listener: an app that is slow holds the host back, and the end and
+the errors come where the bytes do. The rest is a draft:
 
 ```ts
 import { Link } from "xshell-link";
-
-// As a client: the app people see
-const stream = await Link.open(hostId, "xshell/dsh/1"); // a two-way stream: stream.send(…), stream.on("data", …)
 
 // As a host: an always-on NSH program
 await Link.host({ alpns: ["xshell/dsh/1"], pairingPage: "https://dsh.xshell.app/pair" });
@@ -48,7 +47,7 @@ Link.on("revoked", (device) => {}); // delete what the app kept for this device
 const invitation = await Link.invite(); // the pairing link, for the QR code and to copy, and when it expires
 ```
 
-- `hostId` is the host's identity; people see its name.
+- Not in TSX yet: a stream's priority, and streams that the host opens.
 - A pairing link reaches the app through NSH's `UrlScheme.on("open")`, from the site and path its `nsh.json` lists under
   `"links"`.
 - State that changes by itself (joined hosts, presence, paths) is a signal kept in Rust, which TSX reads as an accessor.
@@ -61,11 +60,18 @@ const invitation = await Link.invite(); // the pairing link, for the QR code and
 Exported from `xshell-link/ui`, built from ui.xshell's components and following its themes
 ([0008](../decisions/0008-connection-ui-in-xshell-link.md)):
 
-| Component      | What it shows                                                                                                                                                |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `<PairDevice>` | On a host's side, the QR code and the link to copy; on a client's side, a field to paste it and the question before joining. From M1, the short code on both |
-| `<HostList>`   | Joined hosts as "App · Computer name" with their presence, and each host's devices to manage                                                                 |
-| `<LinkStatus>` | Online or offline, direct or relayed                                                                                                                         |
+| Component        | What it shows                                                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<PairDevice>`   | On a client's side, a field to paste the pairing link and the question before joining. On a host's side, the QR code and the link to copy. The short code on both |
+| `<PairingLinks>` | The same question for a pairing link that opened the app, wherever the person is in it                                                                            |
+| `<HostList>`     | Joined hosts as "App · Computer name" with their presence, and each host's devices to manage                                                                      |
+| `<LinkStatus>`   | Online or offline, direct or relayed                                                                                                                              |
+
+The client's side is built, as [its reference](../reference/connection-ui.md) describes. Not yet:
+
+- A host's side of `<PairDevice>` waits for a host in TSX, and for a QR code in ui.xshell.
+- Each host's devices wait for the management requests of the [control protocol](connections.md#protocols).
+- The short code waits for the discovery service.
 
 An app embeds these rather than writing pairing itself. A component ui.xshell lacks is added to ui.xshell first.
 

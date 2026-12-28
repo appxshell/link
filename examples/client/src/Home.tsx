@@ -1,50 +1,33 @@
-// The one screen: a field for a pairing link, what came of it, and the joined hosts.
+// The one screen: link's own interface for joining and for the joined hosts, and messages to the one picked.
 
-import { Scroll, signal, Text, View } from "nsh";
+import { Scroll, View } from "nsh";
+import { t } from "nsh/i18n";
+import { HostList, PairDevice, PairingLinks } from "xshell-link/ui";
+import { Text } from "xshell-ui";
 
-import { hosts, isJoining, isRunning, join, latestNews } from "./connection";
-import { Action, Field } from "./controls";
-import { HostCard } from "./HostCard";
+import { current, hosts, pick, startFailure } from "./connection";
+import { Messages } from "./Messages";
 
 export function Home() {
-  const link = signal("");
-  const canJoin = () => isRunning() && !isJoining() && link().trim() !== "";
-  const submit = () => {
-    if (!canJoin()) return;
-    void join(link());
-    link.set("");
-  };
   return (
-    <Scroll class="flex-1 bg-background">
-      <View class="w-full max-w-xl self-center gap-6 p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+    <Scroll class="bg-layer-base-bg flex-1">
+      <View class="w-full max-w-xl gap-6 self-center p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+        <PairingLinks onJoined={pick} />
+        <Text role="headline" headingLevel={1}>
+          {t("join")}
+        </Text>
+        <If when={startFailure() === ""} else={<Text tone="destructive">{startFailure()}</Text>}>
+          <PairDevice scan onJoined={pick} />
+        </If>
         <View class="gap-2">
-          <Text role="header" class="text-2xl font-semibold text-foreground">
-            Join a computer
+          <Text role="title" headingLevel={2}>
+            {t("joined")}
           </Text>
-          <Text class="text-muted-foreground">
-            Scan the code it shows with this device's camera, or paste its link here.
-          </Text>
-          <View class="flex-row items-center gap-2">
-            <Field value={link()} placeholder="Pairing link" onChange={(value) => link.set(value)} onSubmit={submit} />
-            <Action label={isJoining() ? "Joining…" : "Join"} disabled={!canJoin()} onPress={submit} />
-          </View>
-          <If when={latestNews() !== ""}>
-            <Text testID="news" accessibilityLiveRegion="polite" class="text-foreground">
-              {latestNews()}
-            </Text>
-          </If>
+          <HostList hosts={hosts()} selected={current()?.id} onSelect={pick} />
         </View>
-        <View class="gap-3">
-          <Text role="header" class="text-lg font-semibold text-foreground">
-            Joined computers
-          </Text>
-          <If when={hosts().length === 0}>
-            <Text class="text-muted-foreground">None yet</Text>
-          </If>
-          <Each of={hosts()} key={(host) => host.id}>
-            {(host) => <HostCard host={host()} />}
-          </Each>
-        </View>
+        <Each of={hosts().filter((host) => host.id === current()?.id)} key={(host) => host.id}>
+          {(host) => <Messages host={host()} />}
+        </Each>
       </View>
     </Scroll>
   );

@@ -12,10 +12,30 @@ the pairing one, and closes the connection of any other identity with `NOT_PAIRE
 A device keeps one such connection to each host it has joined, from its start to its end. It opens one two-way stream on
 it. On that stream each side says one JSON object a line, of at most 4096 bytes with the line end:
 
-| Line            | Who says it | Meaning                                                       |
-| --------------- | ----------- | ------------------------------------------------------------- |
-| `{ "ping": 7 }` | The device  | Are you there? The number tells one ping from another         |
-| `{ "pong": 7 }` | The host    | Yes. The number is the ping's. The host answers each, in turn |
+| Line                                            | Who says it | Meaning                                                                         |
+| ----------------------------------------------- | ----------- | ------------------------------------------------------------------------------- |
+| `{ "ping": 7 }`                                 | The device  | Are you there? The number tells one ping from another                           |
+| `{ "pong": 7 }`                                 | The host    | Yes. The number is the ping's. The host answers each, in turn                   |
+| `{ "address": { "relays": [], "direct": [] } }` | The host    | Where devices find it from now on, below. Said first, and again on every change |
+
+`address` holds two lists:
+
+```json
+{
+  "address": {
+    "relays": ["https://relay.example.com/", "https://relay-sg.example.com/"],
+    "direct": ["192.168.1.20:52117", "[2001:db8::20]:52117"]
+  }
+}
+```
+
+- `relays`: every relay the host may be at, now or [after a move](host.md#moving-to-another-relay), 8 at most, and not
+  only the one it is at.
+- `direct`: its own addresses, 24 at most.
+- The device keeps them in its [`hosts.json`](client.md#hostsjson), in the place of those before. A list that is empty
+  changes nothing: a host may be without a relay only for now, and an old address does no harm.
+
+For all lines:
 
 - Fields a reader doesn't know are ignored. A line that is no JSON object, or too long, ends the connection.
 - A connection that ends is the goodbye. There is no message for it: a host that stops closes its connections, and that

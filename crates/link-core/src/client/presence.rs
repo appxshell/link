@@ -1,4 +1,5 @@
-//! Whether each joined host can be reached now: one task for each stays in touch with it over the control protocol.
+//! Whether each joined host can be reached now: one task for each stays in touch with it over the control protocol, and
+//! remembers where the host says it is found.
 
 use std::{
     collections::HashMap,
@@ -6,17 +7,19 @@ use std::{
     time::Duration,
 };
 
-use iroh::{Endpoint, EndpointAddr, EndpointId};
+use iroh::{Endpoint, EndpointId};
 use tokio::{
     select,
     sync::{Notify, watch},
     time::{sleep, timeout},
 };
 use tokio_util::task::AbortOnDropHandle;
+use tracing::warn;
 
+use super::{ForgetError, joined_hosts::WeakJoinedHosts};
 use crate::{
     connection::Path,
-    control::{self, Ended, SILENCE},
+    control::{self, Ended, HostAddress, SILENCE},
 };
 
 /// How long a client waits before it looks for a lost host again. It doubles each time, up to the longest.
@@ -59,6 +62,7 @@ impl Changes {
 #[derive(Debug)]
 pub(super) struct Presences {
     endpoint: Endpoint,
+    hosts: WeakJoinedHosts,
     followed: Mutex<HashMap<EndpointId, Followed>>,
     changed: watch::Sender<()>,
 }
@@ -74,52 +78,75 @@ struct Followed {
 /// What is known of one host, which its task writes.
 #[derive(Debug, Clone)]
 struct Shown {
-    presence: Arc<Mutex<Presence>>,
+    known: Arc<Mutex<Known>>,
     changed: watch::Sender<()>,
 }
 
+#[derive(Debug, Clone, Copy)]
+struct Known {
+    presence: Presence,
+    /// How often the host was online and then wasn't.
+    losses: u64,
+}
+
 impl Shown {
-    fn new(presence: Presence, changed: &watch::Sender<()>) -> Self {
+    fn new(presence: Presence, losses: u64, changed: &watch::Sender<()>) -> Self {
         Self {
-            presence: Arc::new(Mutex::new(presence)),
+            known: Arc::new(Mutex::new(Known { presence, losses })),
             changed: changed.clone(),
         }
     }
 
     fn now(&self) -> Presence {
-        *self.lock()
+        self.lock().presence
+    }
+
+    fn losses(&self) -> u64 {
+        self.lock().losses
     }
 
     fn set(&self, presence: Presence) {
-        // Its own statement: whoever is told may look at once.
-        let before = std::mem::replace(&mut *self.lock(), presence);
-        if before != presence {
-            self.changed.send_replace(());
+        {
+            let mut known = self.lock();
+            if known.presence == presence {
+                return;
+            }
+            let was_online = matches!(known.presence, Presence::Online { .. });
+            if was_online && !matches!(presence, Presence::Online { .. }) {
+                known.losses += 1;
+            }
+            known.presence = presence;
         }
+        // Not under the lock: whoever is told may look at once.
+        self.changed.send_replace(());
     }
 
-    fn lock(&self) -> MutexGuard<'_, Presence> {
-        self.presence.lock().unwrap_or_else(PoisonError::into_inner)
+    fn lock(&self) -> MutexGuard<'_, Known> {
+        self.known.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 impl Presences {
-    pub(super) fn new(endpoint: Endpoint) -> Self {
+    pub(super) fn new(endpoint: Endpoint, hosts: WeakJoinedHosts) -> Self {
         Self {
             endpoint,
+            hosts,
             followed: Mutex::default(),
             changed: watch::Sender::new(()),
         }
     }
 
     /// Begins to stay in touch with a host, or begins anew.
-    pub(super) fn follow(&self, host: EndpointAddr) {
-        let id = host.id;
-        let shown = Shown::new(Presence::Connecting, &self.changed);
+    pub(super) fn follow(&self, id: EndpointId) {
+        let mut all = self.lock();
+        // What was known of its connections before says nothing any more.
+        let losses = all.get(&id).map_or(0, |before| before.shown.losses() + 1);
+        let shown = Shown::new(Presence::Connecting, losses, &self.changed);
         let look_now = Arc::new(Notify::new());
         let task = follow(
             self.endpoint.clone(),
-            host,
+            self.hosts.clone(),
+            id,
             shown.clone(),
             Arc::clone(&look_now),
         );
@@ -128,7 +155,8 @@ impl Presences {
             look_now,
             task: AbortOnDropHandle::new(tokio::spawn(task)),
         };
-        self.lock().insert(id, followed);
+        all.insert(id, followed);
+        drop(all);
         self.changed.send_replace(());
     }
 
@@ -139,6 +167,13 @@ impl Presences {
 
     pub(super) fn of(&self, host: EndpointId) -> Option<Presence> {
         self.lock().get(&host).map(|followed| followed.shown.now())
+    }
+
+    /// How often a host has been lost since it was joined, or since the client started.
+    pub(super) fn losses(&self, host: EndpointId) -> u64 {
+        self.lock()
+            .get(&host)
+            .map_or(0, |followed| followed.shown.losses())
     }
 
     /// Looks for a host at once if it is lost, because something shows that it is there.
@@ -159,7 +194,7 @@ impl Presences {
         for followed in self.lock().values_mut() {
             followed.task.abort();
             // A place of its own: the task may still be writing to the one it has.
-            followed.shown = Shown::new(Presence::Offline, &self.changed);
+            followed.shown = Shown::new(Presence::Offline, 0, &self.changed);
         }
         self.changed.send_replace(());
     }
@@ -170,19 +205,27 @@ impl Presences {
 }
 
 /// Stays in touch with one host, and looks for it again each time it is lost.
-async fn follow(endpoint: Endpoint, host: EndpointAddr, shown: Shown, look_now: Arc<Notify>) {
+async fn follow(
+    endpoint: Endpoint,
+    hosts: WeakJoinedHosts,
+    id: EndpointId,
+    shown: Shown,
+    look_now: Arc<Notify>,
+) {
     let mut wait = SHORTEST_WAIT;
-    loop {
+    // Where the host is may have changed since the last time. Forgotten, it isn't looked for any more.
+    while let Some(host) = hosts.upgrade().and_then(|hosts| hosts.host(id)) {
         // A host that needs longer to be reached than it may be silent is as good as offline.
-        let reached = timeout(SILENCE, endpoint.connect(host.clone(), control::ALPN)).await;
+        let reached = timeout(SILENCE, endpoint.connect(host.address(), control::ALPN)).await;
         let ended = match &reached {
             Ok(Ok(connection)) => {
-                control::stay(connection, |path, round_trip| {
+                let online = |path, round_trip: Duration| {
                     // People read it in milliseconds; less would only be news for nobody.
                     let round_trip = Duration::from_millis(round_trip.as_millis().max(1) as u64);
                     shown.set(Presence::Online { path, round_trip });
-                })
-                .await
+                };
+                let found_at = |address| save_address(&hosts, id, address);
+                control::stay(connection, online, found_at).await
             }
             _ => Ended::Gone,
         };
@@ -200,5 +243,15 @@ async fn follow(endpoint: Endpoint, host: EndpointAddr, shown: Shown, look_now: 
             () = sleep(wait) => wait = LONGEST_WAIT.min(wait * 2),
             () = look_now.notified() => wait = SHORTEST_WAIT,
         }
+    }
+}
+
+async fn save_address(hosts: &WeakJoinedHosts, host: EndpointId, address: HostAddress) {
+    let Some(hosts) = hosts.upgrade() else { return };
+    match hosts.found_at(host, address).await {
+        // Forgotten meanwhile.
+        Ok(()) | Err(ForgetError::UnknownHost(_)) => {}
+        // The host says it again the next time.
+        Err(error) => warn!(%host, %error, "where the host is found is lost"),
     }
 }

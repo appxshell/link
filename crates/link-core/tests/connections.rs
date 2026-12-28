@@ -2,20 +2,28 @@
 
 mod support;
 
-use std::{fs, time::Duration};
+use std::{
+    fs,
+    pin::pin,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use link_core::{
-    Client, ConnectError, ForgetError, Host, NOT_PAIRED, RequestError,
+    Client, ConnectError, ForgetError, Host, NOT_PAIRED, Presence, RequestError, StreamError,
     iroh::{
         RelayMode, SecretKey,
-        endpoint::{Connection, ConnectionError},
+        endpoint::{Connection, ConnectionError, ReadToEndError},
     },
 };
 use support::{
-    APP, MINUTES, answer_next, by_relay_only, client, client_config, host_config, paired, read,
-    relay, request, state_folder,
+    APP, HandMadeHost, MINUTES, answer_next, by_relay_only, client, client_config, host_config,
+    paired, phone_without_relay, read, relay, request, state_folder, stop_and_take_its_port,
 };
-use tokio::time::timeout;
+use tokio::{
+    io::{AsyncBufReadExt, BufReader},
+    time::timeout,
+};
 
 /// Waits until the host closes a connection because it doesn't trust the device.
 async fn turned_away(connection: &Connection) {
@@ -164,12 +172,12 @@ async fn a_relay_is_enough_to_pair_and_talk_and_find_a_restarted_host() {
     assert!(passed_on() > 0, "the relay carried the pairing");
 
     let connection = phone.connect(host.id(), APP).await.unwrap();
-    let (reply, _arrival) = tokio::join!(request(&connection, "hello"), answer_next(&host));
+    let (reply, arrival) = tokio::join!(request(&connection, "hello"), answer_next(&host));
     assert_eq!(reply, "hello, Phone");
 
-    // On its new start the host listens on another port, and only the relay is where it was.
-    host.stop().await;
-    drop(host);
+    // On its new start the host has to take another port, and only the relay is where it was.
+    drop(arrival);
+    let _taken = stop_and_take_its_port(host).await;
     let host = Host::start(on_relay).await.unwrap();
     host.invite(MINUTES).await;
     let before = passed_on();
@@ -248,8 +256,9 @@ async fn a_request_says_why_it_has_no_answer() {
         let (mut send, _receive) = arrival.connection.accept_bi().await.unwrap();
         // Ends when the device has had enough.
         while send.write_all(&[0; 64 * 1024]).await.is_ok() {}
+        arrival
     };
-    let (answer, ()) = tokio::join!(phone.request(host.id(), APP, b"hello"), go_on);
+    let (answer, _arrival) = tokio::join!(phone.request(host.id(), APP, b"hello"), go_on);
     assert!(matches!(answer, Err(RequestError::AnswerTooLong)));
 
     host.revoke(phone.id()).await.unwrap();
@@ -257,4 +266,155 @@ async fn a_request_says_why_it_has_no_answer() {
         phone.request(host.id(), APP, b"hello").await,
         Err(RequestError::NotPaired)
     ));
+}
+
+/// Accepts one connection and counts on every stream that asks for it, a line each 100 ms; any other is a request.
+async fn count_or_answer(host: &Host) {
+    let arrival = host.accept().await.unwrap();
+    while let Ok((mut send, mut receive)) = arrival.connection.accept_bi().await {
+        tokio::spawn(async move {
+            let mut first = [0; 5];
+            receive.read_exact(&mut first).await.unwrap();
+            if &first == b"hello" {
+                send.write_all(b"hi").await.unwrap();
+                return send.finish().unwrap();
+            }
+            // Until the device ends its side.
+            let mut ended = pin!(receive.read_to_end(1024));
+            for number in 1.. {
+                send.write_all(format!("{number}\n").as_bytes())
+                    .await
+                    .unwrap();
+                if let Ok(rest) = timeout(Duration::from_millis(100), &mut ended).await {
+                    assert_eq!(rest.unwrap(), b"", "the device says no more");
+                    send.write_all(b"done").await.unwrap();
+                    return send.finish().unwrap();
+                }
+            }
+        });
+    }
+}
+
+#[tokio::test]
+async fn a_stream_goes_on_while_a_request_is_answered() {
+    let (host, phone, _folders) = paired().await;
+    // One arrival serves everything: the streams share a connection.
+    let host = Arc::new(host);
+    let serving = tokio::spawn({
+        let host = Arc::clone(&host);
+        async move { count_or_answer(&host).await }
+    });
+
+    let (mut send, receive) = phone.open(host.id(), APP).await.unwrap();
+    send.write_all(b"count").await.unwrap();
+    let mut lines = BufReader::new(receive).lines();
+    assert_eq!(lines.next_line().await.unwrap().unwrap(), "1");
+    assert_eq!(lines.next_line().await.unwrap().unwrap(), "2");
+    let answer = async {
+        let answer = phone.request(host.id(), APP, b"hello").await.unwrap();
+        (answer, Instant::now())
+    };
+    let three = async {
+        assert_eq!(lines.next_line().await.unwrap().unwrap(), "3");
+        Instant::now()
+    };
+    let ((answer, answered), third) = tokio::join!(answer, three);
+    assert_eq!(answer, b"hi");
+    assert!(answered < third, "the answer waits for nothing");
+
+    send.finish().unwrap();
+    let mut last = String::new();
+    while let Some(line) = lines.next_line().await.unwrap() {
+        last = line;
+    }
+    assert_eq!(last, "done");
+    phone.stop().await;
+    serving.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_request_after_the_host_hung_up_connects_again() {
+    let (host, phone, _folders) = paired().await;
+
+    for _ in 0..2 {
+        let answer = async {
+            let arrival = answer_next(&host).await;
+            // Until the device has the answer.
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            arrival.connection.close(7_u32.into(), b"one each");
+        };
+        let (answer, ()) = tokio::join!(phone.request(host.id(), APP, b"hello"), answer);
+        assert_eq!(answer.unwrap(), b"hello, Aning's phone");
+        // Until the device has heard that it hung up.
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
+#[tokio::test]
+async fn requests_to_a_host_that_is_gone_fail_together() {
+    let (host, phone, _folders) = paired().await;
+    let id = host.id();
+    host.stop().await;
+    drop(host);
+
+    let start = Instant::now();
+    let one = || phone.request(id, APP, b"hello");
+    let (first, second, third) = tokio::join!(one(), one(), one());
+
+    for answer in [first, second, third] {
+        assert!(matches!(answer, Err(RequestError::Unreachable(_))));
+    }
+    let took = start.elapsed();
+    assert!(took < Duration::from_secs(25), "{took:?}");
+}
+
+#[tokio::test]
+async fn a_stream_says_why_it_broke_off() {
+    let (host, phone, _folders) = paired().await;
+    let stranger = SecretKey::generate().public();
+    assert!(matches!(
+        phone.open(stranger, APP).await,
+        Err(StreamError::UnknownHost(id)) if id == stranger
+    ));
+    assert!(matches!(
+        phone.open(host.id(), b"xshell/other/1").await,
+        Err(StreamError::Unreachable(_))
+    ));
+
+    let (mut send, mut receive) = phone.open(host.id(), APP).await.unwrap();
+    send.write_all(b"hello").await.unwrap();
+    let arrival = host.accept().await.unwrap();
+    let (mut hosts, _) = arrival.connection.accept_bi().await.unwrap();
+    hosts.reset(1_u32.into()).unwrap();
+    let error = receive.read_to_end(1024).await.unwrap_err();
+    let ReadToEndError::Read(error) = error else {
+        panic!("{error:?}")
+    };
+    assert!(matches!(error.into(), StreamError::Interrupted(_)));
+
+    let (mut send, mut receive) = phone.open(host.id(), APP).await.unwrap();
+    send.write_all(b"hello").await.unwrap();
+    host.revoke(phone.id()).await.unwrap();
+    let error = receive.read_chunk(1024).await.unwrap_err();
+    assert!(matches!(error.into(), StreamError::NotPaired));
+}
+
+#[tokio::test]
+async fn a_connection_from_before_the_host_was_lost_isnt_used_again() {
+    let (_relay, url) = relay().await;
+    let (phone, _phone_parent) = phone_without_relay().await;
+    // Its connections go dead after one answer, and it doesn't say so.
+    let host = HandMadeHost::start(url, 1).await;
+    phone.pair(&host.link()).await.unwrap();
+    let answer = phone.request(host.id(), APP, b"hello").await;
+    assert_eq!(answer.unwrap(), b"once");
+
+    let mut changes = phone.changes();
+    while phone.presence(host.id()) != Some(Presence::Offline) {
+        changes.next().await;
+    }
+
+    let again = phone.request(host.id(), APP, b"hello");
+    let answer = timeout(Duration::from_secs(5), again).await;
+    assert_eq!(answer.expect("a new connection").unwrap(), b"once");
 }

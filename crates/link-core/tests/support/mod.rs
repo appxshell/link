@@ -3,7 +3,7 @@
 #![allow(dead_code, reason = "each test file uses a part of it")]
 
 use std::{
-    net::Ipv4Addr,
+    net::{Ipv4Addr, UdpSocket},
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -12,9 +12,21 @@ use iroh_relay::server::{RelayConfig, Server, ServerConfig};
 use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
     Client, ClientConfig, DeviceConnection, Host, HostConfig, Invitation, KeyStore, PairingLink,
-    iroh::{RelayMode, RelayUrl, TransportAddr, endpoint::Connection},
+    Presence,
+    iroh::{
+        Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, TransportAddr,
+        endpoint::{Connection, presets},
+    },
 };
 use tempfile::TempDir;
+use tokio::{
+    io::{AsyncBufReadExt, BufReader},
+    time::{sleep, timeout},
+};
+use tokio_util::task::AbortOnDropHandle;
+
+const PAIR: &[u8] = b"xshell/link/pair/1";
+const CONTROL: &[u8] = b"xshell/link/ctl/1";
 
 /// The app protocol of these tests.
 pub const APP: &[u8] = b"xshell/test/1";
@@ -35,6 +47,8 @@ pub fn host_config(folder: &Path) -> HostConfig {
         key_store: KeyStore::File,
         name: "Home computer".to_owned(),
         relays: RelayMode::Disabled,
+        next_relays: Vec::new(),
+        announce_locally: false,
         pairing_page: Some("https://app.example/pair".to_owned()),
         alpns: vec![APP.to_vec()],
     }
@@ -75,6 +89,19 @@ pub async fn paired() -> (Host, Client, [TempDir; 2]) {
     (host, client, [host_folder, client_folder])
 }
 
+/// Waits until the client reaches the host.
+pub async fn comes_online(client: &Client, host: EndpointId) {
+    let mut changes = client.changes();
+    let online = async {
+        while !matches!(client.presence(host), Some(Presence::Online { .. })) {
+            changes.next().await;
+        }
+    };
+    if timeout(Duration::from_secs(30), online).await.is_err() {
+        panic!("it stays {:?}", client.presence(host));
+    }
+}
+
 /// Sends `message` as one request and returns the answer.
 pub async fn request(connection: &Connection, message: &str) -> String {
     let (mut send, mut receive) = connection.open_bi().await.unwrap();
@@ -104,23 +131,129 @@ pub async fn relay() -> (Server, RelayUrl) {
     (server, url.parse().unwrap())
 }
 
-/// `link` with only the relay in it, so that a device has no other way to begin with.
-pub fn by_relay_only(link: &str) -> PairingLink {
-    let (page, ticket) = link.split_once('#').unwrap();
+/// The secret in a pairing link, and where it says the host is.
+fn ticket(link: &str) -> ([u8; 16], EndpointAddr) {
+    let (_, ticket) = link.split_once('#').unwrap();
     let digits = ticket.strip_prefix("link1").unwrap().to_ascii_uppercase();
     let bytes = data_encoding::BASE32_NOPAD
         .decode(digits.as_bytes())
         .unwrap();
-    let (secret, host) = bytes.split_at(16);
-    let mut host = EndpointTicket::decode_bytes(host)
-        .unwrap()
-        .endpoint_addr()
-        .clone();
+    let (secret, host) = bytes.split_first_chunk().unwrap();
+    let host = EndpointTicket::decode_bytes(host).unwrap();
+    (*secret, host.endpoint_addr().clone())
+}
+
+/// A pairing link that says `host` is there.
+fn link_to(secret: [u8; 16], host: EndpointAddr) -> PairingLink {
+    let bytes = [&secret[..], &EndpointTicket::new(host).encode_bytes()].concat();
+    let ticket = data_encoding::BASE32_NOPAD.encode(&bytes);
+    let ticket = ticket.to_ascii_lowercase();
+    format!("link1{ticket}").parse().unwrap()
+}
+
+/// The port that an invitation of the host leads to.
+pub async fn port_of(host: &Host) -> u16 {
+    let invitation = host.invite(MINUTES).await;
+    let (_, address) = ticket(invitation.link());
+    let mut on_this_computer = address.ip_addrs().filter(|address| address.is_ipv4());
+    on_this_computer.next().unwrap().port()
+}
+
+/// Stops the host and holds its port. While what this returns is kept, the next start has to take another.
+pub async fn stop_and_take_its_port(host: Host) -> UdpSocket {
+    let port = port_of(&host).await;
+    host.stop().await;
+    drop(host);
+    let taken = async {
+        loop {
+            if let Ok(socket) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port)) {
+                break socket;
+            }
+            // The last tasks of its endpoint are still ending.
+            sleep(Duration::from_millis(10)).await;
+        }
+    };
+    timeout(Duration::from_secs(10), taken).await.unwrap()
+}
+
+/// `link` with only the relay in it, so that a device has no other way to begin with.
+pub fn by_relay_only(link: &str) -> PairingLink {
+    let (secret, mut host) = ticket(link);
     host.addrs.retain(TransportAddr::is_relay);
     assert!(!host.addrs.is_empty(), "the link holds a relay");
-    let bytes = [secret, &EndpointTicket::new(host).encode_bytes()].concat();
-    let ticket = data_encoding::BASE32_NOPAD.encode(&bytes);
-    format!("{page}#link1{}", ticket.to_ascii_lowercase())
-        .parse()
-        .unwrap()
+    link_to(secret, host)
+}
+
+/// A client that knows of no relay but those of its hosts.
+pub async fn phone_without_relay() -> (Client, TempDir) {
+    let (parent, folder) = state_folder();
+    let mut config = client_config(&folder, "Phone");
+    config.relays = RelayMode::custom([]);
+    (Client::start(config).await.unwrap(), parent)
+}
+
+/// A host that a test plays by the protocols in `docs/reference/`, to be what a real one isn't at will: reachable
+/// over its relay alone, and silent.
+pub struct HandMadeHost {
+    endpoint: Endpoint,
+    _answering: AbortOnDropHandle<()>,
+}
+
+impl HandMadeHost {
+    /// Answers `pings` pings on each control connection, and one request on each of the app's. Then it says nothing more,
+    /// and leaves the connection open.
+    pub async fn start(relay: RelayUrl, pings: usize) -> Self {
+        let endpoint = Endpoint::builder(presets::Minimal)
+            .relay_mode(RelayMode::custom([relay]))
+            .clear_ip_transports()
+            .alpns(vec![PAIR.to_vec(), CONTROL.to_vec(), APP.to_vec()])
+            .bind()
+            .await
+            .unwrap();
+        endpoint.online().await;
+        let accepting = endpoint.clone();
+        let answering = tokio::spawn(async move {
+            while let Some(incoming) = accepting.accept().await {
+                let connection = incoming.await.unwrap();
+                tokio::spawn(async move {
+                    let (mut send, mut receive) = connection.accept_bi().await.unwrap();
+                    if connection.alpn() == PAIR {
+                        receive.read_to_end(1024).await.unwrap();
+                        send.write_all(br#"{"paired":{"host":"Hand-made"}}"#)
+                            .await
+                            .unwrap();
+                        send.finish().unwrap();
+                    } else if connection.alpn() == APP {
+                        receive.read_to_end(1024).await.unwrap();
+                        send.write_all(b"once").await.unwrap();
+                        send.finish().unwrap();
+                    } else {
+                        let mut lines = BufReader::new(receive).lines();
+                        for _ in 0..pings {
+                            let Ok(Some(line)) = lines.next_line().await else {
+                                return;
+                            };
+                            let pong = line.replace("ping", "pong") + "\n";
+                            send.write_all(pong.as_bytes()).await.unwrap();
+                        }
+                        // With the stream still open: only the silence tells.
+                        connection.closed().await;
+                    }
+                    connection.closed().await;
+                });
+            }
+        });
+        Self {
+            endpoint,
+            _answering: AbortOnDropHandle::new(answering),
+        }
+    }
+
+    pub fn id(&self) -> EndpointId {
+        self.endpoint.id()
+    }
+
+    pub fn link(&self) -> PairingLink {
+        link_to([7; 16], self.endpoint.addr())
+    }
 }

@@ -2,8 +2,8 @@
 
 link.xshell: App X Shell's device-to-device connections, built on iroh (link.xshell.app): direct connections first, a
 relay as fallback, self-hostable. It is a platform-layer package that apps embed, not an app. The design is settled and
-in `docs/`; in code there is so far pairing, connecting, presence and requests, in `link-core` and for NSH apps as clients in
-`xshell-link`, with a sample host and a sample client.
+in `docs/`; in code there is so far pairing, connecting, finding a host on the local network, presence, requests and streams, in `link-core` and for NSH apps as clients in
+`xshell-link`, which also has the connection UI for them, with a sample host and a sample client.
 
 Before changing anything, load the organization's skills: `bunx skills add appxshell/skills` (and `bunx skills add longbridge/nsh` for NSH work). They teach how to work at each stage. The rules (branches, commits, pull requests, languages, releases, names) are written only in [CONTRIBUTING](https://github.com/appxshell/.github/blob/main/CONTRIBUTING.md); this file adds only what is particular to this repository.
 
@@ -15,7 +15,8 @@ version in `package.json` under `engines.nsh`.
 - `bun install --frozen-lockfile`: once per clone. It also turns on the pre-commit hook, which fixes lint and formats
   staged files.
 - `make check`: formatting, lint and types in Rust and TypeScript, the sample client as NSH checks an app, and
-  `tools/gate.ts`. Reads only. In a new clone run it before the first commit: it generates the types that lint needs.
+  `tools/gate.ts`. Reads only. In a new clone run it before the first commit and before `cargo test`: it generates the types that lint needs, and
+  installs the ui.xshell that the sample client is built with.
 - `make fix`: rewrites what `check` reports, where a tool can.
 - `make test`: the Rust tests, the gate's own, and the sample client headless.
 - `make check-target TARGET=<Rust target>`: whether both crates compile for a phone. CI runs it for iOS and Android.
@@ -44,16 +45,17 @@ version in `package.json` under `engines.nsh`.
 
 ## Where to read
 
-| Change                                                   | Read first                                                                             |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| What link is for, its principles, the whole system       | [docs/design/README.md](docs/design/README.md)                                         |
-| Keys, the roster, invitations, revocation                | [docs/design/identity-and-pairing.md](docs/design/identity-and-pairing.md)             |
-| ALPNs, streams, presence, discovery, platforms           | [docs/design/connections.md](docs/design/connections.md)                               |
-| What an app can call today, link's files and formats     | [docs/reference/README.md](docs/reference/README.md)                                   |
-| Anything an app calls, or the connection UI              | [docs/design/interfaces.md](docs/design/interfaces.md)                                 |
-| Anything that decides who gets in, or what a relay sees  | [docs/design/security.md](docs/design/security.md)                                     |
-| `deploy/`, Link Relay, self-hosting                      | [docs/design/relay.md](docs/design/relay.md)                                           |
-| Crates, folders, dependencies, seams, checks, milestones | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                                           |
-| Building the first milestone                             | [docs/specs/2026-12-22-first-connection.md](docs/specs/2026-12-22-first-connection.md) |
-| What a term means                                        | [docs/GLOSSARY.md](docs/GLOSSARY.md)                                                   |
-| Why a hard-to-undo choice was made                       | [docs/decisions/README.md](docs/decisions/README.md)                                   |
+| Change                                                   | Read first                                                                                        |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| What link is for, its principles, the whole system       | [docs/design/README.md](docs/design/README.md)                                                    |
+| Keys, the roster, invitations, revocation                | [docs/design/identity-and-pairing.md](docs/design/identity-and-pairing.md)                        |
+| ALPNs, streams, presence, discovery, platforms           | [docs/design/connections.md](docs/design/connections.md)                                          |
+| What an app can call today, link's files and formats     | [docs/reference/README.md](docs/reference/README.md)                                              |
+| Anything an app calls, or the connection UI              | [docs/design/interfaces.md](docs/design/interfaces.md)                                            |
+| Anything that decides who gets in, or what a relay sees  | [docs/design/security.md](docs/design/security.md)                                                |
+| `deploy/`, Link Relay, self-hosting                      | [docs/design/relay.md](docs/design/relay.md)                                                      |
+| Crates, folders, dependencies, seams, checks, milestones | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                                                      |
+| Building the first milestone                             | [docs/specs/2026-12-22-first-connection.md](docs/specs/2026-12-22-first-connection.md)            |
+| Words, components and looks of the connection UI         | [docs/reference/connection-ui.md](docs/reference/connection-ui.md), and ui.xshell's own reference |
+| What a term means                                        | [docs/GLOSSARY.md](docs/GLOSSARY.md)                                                              |
+| Why a hard-to-undo choice was made                       | [docs/decisions/README.md](docs/decisions/README.md)                                              |

@@ -3,20 +3,26 @@
 mod joined_hosts;
 mod presence;
 mod request;
+mod shared_connections;
+mod stream;
 
 use std::{error::Error, path::PathBuf, sync::Arc, time::Duration};
 
-use iroh::{Endpoint, EndpointId, RelayMode, endpoint::Connection};
+use iroh::{
+    Endpoint, EndpointId, RelayMode,
+    endpoint::{Connection, RecvStream, SendStream},
+};
 use tokio::time::timeout;
 
 pub use self::{
     joined_hosts::JoinedHost,
     presence::{Changes, Presence},
     request::RequestError,
+    stream::StreamError,
 };
-use self::{joined_hosts::JoinedHosts, presence::Presences};
+use self::{joined_hosts::JoinedHosts, presence::Presences, shared_connections::SharedConnections};
 use crate::{
-    connection::open_endpoint,
+    connection::open_client_endpoint,
     identity::KeyStore,
     name,
     pairing::{self, Answer, AskError, PairingLink, Refusal, Request},
@@ -25,7 +31,8 @@ use crate::{
     start::StartError,
 };
 
-/// How long reaching a host may take, to pair or for a request. Without a limit of its own, a person would wait on iroh's.
+/// How long reaching a host may take, to pair, for a request or for a stream. Without a limit of its own, a person would
+/// wait on iroh's.
 const REACH: Duration = Duration::from_secs(20);
 
 /// A client: it joins hosts with a pairing link, remembers them, connects to them, and knows which can be reached.
@@ -58,6 +65,7 @@ pub struct Client {
     name: String,
     hosts: JoinedHosts,
     presences: Presences,
+    connections: SharedConnections,
 }
 
 /// What a [`Client`] starts with. link picks none of it for a program.
@@ -147,18 +155,19 @@ impl Client {
             Ok::<_, StartError>((key_store.load(&folder)?, hosts))
         })
         .await?;
-        let endpoint = open_endpoint(key, config.relays, Vec::new())
+        let endpoint = open_client_endpoint(key, config.relays)
             .await
             .map_err(|error| StartError::Network(error.into()))?;
-        let presences = Presences::new(endpoint.clone());
+        let presences = Presences::new(endpoint.clone(), hosts.downgrade());
         for host in hosts.hosts() {
-            presences.follow(host.address());
+            presences.follow(host.id);
         }
         Ok(Self {
             endpoint,
             name,
             hosts,
             presences,
+            connections: SharedConnections::default(),
         })
     }
 
@@ -195,7 +204,7 @@ impl Client {
             .add(host.clone())
             .await
             .map_err(|error| PairError::NotSaved(error.into()))?;
-        self.presences.follow(host.address());
+        self.presences.follow(host.id);
         Ok(host)
     }
 
@@ -214,7 +223,8 @@ impl Client {
         self.presences.changes()
     }
 
-    /// Connects to a joined host on one of the app's protocols, directly or through a relay.
+    /// Connects to a joined host on one of the app's protocols, directly or through a relay. The connection is the
+    /// caller's own; [`request`](Self::request) and [`open`](Self::open) need none.
     ///
     /// A host that doesn't trust this device any more closes the connection with [`NOT_PAIRED`](crate::NOT_PAIRED),
     /// which can come just after this has returned it.
@@ -232,7 +242,31 @@ impl Client {
         Ok(connection)
     }
 
-    /// Sends `message` to a joined host on one of the app's protocols, on a connection of its own, and returns the whole
+    /// Opens a stream to a joined host on one of the app's protocols, for as long as both sides want it. The host hears
+    /// of it with the first bytes that are sent.
+    ///
+    /// All streams and requests to a host on the same protocol share one connection, made for the first of them. Turn an
+    /// error of iroh's on the stream into a [`StreamError`] to learn whether the host still trusts this device.
+    pub async fn open(
+        &self,
+        host: EndpointId,
+        alpn: &[u8],
+    ) -> Result<(SendStream, RecvStream), StreamError> {
+        let losses = || self.presences.losses(host);
+        let connect = self.connect(host, alpn);
+        // The limit includes the wait for another call that is connecting. Else calls to a lost host would fail one by
+        // one.
+        let connection = timeout(REACH, self.connections.get(host, alpn, losses, connect))
+            .await
+            .map_err(|elapsed| StreamError::Unreachable(elapsed.into()))?
+            .map_err(|error| match error {
+                ConnectError::UnknownHost(id) => StreamError::UnknownHost(id),
+                ConnectError::Unreachable(error) => StreamError::Unreachable(error.into()),
+            })?;
+        Ok(connection.open_bi().await?)
+    }
+
+    /// Sends `message` to a joined host on one of the app's protocols, on a stream of its own, and returns the whole
     /// answer, up to 16 MiB. It waits for the answer as long as the connection lasts.
     pub async fn request(
         &self,
@@ -240,21 +274,15 @@ impl Client {
         alpn: &[u8],
         message: &[u8],
     ) -> Result<Vec<u8>, RequestError> {
-        let connection = timeout(REACH, self.connect(host, alpn))
-            .await
-            .map_err(|elapsed| RequestError::Unreachable(elapsed.into()))?
-            .map_err(|error| match error {
-                ConnectError::UnknownHost(id) => RequestError::UnknownHost(id),
-                ConnectError::Unreachable(error) => RequestError::Unreachable(error.into()),
-            })?;
-        request::ask(&connection, message).await
+        request::ask(self.open(host, alpn).await?, message).await
     }
 
-    /// Takes a host off the list and returns it. Open connections stay, and the host keeps this device on its roster
-    /// until someone revokes it there.
+    /// Takes a host off the list and returns it. Open connections and streams stay, and the host keeps this device on its
+    /// roster until someone revokes it there.
     pub async fn forget(&self, host: EndpointId) -> Result<JoinedHost, ForgetError> {
         let gone = self.hosts.remove(host).await?;
         self.presences.unfollow(host);
+        self.connections.forget(host);
         Ok(gone)
     }
 
@@ -262,6 +290,8 @@ impl Client {
     pub async fn stop(&self) {
         self.presences.end();
         self.endpoint.close().await;
+        // So that the folder is free once the client is dropped.
+        self.hosts.at_rest().await;
     }
 }
 

@@ -26,6 +26,10 @@ An app has two ways to talk, and link adds no protocol of its own on top of eith
 - **Request**: one stream, bytes there and bytes back.
 - **Two-way stream**: open as long as both want it. One-way streams exist too, on the Rust side.
 
+A device's requests and streams to one host on one protocol share one connection, which the client makes for the first
+and keeps. Making one takes several round trips, and through a relay each is long. The connection isn't used for new
+ones after the host was offline in between: it may be dead without knowing.
+
 A host can also open streams to a connected device. link doesn't proxy HTTP
 ([0005](../decisions/0005-app-protocols-on-streams.md)), and lending a host's local port to a device is not in the first
 version.
@@ -60,14 +64,32 @@ How streams share a connection. The numbers are defaults read in the source of i
 
 ## Finding a host again
 
-The first version uses no discovery service. The pairing link's ticket carries the host's relay URL; when the host's
-address changes, its devices learn the new one over the control protocol and keep it in their joined hosts. Until the
-control protocol is built they keep the link's, which is enough as long as the host stays on its relay. This misses
-one case: a device away for so long that the host has meanwhile changed relay.
+link uses no discovery service yet. The pairing link's ticket carries the host's relay URL. From then on the
+host tells each device that connects where it is found, over the control protocol, and the device keeps it in its joined
+hosts:
 
-M1 closes it with two additions: mDNS, to find a host on the same network with no setup, and our own `iroh-dns-server`
-(at `dns.link.xshell.app`), which a self-hoster can also run. See [Relay](relay.md#discovery). The same service
-lets a device [find a host by short code](identity-and-pairing.md#pairing).
+- **All the relays it may be at**, not only the one it is at. iroh picks the nearest of a host's relays, and may pick
+  another after the next start.
+- **The relays it will move to.** A device that is away while the host changes relay would look for it at the old one.
+  So the person names the new relay first, and changes over once the devices have connected
+  ([how](../reference/host.md#moving-to-another-relay)).
+- **Its own addresses.** They help only as long as the port stays the same, so a host listens on a port picked by its
+  identity. A host on a home network is then found after a restart with no relay at all.
+
+On the same network a device finds its host with none of these: the host says by mDNS where it is, and a device that
+begins to connect looks for it there ([what exactly](../reference/local-network.md)).
+
+- **It says a name, not its identity.** Only who has the identity can work the name out, so the network learns neither
+  whom to connect to nor what app runs. The name doesn't change, so it can be followed from one network to the next: the
+  embedding program decides whether its host is announced.
+- **Phones leave the asking to the system.** An app of its own can't send or hear multicast on iOS without an
+  entitlement from Apple, nor surely on Android ([0018](../decisions/0018-local-network-by-mdns.md)).
+- **It asks only while it looks.** A device that is connected sends nothing, to spare the network and the battery.
+
+This misses one case: a device elsewhere that hasn't connected since before the host moved. Until M1 it pairs again. M1
+closes it with our own `iroh-dns-server` (at `dns.link.xshell.app`), which a self-hoster can also run. See
+[Relay](relay.md#discovery). The same service lets a device [find a host by short
+code](identity-and-pairing.md#pairing).
 
 The relay list ships with ours and can be replaced. iroh measures the relays and settles on the nearest, so adding a
 region needs no change in link's code, only in the list.

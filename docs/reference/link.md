@@ -5,18 +5,19 @@
 ## Usage
 
 For the app on a person's other device, written with NSH: it joins hosts with a pairing link, remembers them, shows
-which are online and by which path, and sends them requests. The app is on one of five systems (Android, iOS, Linux, macOS, Windows); the browser isn't one of them.
+which are online and by which path, and sends them requests
+and keeps streams open to them. The app is on one of five systems (Android, iOS, Linux, macOS, Windows); the browser isn't one of them.
 
-Search terms: xshell-link, nshm, join, pair, scan, paste a link, open the app from a link, request, joined hosts, forget
+Search terms: xshell-link, nshm, join, pair, scan, paste a link, open the app from a link, request, stream, streaming answer, joined
+hosts, forget
 a host, online, offline, presence, latency, direct, relayed.
 
 ## When not to use
 
-| Need                                                    | Use instead                                                                                                                                                       |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Accept devices and decide who is trusted                | [Host, in Rust](host.md). A host in TSX isn't there yet                                                                                                           |
-| A stream that stays open, or an answer over 16 MiB      | [`Client::connect`, in Rust](client.md). TSX has requests only                                                                                                    |
-| Ready-made screens for pairing and for the joined hosts | Nothing yet: the [connection UI](../design/interfaces.md#connection-ui) comes in M1. The [sample client](../../examples/client/README.md) shows how to write them |
+| Need                                                    | Use instead                                             |
+| ------------------------------------------------------- | ------------------------------------------------------- |
+| Accept devices and decide who is trusted                | [Host, in Rust](host.md). A host in TSX isn't there yet |
+| Ready-made screens for pairing and for the joined hosts | [Connection UI, in TSX](connection-ui.md)               |
 
 ## API
 
@@ -29,6 +30,7 @@ a host, online, offline, presence, latency, direct, relayed.
 | `Link.hostOf(link)`                     | `string`                          | The identity of the host a pairing link leads to, at once and without asking anyone: to check what a person pasted, and to tell a host already joined. Throws when it is no pairing link                                            |
 | `Link.pair(link)`                       | `Promise<JoinedHost>`             | Joins the host that made the link. Ask the person before calling it: anyone can make a link that leads to their own host. Calling it again with the same link is safe when the first answer was lost                                |
 | `Link.request(host, protocol, message)` | `Promise<Uint8Array>`             | Sends `message`, a `Uint8Array`, to the joined host with the identity `host` on one of the app's protocols, such as `"xshell/my-app/1"`, and resolves with the whole answer, up to 16 MiB. It waits as long as the connection lasts |
+| `Link.open(host, protocol)`             | `Promise<LinkStream>`             | Opens a two-way stream to a joined host, for an answer that comes bit by bit, or one over 16 MiB. The host hears of it with the first bytes that are sent, so the app speaks first                                                  |
 | `Link.forget(host)`                     | `Promise<JoinedHost>`             | Takes a host off the list. The host keeps this device on its roster until someone revokes it there                                                                                                                                  |
 
 A pairing link is taken as [`PairingLink`](client.md#pairinglink) reads it: the ticket alone will do, and spaces and
@@ -61,28 +63,46 @@ Branch on `state`. When each holds, and for how long, is as [in Rust](client.md#
 | `offline`    |                                                                                | It can't be reached. This device goes on looking, and a request is worth a try |
 | `notPaired`  |                                                                                | It doesn't trust this device any more, which has to pair again                 |
 
+### `LinkStream`
+
+Two flows of bytes, one each way, each in the order it was sent. The streams and requests of an app to one host on one
+protocol share a connection, and none waits for another.
+
+| Name          | Type                          | Description                                                                                                                                                                                                                    |
+| ------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `send(bytes)` | `Promise<void>`               | Sends a `Uint8Array`, after those of the calls before. Resolves once link has it, which waits while the host reads more slowly than the app sends                                                                              |
+| `read()`      | `Promise<Uint8Array \| null>` | Waits for the host's next bytes, at most 64 KiB; `null` once the host has ended its side, or after `close`. While the app doesn't read, the host is held back                                                                  |
+| `finish()`    | `Promise<void>`               | Tells the host that nothing more comes, after every `send` before. Reading goes on                                                                                                                                             |
+| `close()`     | `void`                        | Gives the stream up, both ways and at once: a person pressed stop. Bytes on their way may be lost, a waiting `read` resolves with `null`, and the host's reading and writing fail. A stream that the app lets go of closes too |
+
+- **`read` gives bytes, not messages.** One message can come in pieces and several can come together. End each with a
+  line break, or put its length in front.
+- `send` and `read` reject with the codes below when the stream breaks off. It doesn't come back by itself: open another
+  and say where to go on.
+
 ### Errors
 
 Every failure is an `Error` with a `code`. Branch on the code; the message is English, for logs, and may change. That of
 `ERR_LINK_START` is a sentence for the person, with the path in it.
 
-| `code`                        | From                        | When                                                                                                                                                                      |
-| ----------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ERR_LINK_START`              | `start`                     | The client can't start: a [`StartError`](host.md#starterror), a relay that is no address, or an NSH app with no data folder. After it `start` can be called again         |
-| `ERR_LINK_NOT_STARTED`        | `pair`, `request`, `forget` | `start` hasn't resolved yet                                                                                                                                               |
-| `ERR_LINK_INVALID_LINK`       | `hostOf`, `pair`            | The text is no pairing link, or comes from a newer version                                                                                                                |
-| `ERR_LINK_USED`               | `pair`                      | Another device has paired with this link, or this one has and was revoked since                                                                                           |
-| `ERR_LINK_EXPIRED`            | `pair`                      | The link wasn't used in time                                                                                                                                              |
-| `ERR_LINK_UNKNOWN_INVITATION` | `pair`                      | The host doesn't know this invitation: it was cancelled, or the host has restarted since                                                                                  |
-| `ERR_LINK_HOST_FAILED`        | `pair`                      | The host couldn't save the pairing. The link still works                                                                                                                  |
-| `ERR_LINK_NOT_UNDERSTOOD`     | `pair`                      | The host's answer makes no sense to this version                                                                                                                          |
-| `ERR_LINK_UNREACHABLE`        | `pair`, `request`           | The host didn't answer in time: 30 seconds to pair, 20 to connect for a request. A request's message wasn't sent. Also when the host doesn't speak the request's protocol |
-| `ERR_LINK_UNKNOWN_HOST`       | `request`, `forget`         | No joined host has this identity                                                                                                                                          |
-| `ERR_LINK_NOT_PAIRED`         | `request`                   | The host doesn't trust this device any more. It has to pair again                                                                                                         |
-| `ERR_LINK_INTERRUPTED`        | `request`                   | The connection ended before the whole answer arrived. The host may have acted on the message                                                                              |
-| `ERR_LINK_ANSWER_TOO_LONG`    | `request`                   | The answer is over 16 MiB                                                                                                                                                 |
-| `ERR_LINK_NOT_SAVED`          | `pair`, `forget`            | The list of joined hosts couldn't be written. After `pair` the host does trust this device: pair again with the same link                                                 |
-| `ERR_LINK_FAILED`             | any                         | Anything a later version adds before it has a code of its own                                                                                                             |
+| `code`                        | From                                        | When                                                                                                                                                                        |
+| ----------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ERR_LINK_START`              | `start`                                     | The client can't start: a [`StartError`](host.md#starterror), a relay that is no address, or an NSH app with no data folder. After it `start` can be called again           |
+| `ERR_LINK_NOT_STARTED`        | `pair`, `request`, `open`, `forget`         | `start` hasn't resolved yet                                                                                                                                                 |
+| `ERR_LINK_INVALID_LINK`       | `hostOf`, `pair`                            | The text is no pairing link, or comes from a newer version                                                                                                                  |
+| `ERR_LINK_USED`               | `pair`                                      | Another device has paired with this link, or this one has and was revoked since                                                                                             |
+| `ERR_LINK_EXPIRED`            | `pair`                                      | The link wasn't used in time                                                                                                                                                |
+| `ERR_LINK_UNKNOWN_INVITATION` | `pair`                                      | The host doesn't know this invitation: it was cancelled, or the host has restarted since                                                                                    |
+| `ERR_LINK_HOST_FAILED`        | `pair`                                      | The host couldn't save the pairing. The link still works                                                                                                                    |
+| `ERR_LINK_NOT_UNDERSTOOD`     | `pair`                                      | The host's answer makes no sense to this version                                                                                                                            |
+| `ERR_LINK_UNREACHABLE`        | `pair`, `request`, `open`                   | The host didn't answer in time: 30 seconds to pair, 20 to connect for a request or a stream. A request's message wasn't sent. Also when the host doesn't speak the protocol |
+| `ERR_LINK_UNKNOWN_HOST`       | `request`, `open`, `forget`                 | No joined host has this identity                                                                                                                                            |
+| `ERR_LINK_NOT_PAIRED`         | `request`, and a stream's `send` and `read` | The host doesn't trust this device any more. It has to pair again                                                                                                           |
+| `ERR_LINK_INTERRUPTED`        | `request`, and a stream's `send` and `read` | The connection ended before the whole answer arrived, or the host gave the stream up. The host may have acted on what was sent                                              |
+| `ERR_LINK_ENDED`              | a stream's `send`                           | The app has called `finish` or `close` on it                                                                                                                                |
+| `ERR_LINK_ANSWER_TOO_LONG`    | `request`                                   | The answer is over 16 MiB                                                                                                                                                   |
+| `ERR_LINK_NOT_SAVED`          | `pair`, `forget`                            | The list of joined hosts couldn't be written. After `pair` the host does trust this device: pair again with the same link                                                   |
+| `ERR_LINK_FAILED`             | any                                         | Anything a later version adds before it has a code of its own                                                                                                               |
 
 ## Examples
 
@@ -129,6 +149,34 @@ UrlScheme.on("open", async ({ url }) => {
 });
 ```
 
+Read an answer as it is being written, and let the person stop it. `cleanup` ends it with the component:
+
+```tsx
+import { cleanup, signal, Text } from "nsh";
+import { Link, type LinkStream } from "xshell-link";
+
+async function ask(stream: LinkStream, question: string, onText: (text: string) => void) {
+  await stream.send(new TextEncoder().encode(question));
+  await stream.finish();
+  const decoder = new TextDecoder();
+  for (;;) {
+    const bytes = await stream.read();
+    if (bytes === null) return;
+    onText(decoder.decode(bytes, { stream: true }));
+  }
+}
+
+export function Answer(props: { host: string; question: string }) {
+  const text = signal("");
+  const opening = Link.open(props.host, "xshell/my-app/1");
+  opening
+    .then((stream) => ask(stream, props.question, (more) => text.set(text() + more)))
+    .catch((error) => text.set(String(error)));
+  cleanup(() => void opening.then((stream) => stream.close()).catch(() => {}));
+  return <Text class="text-foreground">{text()}</Text>;
+}
+```
+
 Send a request:
 
 ```tsx
@@ -150,10 +198,12 @@ the app's data can read the key.
 
 NSH's `capabilities.network` doesn't cover link, which opens its own sockets. The package brings what the systems ask
 for: the sentence iOS and macOS show before an app may talk to devices on the same network
-(`NSLocalNetworkUsageDescription`). An app words it for itself by setting the key in its own `nsh.json`.
+(`NSLocalNetworkUsageDescription`). The same yes lets the app [find a host on the local
+network](local-network.md); it needs neither Apple's multicast entitlement nor a Bonjour entry. An app words it for itself by setting the key in its own `nsh.json`.
 
 ## Testing an app that uses it
 
 `nsh test` runs an app with no data folder, so `Link.start` fails there. Give it a stand-in with `open`'s `modules`, and
 `Link.pair` and `Link.request` too, as the [sample client's test](../../examples/client/App.test.tsx) does.
-`Link.hosts()` can't have one, since a stand-in can't return an accessor; it stays an empty list.
+`Link.hosts()` can't have one, since a stand-in can't return an accessor; it stays an empty list. How an app does with
+a real host is tested with NSH's own driver, as in [`tests/sample_client.rs`](../../tests/sample_client.rs).

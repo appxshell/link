@@ -1,6 +1,6 @@
 //! link-core's errors as TSX gets them: an `Error` with a `code` to branch on. `docs/reference/link.md` lists the codes.
 
-use link_core::{ForgetError, InvalidLink, PairError, RequestError};
+use link_core::{ForgetError, InvalidLink, PairError, RequestError, StreamError};
 use nsh_core::prelude::JsError;
 
 /// Why something failed, as a code.
@@ -43,6 +43,18 @@ impl Coded for RequestError {
     }
 }
 
+impl Coded for StreamError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownHost(_) => "ERR_LINK_UNKNOWN_HOST",
+            Self::Unreachable(_) => "ERR_LINK_UNREACHABLE",
+            Self::NotPaired => "ERR_LINK_NOT_PAIRED",
+            Self::Interrupted(_) => "ERR_LINK_INTERRUPTED",
+            _ => "ERR_LINK_FAILED",
+        }
+    }
+}
+
 impl Coded for ForgetError {
     fn code(&self) -> &'static str {
         match self {
@@ -64,6 +76,11 @@ pub(super) fn start_failed(why: impl ToString) -> JsError {
 
 pub(super) fn not_started() -> JsError {
     JsError::Error("Link.start hasn't resolved yet".to_owned()).with_code("ERR_LINK_NOT_STARTED")
+}
+
+/// For bytes that come after the app has ended its side.
+pub(super) fn stream_ended() -> JsError {
+    JsError::Error("this side of the stream has ended".to_owned()).with_code("ERR_LINK_ENDED")
 }
 
 /// For an identity that can't be one, as for one that no joined host has.

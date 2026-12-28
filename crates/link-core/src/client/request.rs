@@ -1,13 +1,13 @@
-//! One request over a connection of its own: bytes there and bytes back.
+//! One request on a stream of its own: bytes there and bytes back.
 
 use std::error::Error;
 
 use iroh::{
     EndpointId,
-    endpoint::{Connection, ReadToEndError},
+    endpoint::{ReadToEndError, RecvStream, SendStream, WriteError},
 };
 
-use crate::connection::{DONE, turned_away};
+use super::StreamError;
 
 /// The longest answer that is read, in bytes. It is held in memory whole.
 const MAX_ANSWER: usize = 16 * 1024 * 1024;
@@ -33,32 +33,32 @@ pub enum RequestError {
     AnswerTooLong,
 }
 
-/// Sends `message` and returns the answer. Closes the connection.
-pub(super) async fn ask(connection: &Connection, message: &[u8]) -> Result<Vec<u8>, RequestError> {
-    let answer = exchange(connection, message).await;
-    let not_paired = turned_away(connection);
-    connection.close(DONE, b"done");
-    match answer {
-        Err(RequestError::Interrupted(_)) if not_paired => Err(RequestError::NotPaired),
-        answer => answer,
+impl From<StreamError> for RequestError {
+    fn from(error: StreamError) -> Self {
+        match error {
+            StreamError::UnknownHost(id) => Self::UnknownHost(id),
+            StreamError::Unreachable(error) => Self::Unreachable(error),
+            StreamError::NotPaired => Self::NotPaired,
+            StreamError::Interrupted(error) => Self::Interrupted(error),
+        }
     }
 }
 
-async fn exchange(connection: &Connection, message: &[u8]) -> Result<Vec<u8>, RequestError> {
-    let (mut send, mut receive) = connection
-        .open_bi()
-        .await
-        .map_err(|error| RequestError::Interrupted(error.into()))?;
+/// Sends `message` on a stream just opened and returns the answer.
+pub(super) async fn ask(
+    (mut send, mut receive): (SendStream, RecvStream),
+    message: &[u8],
+) -> Result<Vec<u8>, RequestError> {
     let sending = async {
         send.write_all(message).await?;
         send.finish()?;
-        Ok::<_, Box<dyn Error + Send + Sync>>(())
+        Ok::<_, WriteError>(())
     };
     // At once, for a host that answers while it still reads. One that answers without reading to the end makes sending
     // fail, and its answer counts all the same.
     let (_, answer) = tokio::join!(sending, receive.read_to_end(MAX_ANSWER));
     answer.map_err(|error| match error {
         ReadToEndError::TooLong => RequestError::AnswerTooLong,
-        ReadToEndError::Read(error) => RequestError::Interrupted(error.into()),
+        ReadToEndError::Read(error) => StreamError::from(error).into(),
     })
 }

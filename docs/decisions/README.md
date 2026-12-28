@@ -37,3 +37,6 @@ Two records came from laying out the repository, not from the plan:
 Two more, on 2026-12-24, settle what the plan had left open about pairing:
 [0016](0016-pairing-link.md) and [0017](0017-short-code-through-discovery.md). The second moves the short code of
 decision 17 to M1.
+
+[0018](0018-local-network-by-mdns.md), of 2026-12-26, says how a host is found on the local network, which the plan left
+at "mDNS".
