@@ -1,0 +1,23 @@
+# A relay for link: upstream iroh-relay with the configuration in relay.toml. README.md is the guide.
+services:
+  relay:
+    # The same iroh 1.x minor version as link.
+    image: n0computer/iroh-relay:v1.7.0
+    command: ["--config-path", "/relay.toml"]
+    # The relay tells devices their public address, so it has to see where they really come from.
+    network_mode: host
+    restart: unless-stopped
+    # It doesn't hear Docker's usual signal, and would be killed after 10 seconds.
+    stop_signal: SIGINT
+    # All it needs is to open ports 80 and 443 and to write its certificate.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./relay.toml:/relay.toml:ro
+      - certificate:/certificate
+
+volumes:
+  # Kept when the container is replaced. Let's Encrypt gives only a few certificates a week for one name.
+  certificate:

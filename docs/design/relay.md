@@ -18,7 +18,8 @@ There is no relay built into a host: link has no program of its own to carry one
 ([0001](../decisions/0001-package-not-program.md)).
 
 link doesn't send push notifications. Hosting your own Link Relay changes only the relay used for connections, and
-doesn't affect an app's own push notifications. The self-hosting guide says this in both languages.
+doesn't affect an app's own push notifications. The [self-hosting guide](../../deploy/README.md) says this in both
+languages.
 
 ## Our relay
 
@@ -35,15 +36,16 @@ doesn't affect an app's own push notifications. The self-hosting guide says this
 
 ## Running it
 
-| Topic       | Setting                                                                                                                                                                                                    |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Program     | The Docker image `n0computer/iroh-relay` or a release binary, at the same iroh 1.x minor version as link. Version 1.6 brought relay protocol v3, so both sides move together                               |
-| Ports       | TCP 80 (HTTP and certificate requests), TCP 443 (HTTPS and relaying over WebSocket), UDP 7842 (telling a device its public address, which opening a direct path relies on). Metrics on 9090, internal only |
-| Certificate | `cert_mode = "LetsEncrypt"` requests and renews it; it needs the domain pointed at the server and a contact address                                                                                        |
-| Health      | `https://<relay domain>/healthz`                                                                                                                                                                           |
-| Rate limit  | `[limits.client.rx]` `bytes_per_second`; upstream has none by default, and ours must set it                                                                                                                |
-| Access      | Everyone, on ours. Your own can require a shared token (`access.shared_token`) or list identities (`access.allowlist`)                                                                                     |
-| Monitoring  | The relay's Prometheus metrics: at least connections and bytes forwarded. These are the server's own numbers, not telemetry from apps                                                                      |
+| Topic       | Setting                                                                                                                                                                                                                                                                                                                    |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Program     | The Docker image `n0computer/iroh-relay` or a release binary, at the same iroh 1.x minor version as link. Version 1.6 brought relay protocol v3, so both sides move together                                                                                                                                               |
+| Ports       | TCP 443 (HTTPS and relaying over WebSocket, and certificate requests), UDP 7842 (telling a device its public address, which opening a direct path relies on; off upstream), TCP 80 (only the check for a network that wants a sign-in first). Metrics on 9090, which upstream opens to everyone and we to the server alone |
+| Certificate | `cert_mode = "LetsEncrypt"` requests it through port 443 and renews it; it needs the domain pointed at the server and a contact address. With another port, a certificate renewed by something else, read again once a day (`cert_mode = "Reloading"`). link accepts public authorities only                               |
+| Health      | `https://<relay domain>/healthz`                                                                                                                                                                                                                                                                                           |
+| Rate limit  | `[limits.client.rx]` `bytes_per_second`; upstream has none by default, and ours starts at 2 MiB a second. The limit on new connections that upstream's configuration names isn't built there yet                                                                                                                           |
+| Container   | On the host's network, because the relay reports the address a device comes from. Read-only, with no privilege but opening ports below 1024. Stopped with SIGINT, the only signal it hears                                                                                                                                 |
+| Access      | Everyone, on ours. Your own can list identities (`access.allowlist`), once an app shows people theirs. A shared token (`access.shared_token`) shuts devices out: a device takes the host's relay from the pairing link, which has no place for its token                                                                   |
+| Monitoring  | The relay's Prometheus metrics: at least connections and bytes forwarded. These are the server's own numbers, not telemetry from apps                                                                                                                                                                                      |
 
 ## Discovery
 

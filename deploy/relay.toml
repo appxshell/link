@@ -1,0 +1,22 @@
+# The relay's configuration, read by upstream iroh-relay when it starts. README.md is the guide.
+
+# Tells devices their public address, on UDP 7842. Direct connections need it, and upstream leaves it off.
+enable_quic_addr_discovery = true
+
+# Only for programs on this server. Upstream opens it to everyone.
+metrics_bind_addr = "127.0.0.1:9090"
+
+# Take the # off on a server without IPv6, where the relay otherwise can't start.
+# http_bind_addr = "0.0.0.0:80"
+
+[tls]
+# Change these two: the relay's own domain name, and an address where Let's Encrypt can reach you.
+hostname = "relay.example.com"
+contact = "you@example.com"
+# Requests the certificate from Let's Encrypt and renews it.
+cert_mode = "LetsEncrypt"
+cert_dir = "/certificate"
+
+# What one device may send through the relay: 2 MiB a second. Without this there is no limit.
+[limits.client.rx]
+bytes_per_second = 2097152

@@ -35,8 +35,8 @@ computer so far: nothing has been measured on real phones and networks. The desi
 - **End-to-end encrypted.** Connections are QUIC with TLS 1.3 between the two devices. A relay forwards only
   ciphertext; it can see IP addresses, device identities, connection times and traffic volume, not content.
 - **Self-hostable.** We will run Link Relay, a public relay in Singapore, since most users are in Singapore and
-  Southeast Asia. Any iroh relay works: change one setting to use your own. No telemetry, and nothing that only works
-  against our relay.
+  Southeast Asia. Any iroh relay works: change one setting to use [your own](deploy/README.md). No telemetry, and
+  nothing that only works against our relay.
 - **No push notifications.** link doesn't send them; each app does its own. Hosting your own Link Relay doesn't affect
   an app's push notifications.
 
@@ -48,7 +48,8 @@ computer so far: nothing has been measured on real phones and networks. The desi
   a connection UI built with ui.xshell.
 - `examples/`: a headless sample host and a minimal client app, to verify the first stage and as a reference for each
   shell.
-- `deploy/`: Link Relay, the relay we run, with the deployment config to host your own.
+- `deploy/`: the configuration of Link Relay, the relay we will run, and the
+  [guide to hosting your own](deploy/README.md).
 
 ## Design docs
 
