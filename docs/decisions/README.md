@@ -40,3 +40,6 @@ decision 17 to M1.
 
 [0018](0018-local-network-by-mdns.md), of 2026-12-26, says how a host is found on the local network, which the plan left
 at "mDNS".
+
+[0019](0019-twelve-digit-short-code.md), of 2026-12-29, says how long the short code is, how it is found and when a host
+gives one. It changes the six digits of decision 17.

@@ -27,3 +27,6 @@ guess, so the code must never be sent or tested offline; a PAKE gives an attacke
 On 2026-12-24: how a device that has only the short code finds the host, which moves the short code to M1
 ([0017](0017-short-code-through-discovery.md)). Until then a headless host prints a link beside the QR code
 ([0016](0016-pairing-link.md)).
+
+On 2026-12-29: the short code has twelve digits, and a host gives one only when asked
+([0019](0019-twelve-digit-short-code.md)).

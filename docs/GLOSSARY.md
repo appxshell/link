@@ -62,8 +62,12 @@ _Avoid_: deep link, pairing text
 The page a pairing link opens when the app doesn't.
 
 **Short code**:
-The form of an invitation a person types: digits only.
+The form of an invitation a person types: digits only. The first ones name a place, the rest are its secret.
 _Avoid_: PIN, password
+
+**Place**:
+Where in the discovery service a host leaves word of itself for as long as a short code lasts.
+_Avoid_: slot, channel, room
 
 **Management request**:
 A paired device asking a host to invite, rename or revoke a device.

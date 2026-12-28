@@ -50,9 +50,9 @@ languages.
 ## Discovery
 
 From M1, `deploy/` also offers `iroh-dns-server`: devices publish where they are, signed with their key, and others look
-it up over DNS or HTTPS. Ours is `dns.link.xshell.app`. It is optional; without it, link works as described in
+it up. Only HTTPS is used, not DNS. Ours is `dns.link.xshell.app`. It is optional; without it, link works as described in
 [Finding a host again](connections.md#finding-a-host-again), and pairs by link but not by
-[short code](identity-and-pairing.md#pairing). For a short code, both devices must use the same service.
+[short code](short-code.md). For a short code, both devices must use the same service.
 
 ## What it needs
 
@@ -60,8 +60,8 @@ For M0, all of it outside this repository, and the server is the only part that 
 
 - A server in Singapore with a public IPv4 address, preferably IPv6 too, that allows UDP and opens the ports above. A
   relay is light and keeps no state; 2 cores and 2 to 4 GB is enough to start.
-- Names under `link.xshell.app`: `relay-sg.link.xshell.app` for the relay, `dns.link.xshell.app` for discovery in M1
-  (which needs an NS delegation), and `link.xshell.app` for the website, which in M0 is only the sample client's
+- Names under `link.xshell.app`: `relay-sg.link.xshell.app` for the relay, `dns.link.xshell.app` for discovery in M1,
+  and `link.xshell.app` for the website, which in M0 is only the sample client's
   pairing page.
 - A shared contact address for certificates.
 

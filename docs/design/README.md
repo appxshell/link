@@ -70,6 +70,7 @@ What follows from living inside apps:
 | Page                                            | What it settles                                                                   |
 | ----------------------------------------------- | --------------------------------------------------------------------------------- |
 | [Identity and pairing](identity-and-pairing.md) | Keys and where they are kept, the roster, invitations, revocation, who may manage |
+| [Short code](short-code.md)                     | Pairing by typing twelve digits, from M1: not built yet                           |
 | [Connections](connections.md)                   | ALPNs, streams, priority and limits, presence, finding a host again, platforms    |
 | [Interfaces](interfaces.md)                     | What Rust hosts, clients and TSX apps call, and the connection UI                 |
 | [Security](security.md)                         | What link protects against, who handles what, what a relay can see                |
