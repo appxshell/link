@@ -17,7 +17,7 @@ App X Shell 应用之间的设备直连，基于 [iroh](https://github.com/n0-co
 - **跑应用自己的协议**：各个应用在 link 的流上跑自己的协议，一次请求和响应，或者长期的双向流。每条流都带着对端设备的身份，由宿主决定这台设备能做什么。link 不代理 HTTP。
 - **直连优先，中继兜底**：设备先经中继连上，再由 iroh 尝试打洞直连；直连成功后流量不再经过中继。
 - **端到端加密**：连接是两台设备之间的 QUIC + TLS 1.3。中继只转发密文，能看到 IP 地址、设备身份、连接时间和流量大小，看不到内容。
-- **可以自建**：我们会在新加坡运行公共中继 Link Relay，因为用户主要在新加坡和东南亚。任何 iroh 中继都能用，改一项配置就能换成你自己的。不带遥测，也不依赖我们的中继。
+- **可以自建**：我们会在新加坡运行公共中继 Link Relay，因为用户主要在新加坡和东南亚。任何 iroh 中继都能用，改一项配置就能换成[你自己的](deploy/README.zh.md)。不带遥测，也不依赖我们的中继。
 - **不负责推送**：link 不发推送通知，推送由各应用自己做。自己部署 Link Relay 不影响应用自己的推送。
 
 ## 包含什么
@@ -25,7 +25,7 @@ App X Shell 应用之间的设备直连，基于 [iroh](https://github.com/n0-co
 - `link-core`（`crates/link-core`）：Rust crate，包含身份、可信设备名单、配对、在线状态，以及宿主和接入端两种角色。不依赖 NSH，Rust 服务端可以直接用，在无界面 Linux 和 Docker 里也能跑。
 - `xshell-link`（仓库根目录）：Rust nshm，给 NSH 应用提供 TSX 接口（`nsh add github:appxshell/link`），以及用 ui.xshell 搭的连接管理界面。
 - `examples/`：一个无界面的示例宿主和一个最小接入端应用，用来验证第一阶段，也给各个壳做参考。
-- `deploy/`：我们运营的中继 Link Relay，附带自建所需的部署配置。
+- `deploy/`：我们将要运行的中继 Link Relay 的配置，以及[自己部署中继的指南](deploy/README.zh.md)。
 
 ## 设计文档
 
