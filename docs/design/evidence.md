@@ -34,6 +34,9 @@ Read in source code or official pages, not run or measured by us, unless the row
 | On iOS, resolving a `.local` name needs the local network permission but not the multicast entitlement, and no Bonjour entry; sending or receiving multicast needs the entitlement. macOS asks for the permission too, from version 15, except for command-line tools and system daemons | Apple's TN3179                                                              | 2026-12-26 |
 | Android's `getaddrinfo` resolves `.local` names by mDNS on devices updated since November 2021, except over a VPN or mobile data. It asks from a port of its own, and is answered there                                                                                                  | Android's documentation of its DNS resolver                                 | 2026-12-26 |
 | `iroh-dns-server` stores any correctly signed record, whoever sends it, and can limit the rate                                                                                                                                                                                           | Its source: `http/pkarr.rs`, `config.rs`                                    | 2026-12-24 |
+| `iroh-dns-server` keeps the record with the latest date, which the writer chooses, and answers "stored" even when it keeps another. It limits writes for each address, to one in 4 seconds, but not reads: 10,000 took 0.3 seconds                                                       | Its source; tried with 1.7.0 on one machine                                 | 2026-12-28 |
+| iroh tells whoever connects the addresses it could be reached at directly, except from an endpoint that has only relays                                                                                                                                                                  | Tried with 1.7.0                                                            | 2026-12-28 |
+| The [short code](short-code.md) as designed: the right code pairs, a wrong one and a man in the middle fail                                                                                                                                                                              | Tried with a throwaway program, one machine                                 | 2026-12-28 |
 | Nobody holds the crate names `link-core` and `xshell-link`                                                                                                                                                                                                                               | crates.io                                                                   | 2026-12-22 |
 | iroh is MIT or Apache-2.0, compatible with this repository's Apache-2.0                                                                                                                                                                                                                  | iroh's license files                                                        | 2026-12-18 |
 
@@ -71,9 +74,7 @@ runtime is left to M2.
 
 ## Still open
 
-It doesn't hold up M0; it must be settled before the short code is built in M1.
+It doesn't hold up M0; it is measured when the short code is built in M1.
 
-1. **The short code's length and format.** Some of its digits say where to look in the discovery service and the rest
-   are the secret the PAKE proves. If the same digits did both, anyone could try every code against the discovery
-   service and learn the secret. Expected: the six secret digits stay, with a few more in front. Also to settle: what
-   happens when two hosts draw the same place, and how to keep a stranger from using up a host's tries.
+1. **[The short code](short-code.md) outside one machine**: on real networks, and whether the discovery service bears
+   many readers.

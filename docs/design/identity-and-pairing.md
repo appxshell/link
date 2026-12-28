@@ -81,16 +81,14 @@ What makes it work and keeps it safe:
 
 Whether an Android phone's camera opens the app directly is [to be measured](evidence.md#to-measure-in-m0a).
 
-**By short code, from M1.** A few digits to type where nothing can be scanned or pasted. The host leaves its address
-with the [discovery service](relay.md#discovery) for as long as the invitation lasts, and the device looks it up there
-([0017](../decisions/0017-short-code-through-discovery.md)). The two then prove to each other that they know the code's
-six secret digits with a PAKE, such as SPAKE2, so listening in or guessing offline gains nothing, and a few wrong tries
-void the invitation. The secret digits never decide where to look, since anyone can search the discovery service; the
-digits that do come on top of the six. None of this has been tried, and the details are
-[still open](evidence.md#still-open).
+**By short code, from M1.** Twelve digits to type where nothing can be scanned or pasted. The first four say where in the
+[discovery service](relay.md#discovery) the host left word of itself
+([0017](../decisions/0017-short-code-through-discovery.md)); the other eight are a secret that the two prove to each
+other with a PAKE, so listening in or guessing offline gains nothing, and three wrong tries void the code. How it works,
+and what it can't stop, is in [Short code](short-code.md).
 
-**Without a screen.** A headless host prints the QR code and the link in its terminal, and from M1 the short code.
-Everything after that (listing, renaming, revoking) happens in the interface of a device already paired
+**Without a screen.** A headless host prints the QR code and the link in its terminal, and from M1 a short code
+when asked. Everything after that (listing, renaming, revoking) happens in the interface of a device already paired
 ([0009](../decisions/0009-headless-pairing.md)).
 
 **On the same computer.** When a desktop app starts its own host, the two exchange an invitation's secret at launch

@@ -33,4 +33,8 @@ own sets it on both.
 
 That the discovery service can carry this is read from `iroh-dns-server`'s source, which stores any correctly signed
 record. Because anyone can search it, the digits that say where to look can't also be the secret, so the code will be
-longer than the six digits of 0009. M1 settles its length and format ([Evidence](../design/evidence.md#still-open)).
+longer than the six digits of 0009. M1 settles its length and format.
+
+## Settled later
+
+On 2026-12-29: twelve digits, eight of them secret ([0019](0019-twelve-digit-short-code.md)).
