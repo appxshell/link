@@ -59,6 +59,11 @@ struct Options {
     #[arg(long)]
     unannounced: bool,
 
+    /// The web address of the discovery service, by which a device finds this host with a short code. The device needs the
+    /// same one
+    #[arg(long, value_name = "URL")]
+    discovery: Option<String>,
+
     /// The page that pairing links lead to. The app must have claimed it for a link to open the app
     #[arg(
         long,
@@ -70,12 +75,17 @@ struct Options {
     /// Show a pairing link at start even if a device has already paired
     #[arg(long)]
     invite: bool,
+
+    /// Like --invite, and give each link a short code too, for a device where it can be neither scanned nor pasted
+    #[arg(long, requires = "discovery", requires = "relay")]
+    code: bool,
 }
 
 #[tokio::main]
 async fn main() -> ExitCode {
     let options = Options::parse();
-    let invite = options.invite;
+    let with_code = options.code;
+    let invite = options.invite || with_code;
     // Before the host starts, so that no signal ends the program without a goodbye.
     let mut stop = match StopSignal::listen() {
         Ok(stop) => stop,
@@ -93,7 +103,7 @@ async fn main() -> ExitCode {
         println!("Paired with {}", device.name);
     }
     if invite || devices.is_empty() {
-        tokio::spawn(invitation::offer(Arc::clone(&host)));
+        tokio::spawn(invitation::offer(Arc::clone(&host), with_code));
     }
     let mut enter = enter_pressed();
     loop {
@@ -102,7 +112,7 @@ async fn main() -> ExitCode {
                 tokio::spawn(serve(arrival, name.clone()));
             }
             Some(()) = enter.recv() => {
-                tokio::spawn(invitation::offer(Arc::clone(&host)));
+                tokio::spawn(invitation::offer(Arc::clone(&host), with_code));
             }
             () = stop.received() => break,
         }
@@ -125,7 +135,7 @@ async fn start(options: Options) -> Result<Host, StartError> {
         relays,
         next_relays: options.next_relay,
         announce_locally: !options.unannounced,
-        discovery: None,
+        discovery: options.discovery,
         pairing_page: Some(options.pairing_page),
         alpns: vec![SAMPLE.to_vec()],
     })
