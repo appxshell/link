@@ -6,14 +6,16 @@ A relay introduces two devices and passes on their encrypted data when no direct
 nobody else's server sees which of your devices connect and when. It takes a small Linux server, a domain name and two
 files from this folder: `compose.yaml` and `relay.toml`. The program is upstream
 [`iroh-relay`](https://github.com/n0-computer/iroh/tree/main/iroh-relay); there is no relay code of ours. Link Relay,
-the public one we are going to run, will use the same two files.
+the public one we are going to run, will use the same two files. A third, `discovery.toml`, adds [a discovery
+service](#add-a-discovery-service), for apps that pair by short code.
 
 link doesn't send push notifications. Hosting your own relay changes only the relay used for connections, and doesn't
 affect an app's own push notifications.
 
 > [!NOTE]
 > These steps were walked on one Linux machine, with a test certificate authority in place of Let's Encrypt. Nobody has
-> followed them on a public server yet.
+> followed them on a public server yet. The discovery service got its certificate from a file there: it takes one from
+> Let's Encrypt alone, which couldn't be tried.
 
 ## What you need
 
@@ -85,10 +87,56 @@ is closed somewhere.
 new one before it changes over: for the sample host that is `--next-relay`, and for a program of your own [Moving to
 another relay](../docs/reference/host.md#moving-to-another-relay).
 
+## Add a discovery service
+
+You need one only for an app that pairs by [short code](../docs/design/short-code.md), twelve digits to type when a
+pairing link can be neither scanned nor pasted. The host leaves word there of where to find it, and the other device
+looks it up. Links pair without it. The program is upstream
+[`iroh-dns-server`](https://github.com/n0-computer/iroh/tree/main/iroh-dns-server), and as small as the relay.
+
+It wants TCP port 443 as the relay does, so on the relay's server it takes **a second public IPv4 address**, which many
+providers rent out, and a second domain name, such as `dns.example.com`.
+
+1. **Point the new name at the second address**, with an A record alone, and open TCP 443 there.
+
+2. **Keep the relay to the first address.** Take the `#` off `http_bind_addr` in `relay.toml` and put that address in
+   place of `0.0.0.0`. The relay's other ports follow it. It then has no IPv6, so remove its name's AAAA record if there
+   is one.
+
+   If the provider translates addresses, `ip -4 address` shows others than the public ones. Then use those, here and in
+   the next step.
+
+3. **Get the third file**, in the same folder, and fill in its first part: `domains`, `letsencrypt_contact`, and the
+   second address as `bind_addr`.
+
+   ```sh
+   curl -fsSLO https://raw.githubusercontent.com/appxshell/link/main/deploy/discovery.toml
+   ```
+
+4. **Start it.** The first line makes it one of the things that `docker compose` looks after in this folder. The relay
+   has to let go of the second address first. As with the relay, you accept Let's Encrypt's terms.
+
+   ```sh
+   echo COMPOSE_PROFILES=discovery >> .env
+   docker compose restart relay
+   docker compose up -d
+   ```
+
+5. **Check it** from another computer, as you did the relay: `curl https://dns.example.com/healthz`.
+
+Then give `https://dns.example.com` to the app **on both sides**, the always-on program and the devices, where it keeps
+its discovery setting: a code is found only by a device that asks the same service. For the sample host that is
+`--discovery`. The host needs a relay too, and one that admits everyone, since a code is typed by a device that no list
+has yet.
+
+**On a server of its own** the service needs no second address: get `compose.yaml` and `discovery.toml` alone, put
+`0.0.0.0` as `bind_addr`, write the same line to `.env`, and start it with `docker compose up -d discovery`.
+
 ## Who can use it
 
-Everyone who knows its address, unless you say otherwise. They can't read anything or get into your devices, only use up
-your traffic, and each connection may send 2 MiB a second at most. To change that, edit `[limits.client.rx]`.
+The relay is open to everyone who knows its address, unless you say otherwise. They can't read anything or get into your
+devices, only use up your traffic, and each connection may send 2 MiB a second at most. To change that, edit
+`[limits.client.rx]`.
 
 To admit only your own devices, list the identities of the host and of every device, on a line above `[tls]`:
 
@@ -100,27 +148,35 @@ That needs an app that shows people these identities; the samples here don't. A 
 it can pair through the relay. `iroh-relay` can also ask for a shared token, but link has no way yet to give a device
 the token of its host's relay, so don't use that.
 
-## What it sees and keeps
+The discovery service can't be closed. One address may write there once every 4 seconds, and everyone may read.
 
-It sees both devices' IP addresses and identities, when they connect and how much they send, never what they say. On
-disk it keeps its certificate and the account it got it with. Its log holds errors, and its numbers on port 9090 can be
-read only on the server.
+## What they see and keep
+
+The relay sees both devices' IP addresses and identities, when they connect and how much they send, never what they say.
+On disk it keeps its certificate and the account it got it with. Its log holds errors, and its numbers on port 9090 can
+be read only on the server.
+
+The discovery service sees the IP address of whoever makes or types a short code, and when. It keeps what hosts leave
+there for a week: an identity made for that one code, and the address of the host's relay. The host's own identity, its
+name and the secret digits never get there. Anyone can read what it keeps. Its log holds errors, and its numbers on port
+9117 can be read only on the server. If you run it for other people, your app's privacy note should say so.
 
 ## Look after it
 
-| To                  | Do                                                                                                                                   |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Change `relay.toml` | Edit it, then `docker compose restart`. Devices reconnect by themselves                                                              |
-| Update              | Download `compose.yaml` again when an app moves to a newer link, then `docker compose up -d`. It names the version link is made with |
-| See what's wrong    | `docker compose logs`                                                                                                                |
-| Stop and remove it  | `docker compose down`. Add `--volumes` to delete the certificate too                                                                 |
+| To                                      | Do                                                                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Change `relay.toml` or `discovery.toml` | Edit it, then `docker compose restart`. Devices reconnect by themselves                                                               |
+| Update                                  | Download `compose.yaml` again when an app moves to a newer link, then `docker compose up -d`. It names the versions link is made with |
+| See what's wrong                        | `docker compose logs`                                                                                                                 |
+| Stop and remove it                      | `docker compose down`. Add `--volumes` to delete the certificates too                                                                 |
 
 ### When it doesn't work
 
 | What you see                                                    | Why, and what to do                                                                                                                                                                                                                               |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Address family not supported by protocol` in the log           | The server has no IPv6. Take the `#` off `http_bind_addr` in `relay.toml`                                                                                                                                                                         |
-| `Address in use` in the log                                     | Another program has port 80 or 443. See the next section                                                                                                                                                                                          |
+| `Address in use` in the log                                     | Another program has port 80 or 443. See the next section. If the relay and the discovery service are in each other's way, give [each its own address](#add-a-discovery-service)                                                                   |
+| `Address not available` in the log                              | The server doesn't have the address in `http_bind_addr` or `bind_addr`. `ip -4 address` shows those it has                                                                                                                                        |
 | `Order(BadAuth(…` in the log, and `curl` can't connect securely | Let's Encrypt didn't reach the relay on the name. Check the DNS record, then that port 443 is open from outside. The relay tries again by itself. After five failures in an hour Let's Encrypt refuses more, and then allows one every 12 minutes |
 | `healthz` answers, but devices stay relayed                     | UDP 7842 is closed, or their networks allow no direct path, as some offices and mobile networks don't                                                                                                                                             |
 

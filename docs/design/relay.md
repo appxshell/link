@@ -49,10 +49,22 @@ languages.
 
 ## Discovery
 
-From M1, `deploy/` also offers `iroh-dns-server`: devices publish where they are, signed with their key, and others look
-it up. Only HTTPS is used, not DNS. Ours is `dns.link.xshell.app`. It is optional; without it, link works as described in
+`deploy/` also offers upstream `iroh-dns-server`: devices publish where they are, signed with their key, and others
+look it up. Ours will be `dns.link.xshell.app`. It is optional; without it, link works as described in
 [Finding a host again](connections.md#finding-a-host-again), and pairs by link but not by
 [short code](short-code.md). For a short code, both devices must use the same service.
+
+| Topic       | Setting                                                                                                                                                                                            |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Program     | The Docker image `n0computer/iroh-dns-server`, at the same iroh 1.x minor version as link. A service of its own in the Compose file that starts only when asked for, since a relay doesn't need it |
+| Port        | TCP 443 alone. On the relay's server it has a second IPv4 address, and the relay is kept to the first. The program can't run without a DNS side, so that listens on the server itself only         |
+| Certificate | From Let's Encrypt through port 443, as the relay's. Unlike the relay it can use no other authority, and reads a certificate from a file only when it starts                                       |
+| Health      | `https://<service domain>/healthz`                                                                                                                                                                 |
+| Rate limit  | Upstream's own, for each address: two records at once, then one every 4 seconds. Reading has none                                                                                                  |
+| Container   | On the host's network, because the limit goes by the address a device comes from. Otherwise as the relay's                                                                                         |
+| Access      | Everyone. It has no allowlist                                                                                                                                                                      |
+| Keeping     | A week, upstream's own. A short code's record names neither the host nor its address, and is worthless after ten minutes                                                                           |
+| Monitoring  | Its Prometheus metrics on 9117, on the server alone                                                                                                                                                |
 
 ## What it needs
 

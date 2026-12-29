@@ -25,7 +25,7 @@ App X Shell 应用之间的设备直连，基于 [iroh](https://github.com/n0-co
 - `link-core`（`crates/link-core`）：Rust crate，包含身份、可信设备名单、配对、在线状态，以及宿主和接入端两种角色。不依赖 NSH，Rust 服务端可以直接用，在无界面 Linux 和 Docker 里也能跑。
 - `xshell-link`（仓库根目录）：Rust nshm，给 NSH 应用提供 TSX 接口（`nsh add github:appxshell/link`），以及用 ui.xshell 搭的连接管理界面。
 - `examples/`：一个无界面的示例宿主和一个最小接入端应用，用来验证第一阶段，也给各个壳做参考。
-- `deploy/`：我们将要运行的中继 Link Relay 的配置，以及[自己部署中继的指南](deploy/README.zh.md)。
+- `deploy/`：我们将要运行的中继 Link Relay 和它的发现服务的配置，以及[自己部署的指南](deploy/README.zh.md)。
 
 ## 设计文档
 

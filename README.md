@@ -48,7 +48,7 @@ computer so far: nothing has been measured on real phones and networks. The desi
   a connection UI built with ui.xshell.
 - `examples/`: a headless sample host and a minimal client app, to verify the first stage and as a reference for each
   shell.
-- `deploy/`: the configuration of Link Relay, the relay we will run, and the
+- `deploy/`: the configuration of Link Relay, the relay we will run, and of its discovery service, with the
   [guide to hosting your own](deploy/README.md).
 
 ## Design docs
