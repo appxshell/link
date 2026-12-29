@@ -15,7 +15,7 @@ const JOINED = {
   presence: { state: "connecting" },
 };
 
-type Stand = { pair?: (link: string) => unknown; start?: () => unknown };
+type Stand = { pair?: (link: string) => unknown; start?: () => unknown; find?: (code: string) => unknown };
 
 /** Opens the app, running, and keeps the links it pairs with. */
 async function sample(stand: Stand = {}, options: OpenOptions = {}) {
@@ -29,6 +29,7 @@ async function sample(stand: Stand = {}, options: OpenOptions = {}) {
           paired.push(link);
           return stand.pair?.(link) ?? JOINED;
         },
+        "Link.find": (code: string) => stand.find?.(code),
       },
     },
   });
@@ -38,7 +39,7 @@ async function sample(stand: Stand = {}, options: OpenOptions = {}) {
 const QUESTION = "id:join-question";
 
 async function paste(app: App, link: string) {
-  await app.type("label:Pairing link", link);
+  await app.type("label:Pairing link or code", link);
   await app.press("role:button[Join]");
 }
 
@@ -50,7 +51,22 @@ test("a pasted link asks before it joins", async () => {
   await app.press(`${QUESTION} >> role:button[Join]`);
   await app.waitFor(QUESTION, { state: "gone" });
   expect(paired).toEqual([LINK]);
-  expect(app.value("label:Pairing link")).toBe("");
+  expect(app.value("label:Pairing link or code")).toBe("");
+});
+
+// Up to the question: a stand-in gives values alone, not a found host's methods.
+test("a typed code finds the computer, and the question has its name", async () => {
+  const typed: string[] = [];
+  const { app, paired } = await sample({
+    find: (code) => {
+      typed.push(code);
+      return { name: "Home computer" };
+    },
+  });
+  await paste(app, " 0123 4567-8901 ");
+  await app.waitFor(`${QUESTION} >> text:Join Home computer?`);
+  expect(typed).toEqual(["0123 4567-8901"]);
+  expect(paired).toEqual([]);
 });
 
 test("a link that opened the app asks, and nothing is joined when the person declines", async () => {
@@ -111,7 +127,7 @@ test("a second link waits until the first is done with, and a link opened twice 
 
 test("it speaks the person's language", async () => {
   const { app } = await sample({}, { locale: "zh-CN" });
-  await app.type("label:配对链接", LINK);
+  await app.type("label:配对链接或短码", LINK);
   await app.press("role:button[加入]");
   await app.waitFor("加入这台电脑？");
   await app.press("role:button[暂不加入]");

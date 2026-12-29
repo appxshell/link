@@ -23,9 +23,9 @@ computer so far: nothing has been measured on real phones and networks. The desi
 - **No accounts.** Each app that embeds link has its own key pair, kept in the system keychain, or on a server without
   one, in a file only its user can read. Its public key is its identity, so two apps on one computer are two identities.
 - **Pairing.** The host shows a QR code, and scanning it with the phone's camera opens the app to join. A host without a
-  screen prints it in the terminal, with the same link as text to paste on a computer. A short code to type comes
-  later. Pairing is per app: with DSH and another shell on one computer, your
-  phone pairs with each.
+  screen prints it in the terminal, with the same link as text to paste on a computer. Where neither works, it can show
+  a short code of twelve digits to type; that needs a discovery service, and ours isn't up yet. Pairing is per app: with
+  DSH and another shell on one computer, your phone pairs with each.
 - **Managing devices.** Paired devices can invite, rename and revoke devices. Revoking one ends its connections at once.
 - **Your app's own protocol.** Each app runs its own protocol over link's streams: request and response, or a
   long-lived two-way stream. Every stream carries the identity of the device on the other end, and the host decides

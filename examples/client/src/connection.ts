@@ -9,6 +9,9 @@ import { inWords } from "./failures";
 /** The sample host's own protocol: text there, text back; or, after a first line `count`, a number a second. */
 const SAMPLE = "xshell/sample/1";
 
+/** Where the sample host leaves word of its short codes, when it is started with the same `--discovery`. */
+const DISCOVERY = "https://dns.link.xshell.app";
+
 const SYSTEMS: Record<string, string> = {
   android: "Android",
   ios: "iOS",
@@ -36,7 +39,10 @@ export const pick = (host: JoinedHost) => picked.set(host.id);
 /** Starts this device. */
 export async function start() {
   try {
-    await Link.start({ name: `Sample client on ${SYSTEMS[platform.os] ?? platform.os}` });
+    await Link.start({
+      name: `Sample client on ${SYSTEMS[platform.os] ?? platform.os}`,
+      discovery: DISCOVERY,
+    });
   } catch (error) {
     failure.set(inWords(error));
   }

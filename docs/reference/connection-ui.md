@@ -1,7 +1,7 @@
 # Connection UI, in TSX
 
-Components of `xshell-link/ui`, for [NSH](https://nsh.dev) apps: joining a host, the joined hosts, and whether each can be
-reached.
+Components of `xshell-link/ui`, for [NSH](https://nsh.dev) apps: joining a host, the joined hosts, and whether each can
+be reached.
 
 ## Usage
 
@@ -9,8 +9,8 @@ For an app on a person's other device that embeds link and wants pairing and its
 The components call [`Link`](link.md) themselves, speak English and simplified and traditional Chinese, and look as
 [ui.xshell](https://github.com/appxshell/ui)'s own do, whose theme the app brings.
 
-Search terms: pairing screen, join a computer, paste a link, scan a QR code, open the app from a link, list of computers,
-forget a computer, online badge.
+Search terms: pairing screen, join a computer, paste a link, type a code, scan a QR code, open the app from a link, list
+of computers, forget a computer, online badge.
 
 ## When not to use
 
@@ -40,20 +40,22 @@ An app that doesn't import `xshell-link/ui` needs none of these.
 ### `<PairDevice>`
 
 A field for the pairing link with a button, and the question before joining: a dialog that then waits for the host and
-says what went wrong. Its first button, which has the focus, declines.
+says what went wrong. Its first button, which has the focus, declines. With `code` the field takes a [short
+code](link.md#functions) too; the device then finds the host first, and the question has its name.
 
 | Prop       | Type                         | Default | Description                                                                                                                         |
 | ---------- | ---------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `scan`     | `boolean`                    | `false` | Whether the text under the field offers scanning too, on a phone. Only for an app that opens for its links and has `<PairingLinks>` |
-| `onJoined` | `(host: JoinedHost) => void` |         | Runs once this device has joined a host with a link from this field                                                                 |
+| `code`     | `boolean`                    | `false` | Whether the field takes a short code too. Only for an app that gives `Link.start` a `discovery`                                     |
+| `onJoined` | `(host: JoinedHost) => void` |         | Runs once this device has joined a host with a link or a code from this field                                                       |
 | `class`    | `string`                     |         | NSH classes for its place in the app                                                                                                |
 | `testID`   | `string`                     |         | For tests                                                                                                                           |
 
 ### `<PairingLinks>`
 
-Takes the pairing links that open the app, asks the same question, and shows nothing until one comes. An app has **one**,
-in a place that is always on screen. Links of the app's that aren't pairing links are left alone. The app claims its
-pairing page in `nsh.json`'s [`"links"`](../../examples/client/README.md#links-that-open-the-app).
+Takes the pairing links that open the app, asks the same question, and shows nothing until one comes. An app has
+**one**, in a place that is always on screen. Links of the app's that aren't pairing links are left alone. The app
+claims its pairing page in `nsh.json`'s [`"links"`](../../examples/client/README.md#links-that-open-the-app).
 
 | Prop       | Type                         | Description                                                             |
 | ---------- | ---------------------------- | ----------------------------------------------------------------------- |
