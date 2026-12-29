@@ -4,6 +4,8 @@ What passes between a host and a device that pairs. An embedding app needs none 
 [Client](client.md) uses them. It is for whoever writes a pairing page or works on link itself. The reasons are in
 [Identity and pairing](../design/identity-and-pairing.md#pairing).
 
+Pairing by [short code](short-code.md) has a protocol of its own.
+
 ## The link
 
 ```
@@ -24,8 +26,8 @@ A browser doesn't send what follows the `#` to the site. The page can read it, a
 | 16       | The invitation's secret, random                                                                                                                      |
 | the rest | The host's identity and addresses, as the bytes of an `EndpointTicket` of [iroh-tickets](https://docs.rs/iroh-tickets) 1: relay URL and IP addresses |
 
-The `1` is the format, and isn't a base32 digit. A format that old readers can't read takes the next number. It is iroh's
-own form of a ticket, with a kind of link's.
+The `1` is the format, and isn't a base32 digit. A format that old readers can't read takes the next number. It is
+iroh's own form of a ticket, with a kind of link's.
 
 ## The protocol
 

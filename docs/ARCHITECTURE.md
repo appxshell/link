@@ -86,11 +86,11 @@ nsh-api/                      generated: xshell-link's API record (nsh compat re
 crates/link-core/src/
   host/                       the host role: accepts, checks the roster, hands streams to the app
   client/                     the client role: joined hosts, connecting, reconnecting
-  pairing/                    invitations: pairing link, ticket, one-time secret, later the short code
+  pairing/                    invitations: pairing link, ticket, one-time secret, short code and its proof
   control/                    the control protocol: presence, goodbye, device details, management requests
   roster/                     a host's trusted devices, and the file they live in
-  connection/                 the iroh endpoint, link's close codes, paths
-  discovery/                  finding a host whose address isn't known: on the local network, later by the service
+  connection/                 the iroh endpoint, link's close codes, paths, the lines of link's own protocols
+  discovery/                  finding a host whose address isn't known: on the local network, and by the service
   identity/                   the app's key and where it is stored
   name/                       which names can be shown to people
   start/                      why a role can't start
@@ -127,6 +127,9 @@ flowchart TD
   host --> connection
   host --> discovery
   connection --> discovery
+  client --> discovery
+  pairing --> connection
+  control --> connection
   client --> connection
   pairing --> roster
   host --> identity
@@ -141,13 +144,14 @@ flowchart TD
   folder of its own.
 - `pairing` and `control` speak their protocols and return results. They don't write the roster: `host` does, after
   asking its management policy.
-- `connection` is the only module that creates an iroh endpoint. Every incoming connection passes `host`'s roster check
-  before a stream reaches the app; only the pairing ALPN skips it.
+- `connection` is the only module that creates an iroh endpoint. `host` has a second one for as long as a short code
+  lasts, which speaks nothing but pairing. Every incoming connection passes `host`'s roster check
+  before a stream reaches the app; only the two pairing ALPNs skip it.
 - `private_folder` is the only module that touches files, on Tokio's blocking pool. `roster` alone changes the roster's
   file and `client` that of the joined hosts, both as a `saved_list`, and only the running role has them open. A
   host's own command line asks the running host.
 - No module reads environment variables or picks a folder. The embedding program passes the key store, the state
-  folder, the relay list and the ALPNs it accepts.
+  folder, the relay list, the discovery service and the ALPNs it accepts.
 
 ## Seams
 
@@ -159,7 +163,8 @@ credentials, a Docker secret, Android)
 _Adapters_: allow all (the default), the embedding program's callback
 
 There is no transport seam. Tests run real iroh endpoints in one process, directly and through iroh's in-process test
-relay, so nothing would vary across one.
+relay, so nothing would vary across one. The discovery service is a web address, and tests give that of a small one of
+their own, `crates/link-core/tests/support/discovery_service.rs`.
 
 ## Versions
 
@@ -194,12 +199,12 @@ driver.
 
 ## Milestones
 
-| Milestone                | Work                                                                                                                                                                                                                                                                                                             | Done when                                                                                                                 |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| M0a Technical check      | On a branch, try the riskiest parts first: iroh inside an nshm on macOS, iOS and Android; two processes on one computer; the Singapore relay from homes and mobile networks                                                                                                                                      | Every row to measure in [evidence](design/evidence.md#to-measure-in-m0a) has a runnable example and a result written back |
-| M0 First connection      | `link-core` and `xshell-link` with both roles, the two examples, one relay in Singapore and the sample client's pairing page, both under `link.xshell.app`                                                                                                                                                       | The criteria in [its spec](specs/2026-12-22-first-connection.md) pass                                                     |
-| M1 Ready for others      | The first app (DSH Shell) connects through link; the connection UI (built for the client's side); local network discovery (built) and our own discovery service, and with it pairing by short code; `deploy/` with the guide to hosting a relay (written); a second relay region if users' locations call for it | DSH on a phone completes a conversation through link; someone who didn't build it hosts a relay from the guide alone      |
-| M2 More apps, more kinds | File transfer with iroh-blobs; the browser as best effort, if iroh's wasm build runs inside NSH's web runtime; apps of one family sharing an identity, if repeated pairing proves a burden; an Android foreground service where an app needs background work                                                     | Set when M1 is done                                                                                                       |
+| Milestone                | Work                                                                                                                                                                                                                                                                                                                                 | Done when                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| M0a Technical check      | On a branch, try the riskiest parts first: iroh inside an nshm on macOS, iOS and Android; two processes on one computer; the Singapore relay from homes and mobile networks                                                                                                                                                          | Every row to measure in [evidence](design/evidence.md#to-measure-in-m0a) has a runnable example and a result written back |
+| M0 First connection      | `link-core` and `xshell-link` with both roles, the two examples, one relay in Singapore and the sample client's pairing page, both under `link.xshell.app`                                                                                                                                                                           | The criteria in [its spec](specs/2026-12-22-first-connection.md) pass                                                     |
+| M1 Ready for others      | The first app (DSH Shell) connects through link; the connection UI (built for the client's side); local network discovery (built); our own discovery service, and with it pairing by short code (built in `link-core`); `deploy/` with the guide to hosting a relay (written); a second relay region if users' locations call for it | DSH on a phone completes a conversation through link; someone who didn't build it hosts a relay from the guide alone      |
+| M2 More apps, more kinds | File transfer with iroh-blobs; the browser as best effort, if iroh's wasm build runs inside NSH's web runtime; apps of one family sharing an identity, if repeated pairing proves a burden; an Android foreground service where an app needs background work                                                                         | Set when M1 is done                                                                                                       |
 
 M0a may change this file: what doesn't work there is changed here before M0 is built. What M0 needs from outside the
 repository (a server, domain names, devices and networks) is in [design/relay.md](design/relay.md#what-it-needs) and

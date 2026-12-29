@@ -9,12 +9,12 @@ the client; a host in TSX is for always-on NSH programs.
 ## Host, in Rust
 
 What `link-core` gives a program that plays host. What is built is in the [reference](../reference/host.md): start and
-stop, invitations by link, devices, and accepting connections. The rest is a draft.
+stop, invitations by link and by short code, devices, and accepting connections. The rest is a draft.
 
 | Group             | What it does                                                                                                                                                                                                |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Start and stop    | Built. Stopping closes every connection; the goodbye before that comes with the control protocol                                                                                                            |
-| Invitations       | Built for the pairing link. From M1 the short code                                                                                                                                                          |
+| Invitations       | Built: a pairing link, and with it a short code when a person asks for one                                                                                                                                  |
 | Devices           | Built: list, rename, revoke                                                                                                                                                                                 |
 | Events            | Paired, revoked, connected, disconnected, path changed between direct and relayed. Each carries the device's identity. So far an invitation tells when it is used, and a connection arrives with its device |
 | Streams           | Built: a device's connection is handed over whole, as iroh's own type, with the device it comes from. The host accepts and opens streams on it, sets their priority and stops or resets them                |
@@ -27,8 +27,8 @@ command line goes through the running host to use these, and never edits the ros
 ## Client, in Rust
 
 The mirror image, built as far as the [reference](../reference/client.md) says: start and stop, join a host with a
-pairing link or ticket, list joined hosts, their presence and path, send
-one a request, open a stream or connect to it, forget one. Still to come: from M1 joining with a short code.
+pairing link or ticket, or with a short code once the person has seen the host's name, list joined hosts, their presence
+and path, send one a request, open a stream or connect to it, forget one.
 
 ## TSX
 
@@ -71,7 +71,7 @@ The client's side is built, as [its reference](../reference/connection-ui.md) de
 
 - A host's side of `<PairDevice>` waits for a host in TSX, and for a QR code in ui.xshell.
 - Each host's devices wait for the management requests of the [control protocol](connections.md#protocols).
-- The short code waits for the discovery service.
+- The short code waits for TSX to have it. `link-core` does.
 
 An app embeds these rather than writing pairing itself. A component ui.xshell lacks is added to ui.xshell first.
 

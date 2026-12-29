@@ -81,6 +81,7 @@ async fn client(folder: &TempDir, relays: RelayMode) -> Client {
         key_store: KeyStore::File,
         name: "Aning's phone".to_owned(),
         relays,
+        discovery: None,
     })
     .await
     .unwrap()

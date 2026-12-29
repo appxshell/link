@@ -1,23 +1,29 @@
 //! The host role: an always-on program that keeps a roster, lets devices pair and accepts their connections.
 
+mod code_door;
 mod door;
 mod open_connections;
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use iroh::{Endpoint, EndpointId, RelayMode, RelayUrl, endpoint::Connection};
-use tokio::time::timeout;
+use iroh::{Endpoint, EndpointId, RelayMap, RelayMode, RelayUrl, endpoint::Connection};
+use tokio::{sync::mpsc, time::timeout};
 use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle};
 use tracing::warn;
 
-use self::{door::Door, open_connections::OpenConnections};
+pub use self::code_door::CodeError;
+use self::{
+    code_door::{CodeDoor, CodeEndpoint, relay_of},
+    door::Door,
+    open_connections::OpenConnections,
+};
 use crate::{
     connection::{RESERVED_ALPNS, open_host_endpoint},
     control,
-    discovery::Announcement,
+    discovery::{Announcement, Service},
     identity::KeyStore,
     name,
-    pairing::{self, Invitation, Invitations, PairingPage, Ticket},
+    pairing::{self, Invitation, Invitations, MAX_CODE_LIFETIME, PairingPage, Ticket},
     private_folder::{PrivateFolder, blocking},
     roster::{ChangeError, Device, Roster},
     start::StartError,
@@ -43,6 +49,7 @@ const RELAY_PATIENCE: Duration = Duration::from_secs(10);
 ///     relays: RelayMode::custom(["https://relay.example.com".parse()?]),
 ///     next_relays: Vec::new(),
 ///     announce_locally: true,
+///     discovery: None,
 ///     pairing_page: Some("https://my-app.example.com/pair".to_owned()),
 ///     alpns: vec![b"xshell/my-app/1".to_vec()],
 /// })
@@ -63,7 +70,10 @@ const RELAY_PATIENCE: Duration = Duration::from_secs(10);
 pub struct Host {
     endpoint: Endpoint,
     door: Arc<Door>,
-    has_relays: bool,
+    relays: RelayMap,
+    discovery: Option<Service>,
+    /// Takes the way in for each short code.
+    codes: mpsc::Sender<CodeDoor>,
     pairing_page: Option<PairingPage>,
     announcement: Option<Announcement>,
     arrivals: async_channel::Receiver<DeviceConnection>,
@@ -92,6 +102,9 @@ pub struct HostConfig {
     /// address has changed and no relay helps. It is announced by a name that tells nothing to who doesn't know its
     /// identity, but that stays the same on every network it is on.
     pub announce_locally: bool,
+    /// The web address of the discovery service, by which devices find this host with a short code. The devices need the same
+    /// one. `None` when there is none; the host then gives no short codes.
+    pub discovery: Option<String>,
     /// The page of the app's own site that pairing links lead to: `https`, with no `#`. `None` when the app has no site;
     /// an invitation is then a ticket to paste.
     pub pairing_page: Option<String>,
@@ -136,12 +149,19 @@ impl Host {
             Ok::<_, StartError>((key_store.load(&folder)?, roster))
         })
         .await?;
-        let mut relays: Vec<RelayUrl> = config.relays.relay_map().urls();
-        let has_relays = !relays.is_empty();
+        let relay_map = config.relays.relay_map();
+        let mut relays: Vec<RelayUrl> = relay_map.urls();
         relays.extend(config.next_relays);
         let endpoint = open_host_endpoint(key, config.relays, alpns)
             .await
             .map_err(|error| StartError::Network(error.into()))?;
+
+        let discovery = match config.discovery {
+            None => None,
+            Some(address) => Some(
+                Service::at(&address, &endpoint).ok_or(StartError::InvalidDiscovery(address))?,
+            ),
+        };
 
         let announcement = if config.announce_locally {
             // Without it the host still works for whoever knows its address.
@@ -162,19 +182,22 @@ impl Host {
         });
         // One place is enough: a connection that waits for the app waits at the door.
         let (app, arrivals) = async_channel::bounded(1);
+        let (codes, code_doors) = mpsc::channel(1);
         let ended = CancellationToken::new();
         let keeping = tokio::spawn({
             let door = Arc::clone(&door);
             let at_end = ended.clone().drop_guard();
             async move {
-                door.keep(app).await;
+                door.keep(app, code_doors).await;
                 drop(at_end);
             }
         });
         Ok(Self {
             endpoint,
             door,
-            has_relays,
+            relays: relay_map,
+            discovery,
+            codes,
             pairing_page,
             announcement,
             arrivals,
@@ -193,11 +216,45 @@ impl Host {
     ///
     /// Waits up to 10 seconds for a relay, so that the link works from elsewhere. See [`Invitation::local_only`].
     pub async fn invite(&self, lifetime: Duration) -> Invitation {
+        let relayed = self.on_a_relay().await;
+        self.open_invitation(lifetime, relayed)
+    }
+
+    /// Offers to pair one device, as [`invite`](Self::invite) does, and gives the invitation a [short
+    /// code](Invitation::code) too: for a device where the link can be neither scanned nor pasted. It lasts 10 minutes at
+    /// most, link and all.
+    ///
+    /// Make one only when a person asks for it. Each opens a second way in, which anyone who watches the discovery service
+    /// can see and make three guesses at.
+    pub async fn invite_with_code(&self, lifetime: Duration) -> Result<Invitation, CodeError> {
+        let service = self.discovery.as_ref().ok_or(CodeError::NoDiscovery)?;
+        if !self.on_a_relay().await {
+            return Err(CodeError::NoRelay);
+        }
+        // The one the host is on, with what it takes to get in there.
+        let relay = relay_of(&self.endpoint)
+            .and_then(|relay| self.relays.get(&relay))
+            .ok_or(CodeError::NoRelay)?;
+        let relay = RelayMode::Custom(RelayMap::from_iter([relay]));
+        let (endpoint, code) = CodeEndpoint::open(relay, service).await?;
+        // From now on the time counts, and not from before the code could be used.
+        let invitation = self.open_invitation(lifetime.min(MAX_CODE_LIFETIME), true);
+        let (invitation, offer) = invitation.with_code(code);
+        // Fails only once the host has stopped, and then the invitation has ended too.
+        let _ = self.codes.send(endpoint.open_for(offer)).await;
+        Ok(invitation)
+    }
+
+    /// Waits for a relay, but not for long.
+    async fn on_a_relay(&self) -> bool {
         // Without relays the wait would only ever run out.
-        let relayed = self.has_relays
+        !self.relays.is_empty()
             && timeout(RELAY_PATIENCE, self.endpoint.online())
                 .await
-                .is_ok();
+                .is_ok()
+    }
+
+    fn open_invitation(&self, lifetime: Duration, relayed: bool) -> Invitation {
         let host = self.endpoint.addr();
         self.door.invitations.open(lifetime, !relayed, |secret| {
             let ticket = Ticket { secret, host };

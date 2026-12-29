@@ -7,10 +7,10 @@ use iroh::{
     Endpoint, EndpointId, RelayUrl,
     endpoint::{Connection, Incoming},
 };
-use tokio::{select, task::JoinSet, time::timeout};
+use tokio::{select, sync::mpsc, task::JoinSet, time::timeout};
 use tracing::{debug, warn};
 
-use super::{DeviceConnection, open_connections::OpenConnections};
+use super::{DeviceConnection, code_door::CodeDoor, open_connections::OpenConnections};
 use crate::{
     connection::NOT_PAIRED,
     control,
@@ -19,7 +19,7 @@ use crate::{
 };
 
 /// How long a connection may take to be made. Anyone can start one.
-const HANDSHAKE: Duration = Duration::from_secs(30);
+pub(super) const HANDSHAKE: Duration = Duration::from_secs(30);
 
 /// What a host's door knows. The host shares it.
 #[derive(Debug)]
@@ -35,8 +35,13 @@ pub(super) struct Door {
 }
 
 impl Door {
-    /// Answers all who come until the endpoint closes and the last of them has left. Devices on the roster go to `app`.
-    pub(super) async fn keep(self: Arc<Self>, app: Sender<DeviceConnection>) {
+    /// Answers all who come until the endpoint closes and the last of them has left. Devices on the roster go to `app`. Keeps
+    /// the doors that `codes` brings open too, each for as long as its code lasts.
+    pub(super) async fn keep(
+        self: Arc<Self>,
+        app: Sender<DeviceConnection>,
+        mut codes: mpsc::Receiver<CodeDoor>,
+    ) {
         let mut visitors = JoinSet::new();
         loop {
             select! {
@@ -47,6 +52,9 @@ impl Door {
                     }
                     None => break,
                 },
+                Some(code) = codes.recv() => {
+                    visitors.spawn(code.keep(Arc::clone(&self)));
+                }
                 // Lets go of those that have left.
                 Some(_) = visitors.join_next() => {}
             }
@@ -120,7 +128,7 @@ impl Door {
     }
 
     /// Adds the device to the roster if it holds an invitation.
-    async fn decide(&self, id: EndpointId, request: &Request) -> Answer {
+    pub(super) async fn decide(&self, id: EndpointId, request: &Request) -> Answer {
         let paired = || Answer::Paired {
             host: self.name.clone(),
         };

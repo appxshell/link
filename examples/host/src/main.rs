@@ -125,6 +125,7 @@ async fn start(options: Options) -> Result<Host, StartError> {
         relays,
         next_relays: options.next_relay,
         announce_locally: !options.unannounced,
+        discovery: None,
         pairing_page: Some(options.pairing_page),
         alpns: vec![SAMPLE.to_vec()],
     })

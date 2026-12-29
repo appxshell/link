@@ -1,5 +1,6 @@
 //! The client role: an app on another device that joins hosts and connects to them.
 
+mod found_host;
 mod joined_hosts;
 mod presence;
 mod request;
@@ -15,6 +16,7 @@ use iroh::{
 use tokio::time::timeout;
 
 pub use self::{
+    found_host::{FindError, FoundHost},
     joined_hosts::JoinedHost,
     presence::{Changes, Presence},
     request::RequestError,
@@ -23,9 +25,10 @@ pub use self::{
 use self::{joined_hosts::JoinedHosts, presence::Presences, shared_connections::SharedConnections};
 use crate::{
     connection::open_client_endpoint,
+    discovery::Service,
     identity::KeyStore,
     name,
-    pairing::{self, Answer, AskError, PairingLink, Refusal, Request},
+    pairing::{self, AskError, PairingLink, Refusal, Request, ShortCode},
     private_folder::{PrivateFolder, PrivateFolderError, blocking},
     roster::Platform,
     start::StartError,
@@ -35,7 +38,8 @@ use crate::{
 /// wait on iroh's.
 const REACH: Duration = Duration::from_secs(20);
 
-/// A client: it joins hosts with a pairing link, remembers them, connects to them, and knows which can be reached.
+/// A client: it joins hosts with a pairing link or a short code, remembers them, connects to them, and knows which can be
+/// reached.
 ///
 /// From its start it stays in touch with every joined host, on a connection of its own beside the app's.
 ///
@@ -50,6 +54,7 @@ const REACH: Duration = Duration::from_secs(20);
 ///     key_store: KeyStore::File,
 ///     name: "Aning's laptop".to_owned(),
 ///     relays: RelayMode::custom(["https://relay.example.com".parse()?]),
+///     discovery: None,
 /// })
 /// .await?;
 ///
@@ -64,8 +69,9 @@ pub struct Client {
     endpoint: Endpoint,
     name: String,
     hosts: JoinedHosts,
-    presences: Presences,
+    presences: Arc<Presences>,
     connections: SharedConnections,
+    discovery: Option<Service>,
 }
 
 /// What a [`Client`] starts with. link picks none of it for a program.
@@ -82,6 +88,9 @@ pub struct ClientConfig {
     /// [`RelayMode::Disabled`], which leaves only direct paths; for hosts' relays and none of its own, pass an empty
     /// [`RelayMode::custom`]. [`RelayMode::Default`] is iroh's public ones, which are for development.
     pub relays: RelayMode,
+    /// The web address of the discovery service, by which this device finds a host with a short code. It has to be the
+    /// host's. `None` when there is none, and then hosts are joined by link alone.
+    pub discovery: Option<String>,
 }
 
 /// Why a device couldn't join a host.
@@ -158,7 +167,13 @@ impl Client {
         let endpoint = open_client_endpoint(key, config.relays)
             .await
             .map_err(|error| StartError::Network(error.into()))?;
-        let presences = Presences::new(endpoint.clone(), hosts.downgrade());
+        let discovery = match config.discovery {
+            None => None,
+            Some(address) => Some(
+                Service::at(&address, &endpoint).ok_or(StartError::InvalidDiscovery(address))?,
+            ),
+        };
+        let presences = Arc::new(Presences::new(endpoint.clone(), hosts.downgrade()));
         for host in hosts.hosts() {
             presences.follow(host.id);
         }
@@ -168,6 +183,7 @@ impl Client {
             hosts,
             presences,
             connections: SharedConnections::default(),
+            discovery,
         })
     }
 
@@ -192,13 +208,9 @@ impl Client {
             name: self.name.clone(),
             platform: Platform::current(),
         };
-        let name = match pairing::ask(&connection, &request).await {
-            // The name goes to screens and terminals, and comes from outside.
-            Ok(Answer::Paired { host }) => name::showable(&host).ok_or(PairError::NotUnderstood)?,
-            Ok(Answer::Refused(refusal)) => return Err(refusal.into()),
-            Err(AskError::Lost(error)) => return Err(PairError::Unreachable(error)),
-            Err(AskError::NotUnderstood) => return Err(PairError::NotUnderstood),
-        };
+        let name = pairing::ask(&connection, &request).await?;
+        // It goes to screens and terminals, and comes from outside.
+        let name = name::showable(&name).ok_or(PairError::NotUnderstood)?;
         let host = JoinedHost::new(name, ticket.host.clone());
         self.hosts
             .add(host.clone())
@@ -206,6 +218,21 @@ impl Client {
             .map_err(|error| PairError::NotSaved(error.into()))?;
         self.presences.follow(host.id);
         Ok(host)
+    }
+
+    /// Finds the host that shows `code`, through the discovery service, and has both sides prove the code to each other.
+    /// Nothing is joined yet: show the person the host's [name](FoundHost::name), and [join](FoundHost::join) on their yes.
+    ///
+    /// Each call with a wrong code uses up one of the three tries that the host's code has.
+    pub async fn find(&self, code: &ShortCode) -> Result<FoundHost, FindError> {
+        let service = self.discovery.as_ref().ok_or(FindError::NoDiscovery)?;
+        let met = found_host::find(&self.endpoint, service, code).await?;
+        Ok(FoundHost::new(
+            met,
+            self.name.clone(),
+            self.hosts.downgrade(),
+            Arc::downgrade(&self.presences),
+        ))
     }
 
     /// The hosts this device has joined, the first joined at the front.
@@ -295,15 +322,22 @@ impl Client {
     }
 }
 
-impl From<Refusal> for PairError {
-    fn from(refusal: Refusal) -> Self {
-        match refusal {
-            Refusal::Used => Self::Used,
-            Refusal::Expired => Self::Expired,
-            Refusal::Unknown => Self::Unknown,
-            Refusal::Failed => Self::HostFailed,
-            // This version checks its own name before it starts, so the host has other rules.
-            Refusal::Name | Refusal::Other => Self::NotUnderstood,
+impl From<AskError> for PairError {
+    fn from(error: AskError) -> Self {
+        match error {
+            AskError::Refused(refusal) => match refusal {
+                Refusal::Used => Self::Used,
+                Refusal::Expired => Self::Expired,
+                Refusal::Unknown => Self::Unknown,
+                Refusal::Failed => Self::HostFailed,
+                // This version checks its own name before it starts, so the host has other rules. The others are about a
+                // code, which is proved before anything is joined.
+                Refusal::Name | Refusal::Wrong | Refusal::Void | Refusal::Other => {
+                    Self::NotUnderstood
+                }
+            },
+            AskError::Lost(error) => Self::Unreachable(error),
+            AskError::NotUnderstood => Self::NotUnderstood,
         }
     }
 }

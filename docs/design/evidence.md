@@ -36,7 +36,9 @@ Read in source code or official pages, not run or measured by us, unless the row
 | `iroh-dns-server` stores any correctly signed record, whoever sends it, and can limit the rate                                                                                                                                                                                           | Its source: `http/pkarr.rs`, `config.rs`                                    | 2026-12-24 |
 | `iroh-dns-server` keeps the record with the latest date, which the writer chooses, and answers "stored" even when it keeps another. It limits writes for each address, to one in 4 seconds, but not reads: 10,000 took 0.3 seconds                                                       | Its source; tried with 1.7.0 on one machine                                 | 2026-12-28 |
 | iroh tells whoever connects the addresses it could be reached at directly, except from an endpoint that has only relays                                                                                                                                                                  | Tried with 1.7.0                                                            | 2026-12-28 |
-| The [short code](short-code.md) as designed: the right code pairs, a wrong one and a man in the middle fail                                                                                                                                                                              | Tried with a throwaway program, one machine                                 | 2026-12-28 |
+| The [short code](short-code.md) as built: the right code pairs, a wrong one, a poser and a man in the middle fail, a stranger learns no address of the host                                                                                                                              | Automated, one machine; pairing also against `iroh-dns-server` 1.7.0        | 2026-12-29 |
+| `iroh-dns-server` takes two records from one address at once, and then one every 4 seconds. A third code asked for at once comes after 4 seconds                                                                                                                                         | Tried with 1.7.0 on one machine                                             | 2026-12-29 |
+| A device that connects through a relay tells who it connects to its IP address, unless it has only relays                                                                                                                                                                                | Tried with 1.7.0                                                            | 2026-12-29 |
 | Nobody holds the crate names `link-core` and `xshell-link`                                                                                                                                                                                                                               | crates.io                                                                   | 2026-12-22 |
 | iroh is MIT or Apache-2.0, compatible with this repository's Apache-2.0                                                                                                                                                                                                                  | iroh's license files                                                        | 2026-12-18 |
 
@@ -74,7 +76,7 @@ runtime is left to M2.
 
 ## Still open
 
-It doesn't hold up M0; it is measured when the short code is built in M1.
+It doesn't hold up M0. The short code is built; this needs our discovery service.
 
 1. **[The short code](short-code.md) outside one machine**: on real networks, and whether the discovery service bears
    many readers.

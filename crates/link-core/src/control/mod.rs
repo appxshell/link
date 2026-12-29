@@ -5,19 +5,15 @@
 
 use std::{error::Error, net::SocketAddr, time::Duration};
 
-use iroh::{
-    Endpoint, EndpointAddr, RelayUrl, TransportAddr, Watcher,
-    endpoint::{Connection, RecvStream, SendStream},
-};
+use iroh::{Endpoint, EndpointAddr, RelayUrl, TransportAddr, Watcher, endpoint::Connection};
 use serde::{Deserialize, Serialize};
 use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, BufReader},
     select,
     sync::{Mutex, Notify},
     time::{sleep, timeout},
 };
 
-use crate::connection::{DONE, Path, means_not_paired, path_now};
+use crate::connection::{DONE, Lines, Path, means_not_paired, path_now, say};
 
 pub(crate) const ALPN: &[u8] = b"xshell/link/ctl/1";
 
@@ -26,9 +22,6 @@ const PING: Duration = Duration::from_secs(4);
 
 /// How long a host may say nothing before its device takes it to be gone: long enough for two lost answers.
 pub(crate) const SILENCE: Duration = Duration::from_secs(12);
-
-/// The longest line, in bytes.
-const MAX_LINE: u64 = 4096;
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -121,7 +114,7 @@ pub(crate) async fn answer(
     };
     let listen = async {
         let mut lines = Lines::new(receive);
-        while let Some(line) = lines.next().await? {
+        while let Some(line) = lines.next::<Line>().await? {
             if line.ping.is_some() {
                 let pong = Line {
                     pong: line.ping,
@@ -166,7 +159,7 @@ pub(crate) async fn stay<Saving: Future<Output = ()>>(
         let listen = async {
             let mut lines = Lines::new(receive);
             // Whatever the host says shows that it is there.
-            while let Some(line) = timeout(SILENCE, lines.next()).await?? {
+            while let Some(line) = timeout(SILENCE, lines.next::<Line>()).await?? {
                 answered.notify_one();
                 show();
                 if let Some(address) = line.address {
@@ -204,40 +197,5 @@ pub(crate) async fn stay<Saving: Future<Output = ()>>(
         Ended::NotPaired
     } else {
         Ended::Gone
-    }
-}
-
-async fn say(send: &mut SendStream, line: &Line) -> Result<(), BoxError> {
-    let mut bytes = serde_json::to_vec(line)?;
-    bytes.push(b'\n');
-    send.write_all(&bytes).await?;
-    Ok(())
-}
-
-/// The lines the other side says.
-#[derive(Debug)]
-struct Lines {
-    receive: BufReader<RecvStream>,
-    line: Vec<u8>,
-}
-
-impl Lines {
-    fn new(receive: RecvStream) -> Self {
-        Self {
-            receive: BufReader::new(receive),
-            line: Vec::new(),
-        }
-    }
-
-    /// The next line; `None` when the other side has ended its stream. Not to be dropped halfway: it would lose the
-    /// start of a line.
-    async fn next(&mut self) -> Result<Option<Line>, BoxError> {
-        self.line.clear();
-        let mut limited = (&mut self.receive).take(MAX_LINE);
-        if limited.read_until(b'\n', &mut self.line).await? == 0 {
-            return Ok(None);
-        }
-        // Cut off at the limit, it is no JSON any more.
-        Ok(Some(serde_json::from_slice(&self.line)?))
     }
 }

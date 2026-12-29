@@ -133,6 +133,7 @@ async fn run_host(folder: &Path) -> Arc<Host> {
         relays: RelayMode::Disabled,
         next_relays: Vec::new(),
         announce_locally: false,
+        discovery: None,
         pairing_page: Some("https://link.xshell.app/pair".to_owned()),
         alpns: vec![b"xshell/sample/1".to_vec(), ECHO.to_vec()],
     })
