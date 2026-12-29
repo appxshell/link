@@ -56,11 +56,14 @@ tokio = { workspace = true, features = ["macros", "sync"] }
 tokio-util.workspace = true
 
 [dev-dependencies]
+# The relay itself, so that a test can join by short code through one.
+iroh-relay = { workspace = true, features = ["server"] }
 nsh-base.workspace = true
 nsh-engine.workspace = true
 nsh-testing.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "time"] }
+tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread", "time"] }
+tokio-util = { workspace = true, features = ["rt"] }
 
 # The system asks the person before the app may connect to a computer on the same network, and shows this.
 [package.metadata.nsh.ios.infoPlist]

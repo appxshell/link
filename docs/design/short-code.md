@@ -1,10 +1,10 @@
 # Short code
 
 A few digits that pair two devices when a [pairing link](identity-and-pairing.md#pairing) can be neither scanned nor
-pasted: a server's console, a computer with no way to get the link across. `link-core` and the sample host have it; an
-NSH app can't use it yet. The exact formats and messages are in the [reference](../reference/short-code.md). Why it is
-this way is in [0017](../decisions/0017-short-code-through-discovery.md) and
-[0019](../decisions/0019-twelve-digit-short-code.md).
+pasted: a server's console, a computer with no way to get the link across. It is built for a host in Rust and for a
+device in Rust or an NSH app; the service it needs isn't up yet. The exact formats and messages are in the
+[reference](../reference/short-code.md). Why it is this way is in
+[0017](../decisions/0017-short-code-through-discovery.md) and [0019](../decisions/0019-twelve-digit-short-code.md).
 
 ## What people see
 
@@ -130,17 +130,18 @@ typed wrongly in its first four digits.
 
 ## What an app calls
 
-| Where       | Interface                                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Host        | [`HostConfig::discovery`](../reference/host.md#hostconfig), `Host::invite_with_code`, `Invitation::code`                  |
-| Client      | [`ClientConfig::discovery`](../reference/client.md#clientconfig), `Client::find`, `FoundHost::name` and `FoundHost::join` |
-| Sample host | `--discovery <URL>` and `--code`                                                                                          |
-| TSX         | Not built: `discovery` in `Link.start`, `Link.find(code)`, `found.join()`                                                 |
-| UI          | Not built: the field of `<PairDevice>` takes a code as well as a link                                                     |
+| Where       | Interface                                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Host        | [`HostConfig::discovery`](../reference/host.md#hostconfig), `Host::invite_with_code`, `Invitation::code`                               |
+| Client      | [`ClientConfig::discovery`](../reference/client.md#clientconfig), `Client::find`, `FoundHost::name` and `FoundHost::join`              |
+| Sample host | `--discovery <URL>` and `--code`                                                                                                       |
+| TSX         | [`discovery` in `Link.start`](../reference/link.md#clientoptions), `Link.find(code)`, `found.name`, `found.join()` and `found.leave()` |
+| UI          | [`<PairDevice code>`](../reference/connection-ui.md#pairdevice): its field takes a code as well as a link                              |
 
 ## Done when
 
-Each is a test in `crates/link-core/tests/short_code.rs`. What is by hand waits for a phone and a server.
+Each is a test in `crates/link-core/tests/short_code.rs`; the first two are in `tests/sample_client.rs` too, on the
+screen of the sample client. What is by hand waits for a phone and a server.
 
 - [ ] A person **types** the code of a host on another network and **sees** its name, then "paired". _(automated over a
       relay and a discovery service in the test; by hand between a phone and a server)_

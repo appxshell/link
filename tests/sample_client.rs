@@ -3,18 +3,24 @@
 //!
 //! `nsh test` can't do this, since it gives an app no data folder to keep a key in.
 
+#[path = "../crates/link-core/tests/support/discovery_service.rs"]
+mod discovery_service;
+
 use std::{
     fs,
+    net::Ipv4Addr,
     path::Path,
     pin::pin,
     sync::{Arc, OnceLock},
     time::Duration,
 };
 
+use discovery_service::DiscoveryService;
+use iroh_relay::server::{RelayConfig, Server, ServerConfig};
 use link_core::{
-    Host, HostConfig, KeyStore,
+    CodeError, Host, HostConfig, KeyStore,
     iroh::{
-        RelayMode,
+        RelayMode, RelayUrl,
         endpoint::{RecvStream, SendStream},
     },
 };
@@ -22,7 +28,10 @@ use nsh_core::prelude::Registry;
 use nsh_engine::{Bundle, EngineConfig};
 use nsh_testing::Headless;
 use tempfile::TempDir;
-use tokio::{runtime::Runtime, time::timeout};
+use tokio::{
+    runtime::Runtime,
+    time::{sleep, timeout},
+};
 
 const ECHO: &[u8] = b"xshell/echo/1";
 
@@ -64,6 +73,30 @@ seen.push(await code(Link.open("nobody", "xshell/echo/1")));
 outcome.set(seen.join(" "));
 "#;
 
+/// Calls what a short code needs of `Link`, and shows what came of it.
+const BY_CODE: &str = r#"
+import { mount, signal, Text } from "nsh";
+import { Link } from "xshell-link";
+
+const outcome = signal("");
+mount(() => <Text>{outcome()}</Text>);
+
+const code = (work: Promise<unknown>) => work.then(() => "none", (error) => error.code);
+
+await Link.start({ name: "Phone", discovery: "DISCOVERY" });
+const seen = [await code(Link.find("1234")), await code(Link.find("WRONG"))];
+
+const declined = await Link.find("CODE");
+seen.push(declined.name);
+declined.leave();
+seen.push(await code(declined.join()));
+
+const found = await Link.find("CODE");
+const joined = await found.join();
+seen.push(joined.name);
+outcome.set(seen.join(", "));
+"#;
+
 const MINUTES: Duration = Duration::from_secs(5 * 60);
 
 fn ui_sets() -> Vec<Registry> {
@@ -80,9 +113,43 @@ fn app() -> Bundle {
     .clone()
 }
 
+/// The app with another address of the discovery service, as a developer changes it: a copy in `folder`.
+fn app_with(discovery: &str, folder: &Path) -> Bundle {
+    let repository = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let sample = repository.join("examples/client");
+    for part in ["src", "locales"] {
+        fs::create_dir(folder.join(part)).unwrap();
+        for file in fs::read_dir(sample.join(part)).unwrap() {
+            let file = file.unwrap();
+            fs::copy(file.path(), folder.join(part).join(file.file_name())).unwrap();
+        }
+    }
+    let change = |file: &str, from: &str, to: &str| {
+        let text = fs::read_to_string(sample.join(file)).unwrap();
+        assert!(text.contains(from), "{file} has no {from}");
+        fs::write(folder.join(file), text.replace(from, to)).unwrap();
+    };
+    let home = repository.to_str().unwrap().replace('\\', "/");
+    change("nsh.json", "../..", &home);
+    change("nsh.lock", "../..", &home);
+    change(
+        "src/connection.ts",
+        "https://dns.link.xshell.app",
+        discovery,
+    );
+    for file in ["App.tsx", "theme.json"] {
+        fs::copy(sample.join(file), folder.join(file)).unwrap();
+    }
+    nsh_testing::compile_tsx(folder.join("App.tsx"), &ui_sets()).expect("the copy builds")
+}
+
 /// Opens the app with its data in `folder`, as the system opens it again and again.
 fn open(folder: &Path) -> Headless {
-    let mut config = EngineConfig::new(app());
+    open_app(app(), folder)
+}
+
+fn open_app(app: Bundle, folder: &Path) -> Headless {
+    let mut config = EngineConfig::new(app);
     config.ui_sets = ui_sets();
     config.data_dir = Some(folder.to_owned());
     let mut app = Headless::start(config).unwrap();
@@ -94,17 +161,29 @@ fn open(folder: &Path) -> Headless {
 struct Computer {
     runtime: Runtime,
     host: Arc<Host>,
+    meeting: Option<Meeting>,
     _folder: TempDir,
 }
 
 impl Computer {
     fn start() -> Self {
-        let folder = tempfile::tempdir().unwrap();
+        Self::start_with(Runtime::new().unwrap(), None)
+    }
+
+    /// One that can offer short codes.
+    fn start_with_codes() -> Self {
         let runtime = Runtime::new().unwrap();
-        let host = runtime.block_on(run_host(&folder.path().join("link")));
+        let meeting = runtime.block_on(Meeting::start());
+        Self::start_with(runtime, Some(meeting))
+    }
+
+    fn start_with(runtime: Runtime, meeting: Option<Meeting>) -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let host = runtime.block_on(run_host(&folder.path().join("link"), meeting.as_ref()));
         Self {
             runtime,
             host,
+            meeting,
             _folder: folder,
         }
     }
@@ -112,6 +191,23 @@ impl Computer {
     fn invite(&self) -> String {
         let invitation = self.runtime.block_on(self.host.invite(MINUTES));
         invitation.link().to_owned()
+    }
+
+    /// The digits of a new short code, once the host is on its relay.
+    fn code(&self) -> String {
+        self.runtime.block_on(async {
+            loop {
+                match self.host.invite_with_code(MINUTES).await {
+                    Ok(invitation) => return invitation.code().unwrap().to_owned(),
+                    Err(CodeError::NoRelay) => sleep(Duration::from_millis(50)).await,
+                    Err(error) => panic!("no code: {error}"),
+                }
+            }
+        })
+    }
+
+    fn discovery(&self) -> &str {
+        &self.meeting.as_ref().unwrap().service.address
     }
 
     fn stop(&self) {
@@ -125,15 +221,37 @@ impl Computer {
     }
 }
 
-async fn run_host(folder: &Path) -> Arc<Host> {
+/// What a host needs to offer short codes: a relay and a discovery service, both on this computer.
+struct Meeting {
+    service: DiscoveryService,
+    relay: RelayUrl,
+    _relay: Server,
+}
+
+impl Meeting {
+    async fn start() -> Self {
+        let mut config = ServerConfig::default();
+        config.relay = Some(RelayConfig::new((Ipv4Addr::LOCALHOST, 0)));
+        let relay = Server::spawn(config).await.unwrap();
+        let address = relay.http_addr().unwrap();
+        Self {
+            service: DiscoveryService::start().await,
+            relay: format!("http://{address}").parse().unwrap(),
+            _relay: relay,
+        }
+    }
+}
+
+async fn run_host(folder: &Path, meeting: Option<&Meeting>) -> Arc<Host> {
+    let relays = meeting.map(|meeting| RelayMode::custom([meeting.relay.clone()]));
     let host = Host::start(HostConfig {
         state_folder: folder.to_owned(),
         key_store: KeyStore::File,
         name: "Home computer".to_owned(),
-        relays: RelayMode::Disabled,
+        relays: relays.unwrap_or(RelayMode::Disabled),
         next_relays: Vec::new(),
         announce_locally: false,
-        discovery: None,
+        discovery: meeting.map(|meeting| meeting.service.address.clone()),
         pairing_page: Some("https://link.xshell.app/pair".to_owned()),
         alpns: vec![b"xshell/sample/1".to_vec(), ECHO.to_vec()],
     })
@@ -195,9 +313,15 @@ async fn echo(mut send: SendStream, mut receive: RecvStream) {
 
 /// Pastes `link` and agrees to join.
 fn join(app: &mut Headless, link: &str) {
-    app.type_text("label:Pairing link", link).unwrap();
+    app.type_text("label:Pairing link or code", link).unwrap();
     app.press("role:button[Join]").unwrap();
     app.press("id:join-question >> role:button[Join]").unwrap();
+}
+
+/// `code` with another last digit.
+fn wrong(code: &str) -> String {
+    let (start, last) = code.split_at(code.len() - 1);
+    format!("{start}{}", if last == "0" { "1" } else { "0" })
 }
 
 /// Waits until the question before joining is gone.
@@ -281,6 +405,57 @@ fn a_stream_keeps_its_order_and_says_how_it_ended() {
     shows(
         &mut app,
         "abcd 4000 null ERR_LINK_ENDED null ERR_LINK_ENDED ERR_LINK_INTERRUPTED ERR_LINK_UNKNOWN_HOST",
+    );
+}
+
+#[test]
+fn a_person_joins_by_code_once_it_has_shown_whose_it_is() {
+    let computer = Computer::start_with_codes();
+    let code = computer.code();
+    let copy = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let app = app_with(computer.discovery(), copy.path());
+    let mut app = open_app(app, data.path());
+
+    app.type_text("label:Pairing link or code", &wrong(&code))
+        .unwrap();
+    app.press("role:button[Join]").unwrap();
+    shows(
+        &mut app,
+        "The computer shows another code. Check it, or make a new one there if it is the same.",
+    );
+    app.press("label:Clear").unwrap();
+    app.type_text("label:Pairing link or code", &code).unwrap();
+    app.press("role:button[Join]").unwrap();
+    shows(&mut app, "id:join-question >> text:Join Home computer?");
+    assert!(computer.host.devices().is_empty());
+    app.press("id:join-question >> role:button[Join]").unwrap();
+
+    joined(&mut app);
+    app.press("role:button[Send]").unwrap();
+    shows(&mut app, "hello, from Home computer");
+}
+
+#[test]
+fn an_app_finds_a_host_by_code_and_joins_or_leaves_it() {
+    let computer = Computer::start_with_codes();
+    let code = computer.code();
+    let folder = tempfile::tempdir().unwrap();
+    let entry = folder.path().join("App.tsx");
+    let source = BY_CODE
+        .replace("DISCOVERY", computer.discovery())
+        .replace("WRONG", &wrong(&code))
+        .replace("CODE", &code);
+    fs::write(&entry, source).unwrap();
+    let app = nsh_testing::compile_tsx(&entry, &ui_sets()).unwrap();
+    let mut config = EngineConfig::new(app);
+    config.ui_sets = ui_sets();
+    config.data_dir = Some(folder.path().join("data"));
+    let mut app = Headless::start(config).unwrap();
+
+    shows(
+        &mut app,
+        "ERR_LINK_INVALID_CODE, ERR_LINK_WRONG_CODE, Home computer, ERR_LINK_ENDED, Home computer",
     );
 }
 
