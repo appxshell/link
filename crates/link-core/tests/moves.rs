@@ -9,8 +9,9 @@ use link_core::{
     iroh::{RelayMode, SecretKey},
 };
 use support::{
-    MINUTES, by_relay_only, client_config, comes_online, host_config, paired, phone_without_relay,
-    port_of, read, relay, state_folder, stop_and_take_its_port,
+    MINUTES, by_relay_only, client, client_config, comes_online, host_config,
+    host_that_keeps_its_port, phone_without_relay, port_of, read, relay, state_folder,
+    stop_and_take_its_port,
 };
 use tokio::time::{sleep, timeout};
 
@@ -31,12 +32,16 @@ async fn remembers(folder: &Path, part: &str) {
 
 #[tokio::test]
 async fn a_host_with_no_relay_is_found_where_it_was() {
-    let (host, phone, folders) = paired().await;
+    let (host, config, _host_parent) = host_that_keeps_its_port(RelayMode::Disabled).await;
+    let (phone, _phone_parent) = client("Phone").await;
+    phone
+        .pair(&read(&host.invite(MINUTES).await))
+        .await
+        .unwrap();
     comes_online(&phone, host.id()).await;
     let port = port_of(&host).await;
 
     drop(stop_and_take_its_port(host).await);
-    let config = host_config(&folders[0].path().join("link"));
     let host = Host::start(config).await.unwrap();
 
     assert_eq!(port_of(&host).await, port);
@@ -98,10 +103,8 @@ async fn a_host_moves_to_another_relay_and_nobody_pairs_again() {
 #[tokio::test]
 async fn a_host_without_its_relay_for_now_is_still_known_by_it() {
     let (_relay, url) = relay().await;
-    let (_host_parent, folder) = state_folder();
-    let mut config = host_config(&folder);
-    config.relays = RelayMode::custom([url.clone()]);
-    let host = Host::start(config.clone()).await.unwrap();
+    let relays = RelayMode::custom([url.clone()]);
+    let (host, mut config, _host_parent) = host_that_keeps_its_port(relays).await;
     let id = host.id();
     let (phone, phone_parent) = phone_without_relay().await;
     let phone_folder = phone_parent.path().join("link");
@@ -110,10 +113,13 @@ async fn a_host_without_its_relay_for_now_is_still_known_by_it() {
         .await
         .unwrap();
     comes_online(&phone, id).await;
+    let port = port_of(&host).await;
 
     drop(stop_and_take_its_port(host).await);
     config.relays = RelayMode::Disabled;
     let host = Host::start(config).await.unwrap();
+    // The phone has nothing else to find it by.
+    assert_eq!(port_of(&host).await, port);
     let mut changes = phone.changes();
     while phone.presence(id) != Some(Presence::Offline) {
         changes.next().await;
