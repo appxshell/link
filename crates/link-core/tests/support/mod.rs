@@ -179,7 +179,7 @@ pub async fn stop_and_take_its_port(host: Host) -> UdpSocket {
 }
 
 /// A new host on `relays` that is on the same port at each start, with its configuration and the folder it goes away
-/// with. Not every host is: another program may have the port that a host picks, and Windows keeps hundreds back.
+/// with. Not every host is: other programs may have both ports that it picks.
 pub async fn host_that_keeps_its_port(relays: RelayMode) -> (Host, HostConfig, TempDir) {
     for _ in 0..20 {
         let (parent, folder) = state_folder();
@@ -194,6 +194,14 @@ pub async fn host_that_keeps_its_port(relays: RelayMode) -> (Host, HostConfig, T
         }
     }
     panic!("no host is on the same port when it starts again");
+}
+
+/// Stops the host and holds both ports that it picks. While what this returns is kept, the next start is on one that no
+/// device can tell.
+pub async fn stop_and_take_its_ports(host: Host, config: &HostConfig) -> [UdpSocket; 2] {
+    let first = stop_and_take_its_port(host).await;
+    let host = Host::start(config.clone()).await.unwrap();
+    [first, stop_and_take_its_port(host).await]
 }
 
 /// `link` with only the relay in it, so that a device has no other way to begin with.

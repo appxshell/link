@@ -73,8 +73,10 @@ hosts:
 - **The relays it will move to.** A device that is away while the host changes relay would look for it at the old one.
   So the person names the new relay first, and changes over once the devices have connected
   ([how](../reference/host.md#moving-to-another-relay)).
-- **Its own addresses.** They help only as long as the port stays the same, so a host listens on a port picked by its
-  identity. A host on a home network is then found after a restart with no relay at all.
+- **Its own addresses.** They help only as long as a device can tell the port, so a host listens on one of two ports
+  picked by its identity, and a device tries both. A host on a home network is then found after a restart with no relay
+  at all. Two, because Windows keeps some ports back for itself, and was seen to do so only among those that the first is
+  picked from ([measured](evidence.md#verified)).
 
 On the same network a device finds its host with none of these: the host says by mDNS where it is, and a device that
 begins to connect looks for it there ([what exactly](../reference/local-network.md)).

@@ -14,7 +14,7 @@ use iroh::{
 };
 
 pub(crate) use self::lines::{Lines, say};
-use crate::discovery::{LocalSearch, port_of};
+use crate::discovery::{LocalSearch, ports_of};
 
 /// What a host closes a connection with when the device isn't on its roster, or has just been taken off it.
 ///
@@ -42,25 +42,26 @@ pub(crate) async fn open_client_endpoint(
         .await
 }
 
-/// Opens the endpoint of a host, which can be reached only by who has its address, on the same port at every start unless another program has it. A device on the same
-/// network then finds the host again where it was, with no relay in between.
+/// Opens the endpoint of a host, which can be reached only by who has its address, on one of [its ports](ports_of) unless
+/// neither can be had. A device on the same network then finds the host again, with no relay in between.
 pub(crate) async fn open_host_endpoint(
     key: SecretKey,
     relays: RelayMode,
     alpns: Vec<Vec<u8>>,
 ) -> Result<Endpoint, BindError> {
-    let port = port_of(key.public());
-    let on_port = builder(key.clone(), relays.clone(), alpns.clone())
-        .bind_addr((Ipv4Addr::UNSPECIFIED, port))
-        .and_then(|builder| {
-            // As iroh does without a port: not every computer has IPv6.
-            let optional = BindOpts::default().set_is_required(false);
-            builder.bind_addr_with_opts((Ipv6Addr::UNSPECIFIED, port), optional)
-        });
-    if let Ok(builder) = on_port {
-        match builder.bind().await {
-            Ok(endpoint) => return Ok(endpoint),
-            Err(error) => tracing::debug!(%error, port, "the host's own port isn't free"),
+    for port in ports_of(key.public()) {
+        let on_port = builder(key.clone(), relays.clone(), alpns.clone())
+            .bind_addr((Ipv4Addr::UNSPECIFIED, port))
+            .and_then(|builder| {
+                // As iroh does without a port: not every computer has IPv6.
+                let optional = BindOpts::default().set_is_required(false);
+                builder.bind_addr_with_opts((Ipv6Addr::UNSPECIFIED, port), optional)
+            });
+        if let Ok(builder) = on_port {
+            match builder.bind().await {
+                Ok(endpoint) => return Ok(endpoint),
+                Err(error) => tracing::debug!(%error, port, "one of the host's ports isn't free"),
+            }
         }
     }
     builder(key, relays, alpns).bind().await
