@@ -1,0 +1,22 @@
+# The discovery service's configuration, read by upstream iroh-dns-server when it starts. README.md is the guide.
+
+data_dir = "/data"
+
+[https]
+port = 443
+# Change these three: the service's own domain name, an address where Let's Encrypt can reach you, and the server's
+# second IPv4 address, since the relay has port 443 on the first. Without a relay on the server, "0.0.0.0".
+domains = ["dns.example.com"]
+letsencrypt_contact = "you@example.com"
+bind_addr = "203.0.113.2"
+# Requests the certificate from Let's Encrypt and renews it. Without letsencrypt_prod it gets one that nobody accepts.
+cert_mode = "lets_encrypt"
+letsencrypt_prod = true
+
+# link asks over HTTPS alone. The program can't do without a DNS side, so this one is only for the server itself.
+[dns]
+port = 5300
+bind_addr = "127.0.0.1"
+default_soa = "localhost hostmaster.localhost 0 10800 3600 604800 3600"
+default_ttl = 30
+origins = ["."]
