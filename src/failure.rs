@@ -1,8 +1,8 @@
 //! link-core's errors as TSX gets them: an `Error` with a `code` to branch on. `docs/reference/link.md` lists the codes.
 
 use link_core::{
-    ChangeError, CodeError, FindError, ForgetError, InvalidCode, InvalidLink, PairError,
-    StreamError,
+    ChangeError, CodeError, FindError, ForgetError, InvalidCode, InvalidLink, ManageError,
+    PairError, StreamError,
 };
 use nsh_core::prelude::JsError;
 
@@ -86,6 +86,21 @@ impl Coded for ChangeError {
             Self::UnknownDevice(_) => "ERR_LINK_UNKNOWN_DEVICE",
             Self::InvalidName => "ERR_LINK_INVALID_NAME",
             Self::NotSaved(_) => "ERR_LINK_NOT_SAVED",
+            _ => "ERR_LINK_FAILED",
+        }
+    }
+}
+
+impl Coded for ManageError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::NoAnswer(error) => error.code(),
+            Self::NotAllowed => "ERR_LINK_NOT_ALLOWED",
+            Self::UnknownDevice => "ERR_LINK_UNKNOWN_DEVICE",
+            Self::InvalidName => "ERR_LINK_INVALID_NAME",
+            Self::NoCode(error) => error.code(),
+            Self::HostFailed => "ERR_LINK_HOST_FAILED",
+            Self::NotUnderstood => "ERR_LINK_NOT_UNDERSTOOD",
             _ => "ERR_LINK_FAILED",
         }
     }

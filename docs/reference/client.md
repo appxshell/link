@@ -58,6 +58,35 @@ fn has_to_pair_again(error: ReadError) -> bool {
 }
 ```
 
+### Managing a host
+
+A paired device can manage its host, when the host [lets it](host.md#management):
+
+| Name                                           | Type                                   | Description                                                                                                                                              |
+| ---------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Client::devices_of(host)`                     | `Result<Vec<HostDevice>, ManageError>` | The devices the host trusts, the one that paired first at the front, as they are now. Nothing tells of a change: ask again                               |
+| `Client::invite_to(host, lifetime, with_code)` | `Result<Invitation, ManageError>`      | Has the host offer to pair one more device, as its own [`invite`](host.md#functions) does; `with_code` for a short code too                              |
+| `Client::rename_on(host, device, name)`        | `Result<(), ManageError>`              | Changes the name the host shows a device by                                                                                                              |
+| `Client::revoke_on(host, device)`              | `Result<Device, ManageError>`          | Takes a device off the host's roster and has its connections closed at once. The device may be this one, by `Client::id()`; the host is then `NotPaired` |
+
+A `HostDevice` has the `device`, a [`Device`](host.md#device), and its `presence`, a
+[`DevicePresence`](host.md#devicepresence).
+
+The [`Invitation`](host.md#invitation) is the same as a host's own. The host holds it, so it stays good when this device
+goes offline. `paired` and `code_voided` then end as if it had ended unused: `devices_of` tells who has joined.
+
+### `ManageError`
+
+| Variant                 | When                                                                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `NoAnswer(StreamError)` | The host gave no answer. After `Interrupted` it may have done it all the same. A host too old to be managed is `Unreachable` |
+| `NotAllowed`            | The host doesn't let this device do that                                                                                     |
+| `UnknownDevice`         | No device on the host's roster has this identity                                                                             |
+| `InvalidName`           | The name is empty, longer than 64 characters, or has a control character                                                     |
+| `NoCode(CodeError)`     | The host has [no short code to give](host.md#codeerror). Without one the invitation works                                    |
+| `HostFailed`            | The host couldn't do it, and its log says why                                                                                |
+| `NotUnderstood`         | The two have versions of link that don't understand each other in this                                                       |
+
 ### `Body`
 
 What an answer carries, and on [the host](host.md#requests) what a request does. It is an `http_body::Body`, so whatever

@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-用 `xshell-link` 写的最小 NSH 应用：用配对链接或短码加入电脑，记住它们，显示哪些在线、走直连还是中继，给它们发消息，还能让它们在一个持续返回的应答里数数；在电脑上，它自己也能当宿主。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始写自己的应用。link 不带界面，加入电脑和电脑列表的画面都写在这里，可以照着抄。
+用 `xshell-link` 写的最小 NSH 应用：用配对链接或短码加入电脑，记住它们，显示哪些在线、走直连还是中继，给它们发消息，还能让它们在一个持续返回的应答里数数；也能列出电脑上的设备，邀请新的、移除旧的。在电脑上，它自己也能当宿主。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始写自己的应用。link 不带界面，加入电脑和电脑列表的画面都写在这里，可以照着抄。
 
 ## 运行
 
@@ -69,6 +69,8 @@ nsh run examples/client
 - `src/HostList.tsx`、`src/LinkStatus.tsx`：已加入的电脑，以及能不能连上
 - `src/Messages.tsx`：示例和一台宿主之间做的事：发消息和数数
 - `src/ThisComputer.tsx`、`src/DeviceList.tsx`：这台电脑当宿主：开关、邀请，以及已加入的设备
+- `src/HostDevices.tsx`：在这里管理已加入电脑的设备
+- `src/Invitation.tsx`：邀请一台设备的链接，两处共用
 - `src/hosting.ts`：作为宿主启动，以及它回答什么
 - `src/connection.ts`：启动，以及示例宿主的协议
 - `src/failures.ts`：出错时给人看的话

@@ -38,14 +38,15 @@ devices, device list, online, revoke, unpair, accept streams.
 
 ### `HostOptions`
 
-| Field             | Type       | Default  | Description                                                                                                                                                        |
-| ----------------- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `name`            | `string`   | required | What devices show this host as, such as "Aning's Mac". 1 to 64 characters, none a control character                                                                |
-| `relays`          | `string[]` | `[]`     | The relays it can be reached through, as `https` addresses. Without one, only devices that reach this computer directly connect, usually those on the same network |
-| `discovery`       | `string`   | none     | The web address of the discovery service, for short codes. The devices need the same one                                                                           |
-| `pairingPage`     | `string`   | none     | The page of the app's own site that pairing links lead to: `https`, with no `#`. Without it an invitation is a text to paste                                       |
-| `announceLocally` | `boolean`  | `true`   | Whether paired devices on the same network [can find this computer](local-network.md) when its address has changed                                                 |
-| `protocols`       | `string[]` | `[]`     | The app's own protocols, for `accept`, such as `"xshell/my-app/1"`                                                                                                 |
+| Field              | Type       | Default  | Description                                                                                                                                                                                                             |
+| ------------------ | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`             | `string`   | required | What devices show this host as, such as "Aning's Mac". 1 to 64 characters, none a control character                                                                                                                     |
+| `relays`           | `string[]` | `[]`     | The relays it can be reached through, as `https` addresses. Without one, only devices that reach this computer directly connect, usually those on the same network                                                      |
+| `discovery`        | `string`   | none     | The web address of the discovery service, for short codes. The devices need the same one                                                                                                                                |
+| `pairingPage`      | `string`   | none     | The page of the app's own site that pairing links lead to: `https`, with no `#`. Without it an invitation is a text to paste                                                                                            |
+| `announceLocally`  | `boolean`  | `true`   | Whether paired devices on the same network [can find this computer](local-network.md) when its address has changed                                                                                                      |
+| `managedByDevices` | `boolean`  | `true`   | Whether paired devices may [manage this host](link.md#functions): list its devices, invite, rename and revoke. A lost phone can then be revoked from any other device, and whoever holds an unlocked one can manage too |
+| `protocols`        | `string[]` | `[]`     | The app's own protocols, for `accept`, such as `"xshell/my-app/1"`                                                                                                                                                      |
 
 ### `InvitationOptions`
 
@@ -62,7 +63,7 @@ devices, device list, online, revoke, unpair, accept streams.
 | `code`         | `string \| null`                | The short code, as `"4821 5932 0718"`, when it was asked for                                                                                                                                     |
 | `expires`      | `Date`                          | When it stops working                                                                                                                                                                            |
 | `localOnly`    | `boolean`                       | Whether the host was on no relay when it made the link, which then works only for a device that reaches this computer directly. Say so beside the link                                           |
-| `paired()`     | `Promise<PairedDevice \| null>` | Waits until a device has paired with it; `null` when it has ended unused                                                                                                                         |
+| `paired()`     | `Promise<PairedDevice \| null>` | Waits until a device has paired with it; `null` when it has ended unused. The device comes online a little later                                                                                 |
 | `codeVoided()` | `Promise<boolean>`              | Waits until the code stops working. `true` when three wrong ones were tried: say so, and that the link still works. `false` when the whole invitation has ended, and at once when it has no code |
 | `cancel()`     | `void`                          | Ends it now. A device whose pairing has already begun still gets in                                                                                                                              |
 

@@ -70,7 +70,7 @@ Where in the discovery service a host leaves word of itself for as long as a sho
 _Avoid_: slot, channel, room
 
 **Management request**:
-A paired device asking a host to invite, rename or revoke a device.
+A paired device asking a host to list its devices, or to invite, rename or revoke one.
 
 **Management policy**:
 A host's answer to who may make management requests.
@@ -86,7 +86,7 @@ What an embedding app says over link, defined by the app and carried unchanged.
 _Avoid_: product protocol, link protocol
 
 **Control protocol**:
-What link says to itself between a host and its devices: presence, goodbyes, device details, management requests.
+What link says to itself between a host and its devices: presence, goodbyes and addresses.
 
 **Stream**:
 One ordered flow of bytes inside a connection, carrying the identity of the device at the other end.

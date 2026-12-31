@@ -4,7 +4,7 @@ English | [简体中文](README.zh.md)
 
 The smallest NSH app on `xshell-link`: it joins computers with a pairing link or a short code, remembers them, shows
 which are online and by which path, sends them messages and
-lets them count in an answer that goes on. On a computer it can be a host itself.
+lets them count in an answer that goes on. It lists the devices of a computer, and invites and removes them. On a computer it can be a host itself.
 Use it with the [sample host](../host/README.md) to try link, and as a start for an app of your own. link brings no
 screens, so those for joining and for the joined computers are here to copy from.
 
@@ -87,6 +87,8 @@ The page and these two files aren't at link.xshell.app yet. Until they are, past
 - `src/HostList.tsx`, `src/LinkStatus.tsx`: the joined computers, and whether one can be reached
 - `src/Messages.tsx`: what the sample does with a host: messages and the count
 - `src/ThisComputer.tsx`, `src/DeviceList.tsx`: this computer as a host, the invitation, and the devices that have joined
+- `src/HostDevices.tsx`: the devices of a joined computer, managed from here
+- `src/Invitation.tsx`: a link for one more device, for both
 - `src/hosting.ts`: starting as a host, and what it answers
 - `src/connection.ts`: starting, and the sample host's protocol
 - `src/failures.ts`: what a person reads when something fails

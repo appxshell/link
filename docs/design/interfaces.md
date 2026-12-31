@@ -1,7 +1,6 @@
 # Interfaces
 
-What an embedding app calls. What is built is in `docs/reference/`, which is then the one source. What is marked
-**planned** is settled here and built in the order that [its spec](../specs/2026-12-31-apps-as-hosts.md) gives.
+What an embedding app calls, and why it is so. `docs/reference/` is the source for each call.
 
 Both packages have both roles, under the same names. To exchange data an app uses HTTP: requests, statuses, headers and
 bodies that stream. A protocol of its own runs on streams below that: a Rust program gets iroh's own connections, an NSH
@@ -22,16 +21,16 @@ Two rules hold for all of it:
 
 ## Host
 
-| What it does                            | Rust                                                              | TSX                                                                  |
-| --------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Start, stop, identity                   | `Host::start(config)`, `stop()`, `id()`                           | `start(options)`, `stop()`, `id()`                                   |
-| Invite a device                         | `invite(lifetime)`, `invite_with_code(lifetime)`                  | `invite({ minutes?, code? })`                                        |
-| Devices on the roster                   | `devices()`; `presence(id)`                                       | `devices()`, an accessor, each device with its presence              |
-| Hear that these changed                 | `changes()`                                                       | The accessor does it                                                 |
-| Rename, revoke                          | `rename(id, name)`, `revoke(id)`                                  | `rename(id, name)`, `revoke(id)`                                     |
-| Answer requests                         | `serve(service)`: any `tower` service, such as an axum `Router`   | `serve((request, device) => Response)`                               |
-| Take streams of the app's own protocols | `accept()`: a device and its connection                           | `accept()`: a device, the protocol and one stream                    |
-| Who may manage remotely                 | `HostConfig::management` **planned**: everyone, nobody, or ask me | `managedByDevices` **planned**: `true` unless the app says otherwise |
+| What it does                            | Rust                                                            | TSX                                                      |
+| --------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------- |
+| Start, stop, identity                   | `Host::start(config)`, `stop()`, `id()`                         | `start(options)`, `stop()`, `id()`                       |
+| Invite a device                         | `invite(lifetime)`, `invite_with_code(lifetime)`                | `invite({ minutes?, code? })`                            |
+| Devices on the roster                   | `devices()`; `presence(id)`                                     | `devices()`, an accessor, each device with its presence  |
+| Hear that these changed                 | `changes()`                                                     | The accessor does it                                     |
+| Rename, revoke                          | `rename(id, name)`, `revoke(id)`                                | `rename(id, name)`, `revoke(id)`                         |
+| Answer requests                         | `serve(service)`: any `tower` service, such as an axum `Router` | `serve((request, device) => Response)`                   |
+| Take streams of the app's own protocols | `accept()`: a device and its connection                         | `accept()`: a device, the protocol and one stream        |
+| Who may manage remotely                 | `HostConfig::management`: everyone, nobody, or ask me           | `managedByDevices`: `true` unless the app says otherwise |
 
 ```ts
 import { LinkHost } from "xshell-link";
@@ -42,7 +41,7 @@ await LinkHost.start({
   discovery: "https://dns.example.com", // none: no short codes
   pairingPage: "https://my-app.example.com/pair", // none: an invitation is text to paste
   announceLocally: true, // the default
-  managedByDevices: true, // the default; planned
+  managedByDevices: true, // the default
 });
 
 const invitation = await LinkHost.invite({ minutes: 5, code: true });
@@ -77,22 +76,22 @@ await LinkHost.serve(async (request, device) => {
 
 ## Client
 
-| What it does                        | Rust                                                                                 | TSX                                                                              |
-| ----------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| Start, stop, identity               | `Client::start(config)`, `stop()`, `id()`                                            | `start(options)`, `stop()`, `id()`                                               |
-| Join a host                         | `pair(link)`, `find(code)` then `join()`                                             | `pair(link)`, `find(code)` then `join()`                                         |
-| Joined hosts, and changes           | `hosts()`, `presence(host)`, `changes()`                                             | `hosts()`, an accessor, each host with its presence                              |
-| Send a request                      | `fetch(host, request)`                                                               | `fetch(host, path, init)`                                                        |
-| Speak a protocol of the app's own   | `open`, `connect`                                                                    | `open`                                                                           |
-| Leave a host                        | `forget(host)`                                                                       | `forget(host)`                                                                   |
-| Manage a host's devices **planned** | `devices_of(host)`, `invite_to(host, …)`, `rename_on(host, …)`, `revoke_on(host, …)` | `devicesOf(host)`, `inviteTo(host, …)`, `renameOn(host, …)`, `revokeOn(host, …)` |
+| What it does                      | Rust                                                                                 | TSX                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Start, stop, identity             | `Client::start(config)`, `stop()`, `id()`                                            | `start(options)`, `stop()`, `id()`                                               |
+| Join a host                       | `pair(link)`, `find(code)` then `join()`                                             | `pair(link)`, `find(code)` then `join()`                                         |
+| Joined hosts, and changes         | `hosts()`, `presence(host)`, `changes()`                                             | `hosts()`, an accessor, each host with its presence                              |
+| Send a request                    | `fetch(host, request)`                                                               | `fetch(host, path, init)`                                                        |
+| Speak a protocol of the app's own | `open`, `connect`                                                                    | `open`                                                                           |
+| Leave a host                      | `forget(host)`                                                                       | `forget(host)`                                                                   |
+| Manage a host's devices           | `devices_of(host)`, `invite_to(host, …)`, `rename_on(host, …)`, `revoke_on(host, …)` | `devicesOf(host)`, `inviteTo(host, …)`, `renameOn(host, …)`, `revokeOn(host, …)` |
 
 - `Link.fetch` takes what `fetch` takes, with a joined host and a path in place of the address, and resolves with a
   `Response`. It throws an error with an `ERR_LINK_*` code when the host can't be reached or doesn't trust this device; what
   the app's host says, a refusal included, is a status.
 - `devicesOf` reads the list once; a screen that shows it reads again after a change of its own or when it opens.
-- `inviteTo` gives the same `Invitation` as a host's own `invite`. It stays good when the device that asked for it goes
-  offline, as one does whose value is dropped.
+- `inviteTo` gives the same `Invitation` as a host's own `invite`. The host holds it, so it stays good when the device that
+  asked for it goes offline, which then hears no more of it.
 - A device may revoke itself, which is how it leaves a host's roster before it forgets the host. `id()` tells a screen
   which of the devices is this one.
 - A host that doesn't let devices manage it refuses with an error of its own, `ERR_LINK_NOT_ALLOWED`.

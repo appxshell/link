@@ -32,6 +32,20 @@ const REACH: Duration = Duration::from_secs(12);
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
+/// Whether a device on the roster is there now, as its host sees it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DevicePresence {
+    /// Its program is running and connected.
+    Online {
+        /// The way data travels to it now.
+        path: Path,
+        /// How long a message there and back takes on that path.
+        round_trip: Duration,
+    },
+    /// It isn't. A phone's app is offline soon after it leaves the screen.
+    Offline,
+}
+
 /// One line. Fields that this version doesn't know are ignored, so that later ones can say more.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]

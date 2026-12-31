@@ -1,7 +1,8 @@
 //! The iroh endpoint, which only this module makes, the codes link closes connections with, the path a connection takes,
-//! and the lines that link's own protocols say on one.
+//! the lines that link's own protocols say on one, and why a stream breaks off.
 
 mod lines;
+mod stream;
 
 use std::{
     net::{Ipv4Addr, Ipv6Addr},
@@ -13,8 +14,11 @@ use iroh::{
     endpoint::{BindError, BindOpts, Builder, Connection, ConnectionError, VarInt, presets},
 };
 
-pub(crate) use self::lines::{Lines, say};
+use serde::{Deserialize, Serialize};
 use tokio::{select, time::sleep};
+
+pub(crate) use self::lines::{Lines, say};
+pub use self::stream::StreamError;
 
 use crate::discovery::{LocalSearch, ports_of};
 
@@ -89,7 +93,8 @@ fn builder(key: SecretKey, relays: RelayMode, alpns: Vec<Vec<u8>>) -> Builder {
 }
 
 /// The way a connection's data travels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Path {
     /// From one device to the other.
     Direct,

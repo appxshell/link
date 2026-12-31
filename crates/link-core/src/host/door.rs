@@ -11,13 +11,15 @@ use tokio::{select, sync::mpsc, task::JoinSet, time::timeout};
 use tracing::{debug, warn};
 
 use super::{
-    DeviceConnection, code_door::CodeDoor, open_connections::OpenConnections, presence::Presences,
+    DeviceConnection, code_door::CodeDoor, inviter::Inviter, open_connections::OpenConnections,
+    presence::Presences,
 };
 use crate::{
     changes::Changed,
     connection::NOT_PAIRED,
     control,
     exchange::{self, Services},
+    manage::{self, Management},
     pairing::{self, Answer, Claimed, Invitations, Refusal, Request},
     roster::{ChangeError, Roster},
 };
@@ -32,6 +34,9 @@ pub(super) struct Door {
     pub(super) name: String,
     pub(super) roster: Roster,
     pub(super) invitations: Arc<Invitations>,
+    pub(super) inviter: Inviter,
+    /// Which devices may manage the host.
+    pub(super) management: Management,
     pub(super) open: OpenConnections,
     pub(super) presences: Presences,
     /// Tells the program of changes to the roster and to who is there.
@@ -72,7 +77,7 @@ impl Door {
         while visitors.join_next().await.is_some() {}
     }
 
-    async fn answer(&self, incoming: Incoming, app: &Sender<DeviceConnection>) {
+    async fn answer(self: &Arc<Self>, incoming: Incoming, app: &Sender<DeviceConnection>) {
         match timeout(HANDSHAKE, async { incoming.await }).await {
             Ok(Ok(connection)) if connection.alpn() == pairing::ALPN => {
                 self.pair(connection).await;
@@ -83,9 +88,9 @@ impl Door {
         }
     }
 
-    /// Stays with a device's connection to the end: link's own answers it on the control protocol, the app's service on
-    /// HTTP, and the app gets it on the others. Anyone else's is closed.
-    async fn admit(&self, connection: Connection, app: &Sender<DeviceConnection>) {
+    /// Stays with a device's connection to the end: link's own answers it on the control and management protocols, the
+    /// app's service on HTTP, and the app gets it on the others. Anyone else's is closed.
+    async fn admit(self: &Arc<Self>, connection: Connection, app: &Sender<DeviceConnection>) {
         let id = connection.remote_id();
         let mut closed = pin!(connection.weak_handle().closed());
         // Before the look at the roster: a device that is revoked in between is then found among the open ones.
@@ -112,6 +117,10 @@ impl Door {
                 .await;
             return self.seen(id).await;
         }
+        if connection.alpn() == manage::ALPN {
+            self.manage(&connection).await;
+            return self.seen(id).await;
+        }
         select! {
             sent = app.send(DeviceConnection { device, connection }) => {
                 if sent.is_ok() {
@@ -132,6 +141,18 @@ impl Door {
             // Not worth refusing the device for.
             Err(error) => warn!(%error, "when the device was last online is lost"),
         }
+    }
+
+    pub(super) async fn rename(&self, id: EndpointId, name: &str) -> Result<(), ChangeError> {
+        self.roster.rename(id, name).await?;
+        self.changed.tell();
+        Ok(())
+    }
+
+    /// A device is off the roster now, and has nothing more to do here.
+    pub(super) fn revoked(&self, id: EndpointId) {
+        self.open.close(id);
+        self.changed.tell();
     }
 
     async fn pair(&self, connection: Connection) {

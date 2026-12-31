@@ -111,8 +111,7 @@ sequenceDiagram
 In the first version, every paired device may invite devices, rename them and revoke them. Requests travel over a
 protocol of their own, `xshell/link/manage/1`, and `link-core` carries them out, so an app writes nothing for them. Before each, `link-core` asks the
 host's management policy: every paired device, nobody, or whom the app's callback lets
-([0011](../decisions/0011-any-paired-device-manages.md)). This is planned, in
-[its spec](../specs/2026-12-31-apps-as-hosts.md).
+([0011](../decisions/0011-any-paired-device-manages.md)). The messages are in [the reference](../reference/manage.md).
 
 ## Revocation
 

@@ -155,6 +155,21 @@ devices.none:
   zh-CN: "还没有设备加入"
   zh-TW: "還沒有裝置加入"
 
+devices.show:
+  en: "Show its devices"
+  zh-CN: "显示它的设备"
+  zh-TW: "顯示它的裝置"
+
+devices.refresh:
+  en: "Refresh"
+  zh-CN: "刷新"
+  zh-TW: "重新整理"
+
+devices.this_one:
+  en: "This device"
+  zh-CN: "这台设备"
+  zh-TW: "這部裝置"
+
 devices.remove:
   en: "Remove"
   zh-CN: "移除"
@@ -222,9 +237,9 @@ failures.ERR_LINK_UNREACHABLE:
   zh-TW: "連不上這部電腦。請確認它正在執行，並且兩部裝置都已連網。"
 
 failures.ERR_LINK_HOST_FAILED:
-  en: "The computer couldn't save the pairing. Look at its screen, then try again."
-  zh-CN: "电脑没能保存配对。请查看它的屏幕，然后重试。"
-  zh-TW: "電腦沒能儲存配對。請查看它的螢幕，然後重試。"
+  en: "The computer couldn't do it. Look at its screen, then try again."
+  zh-CN: "电脑没能完成。请查看它的屏幕，然后重试。"
+  zh-TW: "電腦沒能完成。請查看它的螢幕，然後重試。"
 
 failures.ERR_LINK_NOT_UNDERSTOOD:
   en: "This app and the computer don't understand each other. Update both."
@@ -240,6 +255,16 @@ failures.ERR_LINK_NOT_PAIRED:
   en: The computer has removed this device. Join it again with a new link.
   zh-CN: 这台电脑已移除这台设备。请用新链接重新加入。
   zh-TW: 這部電腦已移除這部裝置。請用新連結重新加入。
+
+failures.ERR_LINK_NOT_ALLOWED:
+  en: "The computer doesn't let devices manage it."
+  zh-CN: "这台电脑不允许设备管理它。"
+  zh-TW: "這部電腦不允許裝置管理它。"
+
+failures.ERR_LINK_UNKNOWN_DEVICE:
+  en: "The computer no longer has this device. Refresh the list."
+  zh-CN: "这台电脑上已没有这台设备。请刷新列表。"
+  zh-TW: "這部電腦上已沒有這部裝置。請重新整理清單。"
 
 failures.ERR_LINK_INTERRUPTED:
   en: The connection ended before the answer came. The computer may have the message.

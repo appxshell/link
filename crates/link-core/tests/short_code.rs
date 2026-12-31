@@ -712,3 +712,28 @@ fn a_code_reads_however_it_was_typed() {
     }
     assert!(!format!("{code:?}").contains("4821"));
 }
+
+#[tokio::test]
+async fn a_device_shows_a_code_of_its_host_and_hears_when_it_is_void() {
+    let site = Site::new().await;
+    let (phone, _phone_folder) = site.device("Phone").await;
+    let invitation = site.host.invite(MINUTES).await;
+    phone.pair(&read(&invitation)).await.unwrap();
+    let (laptop, _laptop_folder) = site.device("Laptop").await;
+
+    let invitation = phone
+        .invite_to(site.host.id(), MINUTES, true)
+        .await
+        .unwrap();
+    let code = invitation.code().unwrap().to_owned();
+    for by in 1..=3 {
+        laptop.find(&off_by(&code, by)).await.unwrap_err();
+    }
+
+    let voided = timeout(Duration::from_secs(5), invitation.code_voided()).await;
+    assert_eq!(voided, Ok(true));
+    // The link still works.
+    laptop.pair(&read(&invitation)).await.unwrap();
+    let joined = timeout(Duration::from_secs(5), invitation.paired()).await;
+    assert_eq!(joined.unwrap().unwrap().id, laptop.id());
+}

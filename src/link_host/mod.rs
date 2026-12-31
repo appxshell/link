@@ -14,7 +14,7 @@ use std::{
 
 use async_channel::Receiver;
 use link_core::{
-    Changes, DevicePresence as CorePresence, Host, HostConfig, KeyStore, StartError,
+    Changes, DevicePresence as CorePresence, Host, HostConfig, KeyStore, Management, StartError,
     iroh::{EndpointId, RelayMode},
 };
 use nsh_core::prelude::*;
@@ -56,11 +56,14 @@ pub struct HostOptions {
     pub pairing_page: Option<String>,
     /// Whether paired devices on the same network can find this computer when its address has changed (default: true).
     pub announce_locally: Option<bool>,
+    /// Whether paired devices may list this host's devices, invite others, rename and revoke, from where they are (default:
+    /// true).
+    pub managed_by_devices: Option<bool>,
     /// The app's own protocols, for `accept`, such as `"xshell/my-app/1"` (default: none).
     pub protocols: Option<Vec<String>>,
 }
 
-/// How `LinkHost.invite` makes an invitation.
+/// How `LinkHost.invite` and `Link.inviteTo` make an invitation.
 #[derive(Debug, Clone, Default, PartialEq, JsObject)]
 pub struct InvitationOptions {
     /// How long it lasts (default: 5), at most 60, and 10 with a code.
@@ -68,6 +71,17 @@ pub struct InvitationOptions {
     /// Whether it has a short code too, to type where the link can be neither scanned nor pasted (default: false). It
     /// needs a relay and `discovery`.
     pub code: Option<bool>,
+}
+
+impl InvitationOptions {
+    pub(crate) fn lifetime(&self) -> Result<Duration, JsError> {
+        Duration::try_from_secs_f64(self.minutes.unwrap_or(INVITATION) * 60.0)
+            .map_err(|error| JsError::Range(format!("minutes: {error}")))
+    }
+
+    pub(crate) fn with_code(&self) -> bool {
+        self.code.unwrap_or(false)
+    }
 }
 
 /// The system a device runs.
@@ -137,14 +151,19 @@ pub struct Device {
 impl Device {
     /// `device` as `host` sees it now.
     fn seen(host: &Host, device: link_core::Device) -> Self {
+        // Revoked just now, it is as good as offline.
+        let presence = host.presence(device.id).unwrap_or(CorePresence::Offline);
+        Self::new(device, presence)
+    }
+
+    pub(crate) fn new(device: link_core::Device, presence: CorePresence) -> Self {
         Self {
-            presence: match host.presence(device.id) {
-                Some(CorePresence::Online { path, round_trip }) => DevicePresence::Online {
+            presence: match presence {
+                CorePresence::Online { path, round_trip } => DevicePresence::Online {
                     path: path.into(),
                     round_trip: round_trip.as_millis() as f64,
                 },
-                // Revoked just now, it is as good as offline.
-                _ => DevicePresence::Offline,
+                CorePresence::Offline => DevicePresence::Offline,
             },
             id: device.id.to_string(),
             name: device.name,
@@ -218,6 +237,11 @@ impl LinkHost {
             announce_locally: options.announce_locally.unwrap_or(true),
             discovery: options.discovery,
             pairing_page: options.pairing_page,
+            management: if options.managed_by_devices.unwrap_or(true) {
+                Management::Everyone
+            } else {
+                Management::Nobody
+            },
             alpns: protocols.into_iter().map(String::into_bytes).collect(),
         };
         let new = role()
@@ -246,12 +270,10 @@ impl LinkHost {
     /// elsewhere.
     pub async fn invite(options: Option<InvitationOptions>) -> Result<LinkInvitation, JsError> {
         let options = options.unwrap_or_default();
-        let seconds = options.minutes.unwrap_or(INVITATION) * 60.0;
-        let lifetime = Duration::try_from_secs_f64(seconds)
-            .map_err(|error| JsError::Range(format!("minutes: {error}")))?;
+        let lifetime = options.lifetime()?;
         let host = Arc::clone(&hosting()?.host);
         off_engine(async move {
-            if options.code.unwrap_or(false) {
+            if options.with_code() {
                 host.invite_with_code(lifetime).await
             } else {
                 Ok(host.invite(lifetime).await)
@@ -366,6 +388,6 @@ fn keep_showing_devices(mut changes: Changes) {
     });
 }
 
-fn identity(device: &str) -> Result<EndpointId, JsError> {
+pub(crate) fn identity(device: &str) -> Result<EndpointId, JsError> {
     device.parse().map_err(|_| unknown_device(device))
 }

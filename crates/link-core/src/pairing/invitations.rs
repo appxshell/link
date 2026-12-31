@@ -7,6 +7,7 @@ use std::{
 };
 
 use iroh::EndpointId;
+use serde::{Deserialize, Serialize};
 use tokio::{select, sync::watch, time::timeout_at};
 
 use super::{ShortCode, protocol::Refusal, secret::Secret};
@@ -21,6 +22,9 @@ pub(crate) const MAX_CODE_LIFETIME: Duration = Duration::from_secs(10 * 60);
 /// How many wrong codes a host hears before the code is void.
 const MOST_WRONG: u8 = 3;
 
+/// How long after an invitation's time a device still waits for its host to say how it ended.
+const LATE_NEWS: Duration = Duration::from_secs(10);
+
 /// How long an invitation is remembered after its time, so that a late device hears why it can't pair.
 const MEMORY: Duration = Duration::from_secs(60 * 60);
 
@@ -30,19 +34,31 @@ const MEMORY: Duration = Duration::from_secs(60 * 60);
 /// Dropping it changes nothing: the link and the code stay good until a device uses it, it expires or the host stops.
 pub struct Invitation {
     link: String,
+    code: Option<String>,
     local_only: bool,
-    secret: Secret,
     lasts: Lasts,
     state: watch::Receiver<State>,
-    /// Weak, so that `paired` hears when the host is gone.
-    invitations: Weak<Invitations>,
-    code: Option<Code>,
+    /// How many wrong codes were tried.
+    wrong: watch::Receiver<u8>,
+    end: Box<dyn Fn() + Send + Sync>,
 }
 
-/// An invitation's short code, for the person who reads it out.
-struct Code {
-    digits: String,
-    wrong: watch::Receiver<u8>,
+/// What a host says of an invitation that it made for a device.
+#[derive(Debug, Serialize, Deserialize)]
+pub(crate) struct Offered {
+    link: String,
+    code: Option<String>,
+    local_only: bool,
+    /// How many seconds it still lasts, since the two clocks may differ.
+    seconds: u64,
+}
+
+/// What a device hears of an invitation that a host made for it, handed on to the [`Invitation`] that its program has.
+/// Dropping it ends the wait of that program: nothing more is heard.
+#[derive(Debug)]
+pub(crate) struct News {
+    state: watch::Sender<State>,
+    wrong: watch::Sender<u8>,
 }
 
 /// An invitation's short code, for the door that lets devices in by it.
@@ -121,13 +137,14 @@ pub(crate) enum Claimed {
 pub(crate) struct Claim(watch::Sender<State>);
 
 impl Invitations {
-    /// Opens an invitation. `link` makes the text that hands its secret over.
+    /// Opens an invitation, and gives it a short code when there is one. `link` makes the text that hands its secret over.
     pub(crate) fn open(
         self: &Arc<Self>,
         lifetime: Duration,
         local_only: bool,
+        code: Option<ShortCode>,
         link: impl FnOnce(Secret) -> String,
-    ) -> Invitation {
+    ) -> (Invitation, Option<CodeOffer>) {
         let lifetime = lifetime.min(MAX_LIFETIME);
         let secret = Secret::generate();
         let lasts = Lasts {
@@ -143,15 +160,32 @@ impl Invitations {
             state: sender,
         });
         drop(entries);
-        Invitation {
+        let (tries, wrong) = watch::channel(0);
+        let invitation = Invitation {
             link: link(secret),
+            code: code.as_ref().map(ToString::to_string),
             local_only,
+            lasts,
+            state: state.clone(),
+            wrong,
+            end: Box::new({
+                let invitations = Arc::downgrade(self);
+                move || {
+                    if let Some(invitations) = invitations.upgrade() {
+                        invitations.cancel(&secret);
+                    }
+                }
+            }),
+        };
+        let offer = code.map(|code| CodeOffer {
+            code,
+            wrong: tries,
             secret,
             lasts,
             state,
             invitations: Arc::downgrade(self),
-            code: None,
-        }
+        });
+        (invitation, offer)
     }
 
     /// Takes the invitation with this secret for `device`, or says why it can't have it.
@@ -171,6 +205,13 @@ impl Invitations {
             .iter()
             .find(|entry| entry.secret.matches(secret))
             .ok_or(Refusal::Unknown)
+    }
+
+    fn cancel(&self, secret: &Secret) {
+        // A used one stays, for a device that missed the answer.
+        self.lock().retain(|entry| {
+            !entry.secret.matches(secret) || matches!(*entry.state.borrow(), State::Used(_))
+        });
     }
 
     /// Ends all of them, for a host that stops.
@@ -252,6 +293,23 @@ impl Claim {
     }
 }
 
+impl News {
+    /// This device has paired with it.
+    pub(crate) fn paired(&self, device: Device) {
+        self.state.send_replace(State::Used(device));
+    }
+
+    /// Its code was tried too often.
+    pub(crate) fn code_voided(&self) {
+        self.wrong.send_replace(MOST_WRONG);
+    }
+
+    /// Waits until the program has let go of the invitation.
+    pub(crate) async fn unheard(&self) {
+        self.state.closed().await;
+    }
+}
+
 impl Drop for Claim {
     fn drop(&mut self) {
         self.0.send_if_modified(|state| {
@@ -265,22 +323,43 @@ impl Drop for Claim {
 }
 
 impl Invitation {
-    /// Gives it a short code too, and returns the code for the door that takes it.
-    pub(crate) fn with_code(mut self, code: ShortCode) -> (Self, CodeOffer) {
-        let (sender, wrong) = watch::channel(0);
-        self.code = Some(Code {
-            digits: code.to_string(),
+    /// One that a host made for this device. `end` tells that host to cancel it.
+    pub(crate) fn elsewhere(
+        offered: Offered,
+        end: impl Fn() + Send + Sync + 'static,
+    ) -> (Self, News) {
+        let (state_news, state) = watch::channel(State::Open);
+        let (wrong_news, wrong) = watch::channel(0);
+        let left = Duration::from_secs(offered.seconds).min(MAX_LIFETIME);
+        let invitation = Self {
+            link: offered.link,
+            code: offered.code,
+            local_only: offered.local_only,
+            lasts: Lasts {
+                // The host says when it is over. This is for when it says nothing.
+                until: Instant::now() + left + LATE_NEWS,
+                until_by_calendar: SystemTime::now() + left,
+            },
+            state,
             wrong,
-        });
-        let offer = CodeOffer {
-            code,
-            wrong: sender,
-            secret: self.secret,
-            lasts: self.lasts,
-            state: self.state.clone(),
-            invitations: self.invitations.clone(),
+            end: Box::new(end),
         };
-        (self, offer)
+        let news = News {
+            state: state_news,
+            wrong: wrong_news,
+        };
+        (invitation, news)
+    }
+
+    /// What a host tells the device that it made this one for.
+    pub(crate) fn offered(&self) -> Offered {
+        let left = self.lasts.until.saturating_duration_since(Instant::now());
+        Offered {
+            link: self.link.clone(),
+            code: self.code.clone(),
+            local_only: self.local_only,
+            seconds: left.as_secs(),
+        }
     }
 
     /// The pairing link, or the ticket alone when the host has no pairing page. Show it as a QR code and as text to
@@ -292,17 +371,17 @@ impl Invitation {
     /// The short code, as `4821 5932 0718`, when it was made with one. Whoever types it first can use the invitation, so
     /// keep it out of logs.
     pub fn code(&self) -> Option<&str> {
-        self.code.as_ref().map(|code| &*code.digits)
+        self.code.as_deref()
     }
 
     /// Waits until the short code stops working, and says whether that is because wrong ones were tried too often: `true`
     /// after the third. The link then still works. `false` when the whole invitation has ended, and at once when it has no
     /// code.
     pub async fn code_voided(&self) -> bool {
-        let Some(code) = &self.code else {
+        if self.code.is_none() {
             return false;
-        };
-        let mut wrong = code.wrong.clone();
+        }
+        let mut wrong = self.wrong.clone();
         select! {
             biased;
             // An error is the host letting go of the code.
@@ -342,12 +421,6 @@ impl Invitation {
 
     /// Ends it now. A device whose pairing has already begun still gets in.
     pub fn cancel(&self) {
-        let Some(invitations) = self.invitations.upgrade() else {
-            return;
-        };
-        // A used one stays, for a device that missed the answer.
-        invitations.lock().retain(|entry| {
-            !entry.secret.matches(&self.secret) || matches!(*entry.state.borrow(), State::Used(_))
-        });
+        (self.end)();
     }
 }

@@ -11,8 +11,8 @@ use std::{
 use iroh_relay::server::{RelayConfig, Server, ServerConfig};
 use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
-    Client, ClientConfig, DeviceConnection, Host, HostConfig, Invitation, KeyStore, PairingLink,
-    Presence, StreamError,
+    Client, ClientConfig, DeviceConnection, Host, HostConfig, Invitation, KeyStore, Management,
+    PairingLink, Presence, StreamError,
     iroh::{
         Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, TransportAddr,
         endpoint::{Connection, ReadToEndError, presets},
@@ -47,6 +47,7 @@ pub fn host_config(folder: &Path) -> HostConfig {
         next_relays: Vec::new(),
         announce_locally: false,
         discovery: None,
+        management: Management::Everyone,
         pairing_page: Some("https://app.example/pair".to_owned()),
         alpns: vec![APP.to_vec()],
     }

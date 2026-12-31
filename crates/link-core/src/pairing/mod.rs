@@ -13,8 +13,8 @@ mod secret;
 mod short_code;
 
 pub use invitations::Invitation;
-pub(crate) use invitations::{Claimed, CodeOffer, Invitations, MAX_CODE_LIFETIME};
+pub(crate) use invitations::{Claimed, CodeOffer, Invitations, MAX_CODE_LIFETIME, News, Offered};
 pub use link::{InvalidLink, PairingLink};
 pub(crate) use link::{PairingPage, Ticket};
 pub(crate) use protocol::{ALPN, Answer, AskError, Refusal, Request, ask, receive};
-pub use short_code::{InvalidCode, ShortCode};
+pub use short_code::{CodeError, InvalidCode, ShortCode};

@@ -15,7 +15,7 @@ use crate::{
     connection::{INVITATION_OVER, open_code_endpoint},
     discovery::{Place, Service, ServiceError, Word},
     pairing::{
-        Answer, CodeOffer, Request, ShortCode,
+        Answer, CodeError, CodeOffer, Request, ShortCode,
         by_code::{self, Wish},
     },
 };
@@ -25,28 +25,6 @@ const RELAY_PATIENCE: Duration = Duration::from_secs(10);
 
 /// How many places are tried. With one in ten of them taken, all these are once in a hundred million times.
 const MOST_PLACES: usize = 8;
-
-/// Why a host has no short code to give. A pairing link works all the same.
-#[derive(Debug, thiserror::Error)]
-#[non_exhaustive]
-pub enum CodeError {
-    /// The host was started without a discovery service.
-    #[error("no discovery service is set")]
-    NoDiscovery,
-    /// The host is on no relay, because it has none or reaches none now.
-    #[error("the host is on no relay")]
-    NoRelay,
-    /// The discovery service didn't answer, or not as one does.
-    #[error("the discovery service can't be reached: {0}")]
-    DiscoveryUnreachable(#[source] Box<dyn std::error::Error + Send + Sync>),
-    /// The places that were tried all belong to other hosts now, or somebody is taking them. Try again in an hour at the
-    /// latest.
-    #[error("the discovery service has no free place now")]
-    NoFreePlace,
-    /// The system gave no endpoint.
-    #[error("the network can't be used: {0}")]
-    Network(#[source] Box<dyn std::error::Error + Send + Sync>),
-}
 
 impl From<ServiceError> for CodeError {
     fn from(error: ServiceError) -> Self {

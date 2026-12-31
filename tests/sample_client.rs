@@ -25,7 +25,7 @@ use discovery_service::DiscoveryService;
 use http_body_util::{Empty, channel::Channel};
 use iroh_relay::server::{RelayConfig, Server, ServerConfig};
 use link_core::{
-    Client, ClientConfig, CodeError, Host, HostConfig, KeyStore,
+    Client, ClientConfig, CodeError, Host, HostConfig, KeyStore, Management,
     iroh::{
         RelayMode, RelayUrl,
         endpoint::{RecvStream, SendStream},
@@ -246,6 +246,42 @@ seen.push(await code(Link.fetch(joined.id, "/")));
 outcome.set(seen.join(" | "));
 "#;
 
+/// An app that is client and host at once, and manages itself.
+const MANAGING: &str = r#"
+import { mount, signal, Text } from "nsh";
+import { Link, LinkHost } from "xshell-link";
+
+const outcome = signal("");
+mount(() => <Text>{outcome()}</Text>);
+
+const seen: string[] = [];
+const code = (work: Promise<unknown>) => work.then(() => "none", (error) => error.code ?? error.message);
+
+const options = { name: "Computer", announceLocally: false };
+await LinkHost.start(options);
+await Link.start({ name: "Phone" });
+const { id } = await Link.pair((await LinkHost.invite()).link);
+const devices = await LinkHost.devices();
+const self = await Link.id();
+
+const [listed, ...others] = await Link.devicesOf(id);
+seen.push(listed!.name, String(listed!.id === self), String(listed!.joined instanceof Date), String(others.length));
+const invitation = await Link.inviteTo(id, { minutes: 1 });
+seen.push(String(Link.hostOf(invitation.link) === id), String(invitation.code));
+invitation.cancel();
+seen.push(String(await invitation.paired()), await code(Link.inviteTo(id, { code: true })));
+await Link.renameOn(id, self, "My phone");
+seen.push(devices()[0]!.name, await code(Link.renameOn(id, id, "x")), await code(Link.renameOn(id, "nobody", "x")));
+seen.push((await Link.revokeOn(id, self)).name, await code(Link.devicesOf(id)));
+while (devices().length > 0) await new Promise((resolve) => setTimeout(resolve, 20));
+
+await LinkHost.stop();
+await LinkHost.start({ ...options, managedByDevices: false });
+await Link.pair((await LinkHost.invite()).link);
+seen.push(await code(Link.devicesOf(id)), await code(Link.revokeOn(id, self)), String(devices().length));
+outcome.set(seen.join(" | "));
+"#;
+
 const MINUTES: Duration = Duration::from_secs(5 * 60);
 
 fn ui_sets() -> Vec<Registry> {
@@ -430,6 +466,7 @@ async fn run_host(folder: &Path, meeting: Option<&Meeting>) -> Arc<Host> {
         announce_locally: false,
         discovery: meeting.map(|meeting| meeting.service.address.clone()),
         pairing_page: Some("https://link.xshell.app/pair".to_owned()),
+        management: Management::Everyone,
         alpns: vec![ECHO.to_vec()],
     })
     .await
@@ -640,14 +677,7 @@ fn two_people_connect_their_computers_with_the_sample_client_alone() {
     host.press("label:Let devices join this computer").unwrap();
     shows(&mut host, "No devices have joined yet");
     host.press("role:button[Invite a device]").unwrap();
-    shows(&mut host, "id:invitation");
-    let link = host
-        .screen()
-        .texts()
-        .into_iter()
-        .find(|text| text.contains("/pair#"))
-        .unwrap()
-        .to_owned();
+    let link = invitation(&mut host);
 
     let mut client = open_on_computer(laptop.path());
     join(&mut client, &link);
@@ -739,6 +769,69 @@ async fn device(name: &str, link: &str) -> (Client, TempDir) {
     .unwrap();
     client.pair(&link.parse().unwrap()).await.unwrap();
     (client, folder)
+}
+
+#[test]
+fn an_app_manages_a_host_that_lets_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = open_source(MANAGING, folder.path());
+
+    let expected = [
+        "Phone | true | true | 0 | true | null | null | ERR_LINK_NO_DISCOVERY",
+        "My phone | ERR_LINK_UNKNOWN_DEVICE | ERR_LINK_UNKNOWN_DEVICE",
+        "My phone | ERR_LINK_NOT_PAIRED",
+        "ERR_LINK_NOT_ALLOWED | ERR_LINK_NOT_ALLOWED | 1",
+    ];
+    shows(&mut app, &expected.join(" | "));
+}
+
+#[test]
+fn a_person_manages_the_computer_from_another_device() {
+    let computer = Computer::start();
+    let [first, second] = [(); 2].map(|()| tempfile::tempdir().unwrap());
+    let mut phone = open(first.path());
+    join(&mut phone, &computer.invite());
+    joined(&mut phone);
+    shows(&mut phone, "id:status >> text:/^Online/");
+
+    phone.press("role:button[Show its devices]").unwrap();
+    shows(
+        &mut phone,
+        "id:host-devices >> text:/^This device · Online/",
+    );
+    phone.press("role:button[Invite a device]").unwrap();
+    let link = invitation(&mut phone);
+    let mut tablet = open(second.path());
+    join(&mut tablet, &link);
+    joined(&mut tablet);
+    shows(&mut phone, "id:host-devices >> text:Remove >> nth=1");
+    assert_eq!(computer.host.devices().len(), 2);
+
+    phone
+        .press("id:host-devices >> text:Remove >> nth=1")
+        .unwrap();
+    phone
+        .press("id:remove-question >> role:button[Remove]")
+        .unwrap();
+    shows(&mut tablet, "Removed this device");
+    phone
+        .wait_for_gone(
+            "id:host-devices >> text:Remove >> nth=1",
+            Duration::from_secs(30),
+        )
+        .unwrap();
+    assert_eq!(computer.host.devices().len(), 1);
+}
+
+/// The link of the invitation that the app shows.
+fn invitation(app: &mut Headless) -> String {
+    shows(app, "id:invitation");
+    let link = app
+        .screen()
+        .texts()
+        .into_iter()
+        .find(|text| text.contains("/pair#"));
+    link.unwrap().to_owned()
 }
 
 #[test]

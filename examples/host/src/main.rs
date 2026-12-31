@@ -23,7 +23,7 @@ use clap::Parser;
 use http_body_util::channel::Channel;
 use tokio::{select, sync::mpsc, time::interval};
 use xshell_link_sdk::{
-    Device, DevicePresence, Host, HostConfig, KeyStore, StartError,
+    Device, DevicePresence, Host, HostConfig, KeyStore, Management, StartError,
     iroh::{RelayMode, RelayUrl},
 };
 
@@ -134,6 +134,7 @@ async fn start(options: Options) -> Result<Host, StartError> {
         announce_locally: !options.unannounced,
         discovery: options.discovery,
         pairing_page: Some(options.pairing_page),
+        management: Management::Everyone,
         alpns: Vec::new(),
     })
     .await

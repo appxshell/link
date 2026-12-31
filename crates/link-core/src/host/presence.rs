@@ -8,21 +8,7 @@ use std::{
 
 use iroh::EndpointId;
 
-use crate::{changes::Changed, connection::Path};
-
-/// Whether a device on the roster is there now, as its host sees it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DevicePresence {
-    /// Its program is running and connected.
-    Online {
-        /// The way data travels to it now.
-        path: Path,
-        /// How long a message there and back takes on that path.
-        round_trip: Duration,
-    },
-    /// It isn't. A phone's app is offline soon after it leaves the screen.
-    Offline,
-}
+use crate::{changes::Changed, connection::Path, control::DevicePresence};
 
 /// The devices that are there.
 #[derive(Debug)]

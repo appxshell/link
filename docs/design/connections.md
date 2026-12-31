@@ -12,7 +12,7 @@ Connections are sorted by ALPN:
 | `xshell/link/pair/1`   | Pairing                                                     | link, as host               |
 | `xshell/link/ctl/1`    | Control protocol: presence, goodbyes, addresses             | link, as host               |
 | `xshell/link/http/1`   | The app's requests, as HTTP                                 | link, for the app's handler |
-| `xshell/link/manage/1` | Planned: a paired device manages the host's devices         | link, as host               |
+| `xshell/link/manage/1` | A paired device manages the host's devices                  | link, as host               |
 | `xshell/<app>/<n>`     | The app's own protocol, version `n`, such as `xshell/dsh/1` | The app, as host            |
 
 `xshell/link/` is link's; a host can't register an ALPN under it. Apps' prefixes keep them apart.
@@ -70,6 +70,8 @@ How streams share a connection. The numbers are defaults read in the source of i
 
 ## Presence
 
+- A connection counts as online by any path it has. iroh selects one path for all connections with a device, and while a
+  dead one from before is left, that can be a path a new connection doesn't have.
 - From its start to its end a client keeps a connection to each joined host for this alone, beside the app's own. The
   app always knows, and it costs a few small packets every few seconds.
 - A host says goodbye to connected devices before it stops, so they see it offline at once. Closing the connection is

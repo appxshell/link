@@ -2,9 +2,9 @@
 
 mod found_host;
 mod joined_hosts;
+mod managing;
 mod presence;
 mod shared_connections;
-mod stream;
 
 use std::{error::Error, path::PathBuf, sync::Arc, time::Duration};
 
@@ -19,13 +19,13 @@ use tokio::time::timeout;
 pub use self::{
     found_host::{FindError, FoundHost},
     joined_hosts::JoinedHost,
+    managing::{HostDevice, ManageError},
     presence::Presence,
-    stream::StreamError,
 };
 use self::{joined_hosts::JoinedHosts, presence::Presences, shared_connections::SharedConnections};
 use crate::{
     changes::Changes,
-    connection::open_client_endpoint,
+    connection::{StreamError, open_client_endpoint},
     discovery::Service,
     exchange::{self, Body},
     identity::KeyStore,

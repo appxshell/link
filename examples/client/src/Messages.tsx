@@ -1,5 +1,5 @@
 // What the sample does with one joined host: a message to send, the last answer, and a count that comes in number by
-// number.
+// number, and the devices it trusts.
 
 import { cleanup, signal, View } from "nsh";
 import { t } from "nsh/i18n";
@@ -7,6 +7,7 @@ import type { JoinedHost } from "xshell-link";
 import { Button, Card, Field, FieldLabel, Input, Text } from "xshell-ui";
 
 import { type Count, count, send } from "./connection";
+import { HostDevices } from "./HostDevices";
 import { LinkStatus } from "./LinkStatus";
 
 export function Messages(props: { host: JoinedHost }) {
@@ -64,6 +65,7 @@ export function Messages(props: { host: JoinedHost }) {
           {counted()}
         </Text>
       </View>
+      <HostDevices host={props.host} />
     </Card>
   );
 }

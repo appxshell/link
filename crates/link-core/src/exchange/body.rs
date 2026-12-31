@@ -12,7 +12,7 @@ use hyper::body::Incoming;
 use iroh::endpoint::Connection;
 use tokio_util::sync::DropGuard;
 
-use crate::client::StreamError;
+use crate::connection::StreamError;
 
 /// The body of an answer to a client, or of a request to a host, read as it arrives. Dropping it tells the other side
 /// that the rest isn't wanted.

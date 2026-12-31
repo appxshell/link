@@ -69,6 +69,7 @@ Every field is given: link picks no folder, no relay and no name for a program.
 | `announce_locally` | `bool`           | Whether the host says [on its local networks](local-network.md) where it is, so that a paired device there finds it at a new address and with no relay. `true` for a computer at home or in an office. The name it says stays the same on every network, so a host that travels may want `false`                              |
 | `discovery`        | `Option<String>` | The web address of the [discovery service](short-code.md#the-place), such as `https://dns.example.com`, by which a device finds this host with a short code. The device needs the same one. `None` when there is none, and then `invite_with_code` fails. The service sees this computer's IP address whenever a code is made |
 | `pairing_page`     | `Option<String>` | The page of the app's own site that [pairing links](pairing.md#the-link) lead to: `https`, with no `#`. `None` when the app has no site, and then an invitation is the ticket alone                                                                                                                                           |
+| `management`       | `Management`     | [Which paired devices may manage this host](#management) from where they are                                                                                                                                                                                                                                                  |
 | `alpns`            | `Vec<Vec<u8>>`   | The app's own protocols, such as `b"xshell/<app>/1"`, the preferred first, for `accept`. None may start with `xshell/link/`. Empty when requests are all the app needs                                                                                                                                                        |
 
 ### `KeyStore`
@@ -89,6 +90,19 @@ It decides nothing: a device that shows offline may be connecting right now.
 
 What a program keeps for a device it deletes once the device is no longer in `devices()`: compare at the start, since a
 device may have been revoked before the program last stopped, and on each change.
+
+### `Management`
+
+Paired devices can list the host's devices, invite others, rename and revoke, with [the client's
+calls](client.md#managing-a-host). link answers them, and the program only says who may:
+
+| Variant     | Who                                                                                                                                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Everyone`  | Every paired device; the default. A lost phone can then be revoked from any other device, and whoever holds an unlocked one can manage too                                                |
+| `Nobody`    | Only the program itself                                                                                                                                                                   |
+| `Ask(rule)` | Those that `rule` lets: an `Arc` of a function that gets the `Device` and the `ManagementRequest` (`List`, `Invite`, `Rename(id)` or `Revoke(id)`) before each request. It shouldn't wait |
+
+What a device changes shows in `devices` and is told by `changes`, like every other change.
 
 ### `Invitation`
 
@@ -186,7 +200,7 @@ Start a host, pair one device, and answer what devices send:
 use std::time::Duration;
 
 use axum::{Extension, Router, routing::post};
-use xshell_link_sdk::{Device, Host, HostConfig, KeyStore, iroh::RelayMode};
+use xshell_link_sdk::{Device, Host, HostConfig, KeyStore, Management, iroh::RelayMode};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -199,6 +213,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         announce_locally: true,
         discovery: None,
         pairing_page: Some("https://my-app.example.com/pair".to_owned()),
+        management: Management::Everyone,
         alpns: Vec::new(),
     };
     let host = Host::start(config).await.unwrap_or_else(|error| {

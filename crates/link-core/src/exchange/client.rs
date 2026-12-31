@@ -22,7 +22,7 @@ use super::{
     BoxError,
     body::{Body, broken},
 };
-use crate::client::StreamError;
+use crate::connection::StreamError;
 
 /// Sends `request` on a stream of its own, and returns the answer once its head is there.
 pub(crate) async fn send<B>(

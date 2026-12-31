@@ -9,7 +9,8 @@ mod found_host;
 use std::{sync::Arc, time::SystemTime};
 
 use link_core::{
-    Changes, Client, ClientConfig, InvalidCode, InvalidLink, KeyStore, PairingLink, ShortCode,
+    Changes, Client, ClientConfig, DevicePresence, InvalidCode, InvalidLink, KeyStore, PairingLink,
+    ShortCode,
     iroh::{EndpointId, RelayMode},
 };
 use nsh_core::prelude::*;
@@ -18,6 +19,7 @@ pub use self::found_host::FoundHost;
 use crate::{
     exchange::{Exchange, RequestHead},
     failure::{failed, not_started, start_failed, unknown_host},
+    link_host::{self, Device, InvitationOptions, LinkInvitation},
     role::{Role, Running, off_engine, relays, state_folder},
     stream::LinkStream,
 };
@@ -212,6 +214,56 @@ impl Link {
         off_engine(async move { client.open(host, protocol.as_bytes()).await })
             .await
             .map(LinkStream::new)
+            .map_err(failed)
+    }
+
+    /// The devices that a joined host trusts, the first at the front, as they are now. This device is among them, by its
+    /// `id`. Read them again after a change.
+    pub async fn devices_of(host: String) -> Result<Vec<Device>, JsError> {
+        let client = client()?;
+        let host = identity(&host)?;
+        let devices = off_engine(async move { client.devices_of(host).await })
+            .await
+            .map_err(failed)?;
+        Ok(devices
+            .into_iter()
+            .map(|seen| Device::new(seen.device, seen.presence))
+            .collect())
+    }
+
+    /// Has a joined host offer to pair one more device. The host holds the invitation, so it stays good when this device
+    /// goes offline.
+    pub async fn invite_to(
+        host: String,
+        options: Option<InvitationOptions>,
+    ) -> Result<LinkInvitation, JsError> {
+        let client = client()?;
+        let host = identity(&host)?;
+        let options = options.unwrap_or_default();
+        let lifetime = options.lifetime()?;
+        off_engine(async move { client.invite_to(host, lifetime, options.with_code()).await })
+            .await
+            .map(LinkInvitation::new)
+            .map_err(failed)
+    }
+
+    /// Changes the name that a joined host shows a device by: 1 to 64 characters, none a control character.
+    pub async fn rename_on(host: String, device: String, name: String) -> Result<(), JsError> {
+        let client = client()?;
+        let (host, device) = (identity(&host)?, link_host::identity(&device)?);
+        off_engine(async move { client.rename_on(host, device, &name).await })
+            .await
+            .map_err(failed)
+    }
+
+    /// Takes a device off a joined host's list, for good, and has its connections closed: to come back it has to pair again.
+    /// It may be this one.
+    pub async fn revoke_on(host: String, device: String) -> Result<Device, JsError> {
+        let client = client()?;
+        let (host, device) = (identity(&host)?, link_host::identity(&device)?);
+        off_engine(async move { client.revoke_on(host, device).await })
+            .await
+            .map(|device| Device::new(device, DevicePresence::Offline))
             .map_err(failed)
     }
 

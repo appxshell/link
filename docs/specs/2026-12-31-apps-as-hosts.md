@@ -1,6 +1,6 @@
 # Apps as hosts, and hosts managed from devices
 
-2026-12-31. What the two packages will offer is in [Interfaces](../design/interfaces.md), where it is marked planned; this
+2026-12-31. What the two packages offer is in [Interfaces](../design/interfaces.md); this
 says in what order it is built and when it is done.
 
 ## Why
@@ -44,11 +44,11 @@ in place of the lines of JSON they have now.
       pairing again. _(automated)_
 - [x] **An app developer** lets one device send faster than the app reads, and the other devices are still answered.
       _(automated)_
-- [ ] **A device owner** revokes a lost phone from another device: the phone's connections end at once, and the host's app
+- [x] **A device owner** revokes a lost phone from another device: the phone's connections end at once, and the host's app
       **sees** the phone gone from its list. _(automated)_
-- [ ] **A device owner** invites a new device from a paired one, without going to the host. _(automated)_
-- [ ] **A host's owner** who turned management off sees every such request refused, and nothing changed. _(automated)_
-- [ ] **A stranger** who isn't on the roster has the management protocol closed before any request is read. _(automated)_
+- [x] **A device owner** invites a new device from a paired one, without going to the host. _(automated)_
+- [x] **A host's owner** who turned management off sees every such request refused, and nothing changed. _(automated)_
+- [x] **A stranger** who isn't on the roster has the management protocol closed before any request is read. _(automated)_
 
 ## Open questions
 

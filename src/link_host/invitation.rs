@@ -2,19 +2,19 @@
 
 use std::{sync::Arc, time::SystemTime};
 
-use link_core::Invitation;
+use link_core::{DevicePresence, Invitation};
 use nsh_core::prelude::*;
 
-use super::{Device, hosting};
+use super::Device;
 use crate::role::off_engine;
 
-/// An offer to pair one device. Letting go of it changes nothing: it stays good until a device uses it, it expires, it is
+/// An offer to pair one device, with this host (`LinkHost.invite`) or with a joined one (`Link.inviteTo`). Letting go of it changes nothing: it stays good until a device uses it, it expires, it is
 /// cancelled or the host stops.
 #[class(interface)]
 pub struct LinkInvitation(Arc<Invitation>);
 
 impl LinkInvitation {
-    pub(super) fn new(invitation: Invitation) -> Self {
+    pub(crate) fn new(invitation: Invitation) -> Self {
         Self(Arc::new(invitation))
     }
 }
@@ -47,12 +47,13 @@ impl LinkInvitation {
         self.0.local_only()
     }
 
-    /// Waits until a device has paired with it, and resolves with that device; with `null` when it has ended unused.
+    /// Waits until a device has paired with it, and resolves with that device; with `null` when it has ended unused, and for one
+    /// of a joined host also when that host is out of reach. The device may come online a little later.
     pub async fn paired(this: Instance<LinkInvitation>) -> Option<Device> {
         let invitation = this.with(|invitation| Arc::clone(&invitation.0));
-        let device = off_engine(async move { invitation.paired().await }).await?;
-        let hosting = hosting().ok()?;
-        Some(Device::seen(&hosting.host, device))
+        off_engine(async move { invitation.paired().await })
+            .await
+            .map(|device| Device::new(device, DevicePresence::Offline))
     }
 
     /// Waits until the short code stops working. Resolves with `true` when wrong ones were tried too often, and then the

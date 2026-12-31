@@ -40,7 +40,7 @@ together (see [Upgrading](#upgrading)); nothing else is part of link.
 
 | Part              | For                                           | How they get it                                                    | State                                                                                            |
 | ----------------- | --------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `xshell-link-sdk` | A Rust program, as host or client             | A Git dependency at a commit; crates.io from the first release     | Built, but for the management requests of a paired device                                        |
+| `xshell-link-sdk` | A Rust program, as host or client             | A Git dependency at a commit; crates.io from the first release     | Built                                                                                            |
 | `xshell-link`     | An NSH app, as client                         | `nsh add github:appxshell/link`; `nsh add xshell-link` later       | Built. Playing host from TSX isn't                                                               |
 | Link Relay        | Everyone, where no direct path opens          | Ours, or their own from `deploy/`                                  | Runs for development at `relay.link.xshell.app`; the public one is to come                       |
 | Discovery service | Apps that pair by short code                  | Their own from `deploy/`; it is optional                           | Ready to deploy. Ours isn't up                                                                   |
@@ -119,6 +119,7 @@ crates/link-core/src/
   changes/                    how a role tells the program that something changed
   exchange/                   requests and answers as HTTP/1.1, one of each on a stream
   control/                    the control protocol: presence, goodbye, addresses
+  manage/                     the management protocol, and who may use it
   roster/                     a host's trusted devices, and the file they live in
   connection/                 the iroh endpoint, link's close codes, paths, the lines of link's own protocols
   discovery/                  finding a host whose address isn't known: on the local network, and by the service
@@ -148,6 +149,15 @@ skills/appxshell-link/        the skill for agents using link, generated in part
 flowchart TD
   host --> pairing
   host --> control
+  host --> manage
+  client --> manage
+  host --> exchange
+  client --> exchange
+  manage --> pairing
+  manage --> control
+  manage --> roster
+  exchange --> connection
+  exchange --> roster
   host --> changes
   client --> changes
   host --> roster
@@ -171,8 +181,8 @@ flowchart TD
 
 - `host` and `client` are the two public entries, and never import each other. A program may use both, each with a state
   folder of its own.
-- `pairing` and `control` speak their protocols and return results. They don't write the roster: `host` does, after
-  asking its management policy.
+- `pairing`, `control` and `manage` have the protocols and return results. They don't write the roster: `host` does,
+  after asking its management policy.
 - `connection` is the only module that creates an iroh endpoint. `host` has a second one for as long as a short code
   lasts, which speaks nothing but pairing. Every incoming connection passes `host`'s roster check
   before a stream reaches the app; only the two pairing ALPNs skip it.

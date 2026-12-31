@@ -16,6 +16,8 @@ const FAILURES = [
   "ERR_LINK_NOT_SAVED",
   "ERR_LINK_NOT_PAIRED",
   "ERR_LINK_INTERRUPTED",
+  "ERR_LINK_NOT_ALLOWED",
+  "ERR_LINK_UNKNOWN_DEVICE",
 ] as const;
 
 /** Said otherwise after a short code. */

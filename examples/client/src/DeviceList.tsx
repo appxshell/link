@@ -10,6 +10,8 @@ import { presenceInWords } from "./LinkStatus";
 
 type DeviceListProps = {
   devices: PairedDevice[];
+  /** The `id` of this device, when it can be among them. */
+  self?: string;
   /** Takes a device off the host's list, once the person has agreed. */
   onRemove: (device: PairedDevice) => Promise<unknown>;
   testID: string;
@@ -17,6 +19,10 @@ type DeviceListProps = {
 
 export function DeviceList(props: DeviceListProps) {
   const leaving = signal<PairedDevice | null>(null);
+  const status = (device: PairedDevice) =>
+    device.id === props.self
+      ? `${t("devices.this_one")} · ${presenceInWords(device.presence)}`
+      : presenceInWords(device.presence);
   const remove = async () => {
     const device = leaving();
     if (!device) return;
@@ -36,7 +42,7 @@ export function DeviceList(props: DeviceListProps) {
           {(device) => (
             <ListRow
               title={device().name}
-              subtitle={presenceInWords(device().presence)}
+              subtitle={status(device())}
               trailing={
                 <Button
                   variant="ghost"

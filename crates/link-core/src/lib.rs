@@ -15,6 +15,7 @@ mod discovery;
 mod exchange;
 mod host;
 mod identity;
+mod manage;
 mod name;
 mod pairing;
 mod private_folder;
@@ -24,18 +25,20 @@ mod start;
 
 pub use changes::Changes;
 pub use client::{
-    Client, ClientConfig, ConnectError, FindError, ForgetError, FoundHost, JoinedHost, PairError,
-    Presence, StreamError,
+    Client, ClientConfig, ConnectError, FindError, ForgetError, FoundHost, HostDevice, JoinedHost,
+    ManageError, PairError, Presence,
 };
-pub use connection::{NOT_PAIRED, Path};
+pub use connection::{NOT_PAIRED, Path, StreamError};
+pub use control::DevicePresence;
 pub use exchange::Body;
-pub use host::{CodeError, DeviceConnection, DevicePresence, Host, HostConfig};
+pub use host::{DeviceConnection, Host, HostConfig};
 /// The `http` crate whose requests and answers [`Client::fetch`] and [`Host::serve`] take and give.
 pub use http;
 pub use identity::KeyStore;
 /// The iroh this crate is built with. Its stream types are part of link-core's interface, so take it from here: another
 /// version's types would not match.
 pub use iroh;
-pub use pairing::{InvalidCode, InvalidLink, Invitation, PairingLink, ShortCode};
+pub use manage::{Management, ManagementRequest};
+pub use pairing::{CodeError, InvalidCode, InvalidLink, Invitation, PairingLink, ShortCode};
 pub use roster::{ChangeError, Device, Platform};
 pub use start::StartError;

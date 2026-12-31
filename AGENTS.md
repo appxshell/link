@@ -2,7 +2,7 @@
 
 link.xshell: App X Shell's device-to-device connections, built on iroh (link.xshell.app): direct connections first, a
 relay as fallback, self-hostable. It is a platform-layer package that apps embed, not an app. The design is settled and
-in `docs/`; in code there is so far pairing by link and by short code, connecting, finding a host on the local network, presence, HTTP requests and streams, in
+in `docs/`; in code there is so far pairing by link and by short code, connecting, finding a host on the local network, presence, HTTP requests and streams, managing a host from its devices, in
 `link-core`, which programs use through `xshell-link-sdk` (Rust) and `xshell-link` (NSH apps), both with both roles,
 with a sample host and a sample client.
 

@@ -68,3 +68,25 @@ impl FromStr for ShortCode {
         digits.try_into().map(Self).map_err(|_| InvalidCode)
     }
 }
+
+/// Why a host has no short code to give. A pairing link works all the same.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum CodeError {
+    /// The host was started without a discovery service.
+    #[error("no discovery service is set")]
+    NoDiscovery,
+    /// The host is on no relay, because it has none or reaches none now.
+    #[error("the host is on no relay")]
+    NoRelay,
+    /// The discovery service didn't answer, or not as one does.
+    #[error("the discovery service can't be reached: {0}")]
+    DiscoveryUnreachable(#[source] Box<dyn std::error::Error + Send + Sync>),
+    /// The places that were tried all belong to other hosts now, or somebody is taking them. Try again in an hour at the
+    /// latest.
+    #[error("the discovery service has no free place now")]
+    NoFreePlace,
+    /// The system gave no endpoint.
+    #[error("the network can't be used: {0}")]
+    Network(#[source] Box<dyn std::error::Error + Send + Sync>),
+}
