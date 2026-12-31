@@ -2,6 +2,7 @@
 
 use std::{
     collections::BTreeSet,
+    net::SocketAddr,
     sync::{Arc, Weak},
     time::SystemTime,
 };
@@ -12,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use super::ForgetError;
 use crate::{
     control::HostAddress,
+    discovery::ports_of,
     private_folder::{PrivateFolder, PrivateFolderError},
     saved_list::{ListFile, SavedList, SavedListError, unix_seconds},
 };
@@ -42,7 +44,19 @@ impl JoinedHost {
         }
     }
 
+    /// Where to look for it: where it was last known to be, and there at each port that it may be on by now.
     pub(super) fn address(&self) -> EndpointAddr {
+        let mut address = self.last_known();
+        for known in &self.addresses {
+            if let TransportAddr::Ip(known) = known {
+                let there = ports_of(self.id).map(|port| SocketAddr::new(known.ip(), port));
+                address.addrs.extend(there.map(TransportAddr::Ip));
+            }
+        }
+        address
+    }
+
+    fn last_known(&self) -> EndpointAddr {
         EndpointAddr {
             id: self.id,
             addrs: self.addresses.clone(),
@@ -127,7 +141,10 @@ impl JoinedHosts {
         id: EndpointId,
         address: HostAddress,
     ) -> Result<(), ForgetError> {
-        let known = self.host(id).ok_or(ForgetError::UnknownHost(id))?.address();
+        let known = self
+            .host(id)
+            .ok_or(ForgetError::UnknownHost(id))?
+            .last_known();
         let address = address.after(&known);
         if address == known {
             return Ok(());

@@ -9,7 +9,7 @@ use support::{
     MINUTES, client_config, comes_online, host_config, phone_without_relay, read, state_folder,
 };
 #[cfg(not(target_vendor = "apple"))]
-use support::{port_of, stop_and_take_its_port};
+use support::{port_of, stop_and_take_its_ports};
 use tempfile::TempDir;
 use tokio::time::{sleep, timeout};
 
@@ -60,7 +60,7 @@ async fn a_host_that_had_to_take_another_port_is_found() {
         host_and_misled_phone(|host| host.announce_locally = true).await;
     let before = port_of(&host).await;
 
-    let _taken = stop_and_take_its_port(host).await;
+    let _taken = stop_and_take_its_ports(host, &config).await;
     let host = Host::start(config).await.unwrap();
 
     assert_ne!(port_of(&host).await, before);

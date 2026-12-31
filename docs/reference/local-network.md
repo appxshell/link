@@ -32,13 +32,13 @@ that is connected to all its hosts asks nothing. What it finds is one more addre
 prove the host's identity, so a false answer gains nothing. Once connected, [the host says](control.md) where it is, and
 the device remembers that.
 
-| System              | How                                                                                    | What passes on the network      |
-| ------------------- | -------------------------------------------------------------------------------------- | ------------------------------- |
-| Windows, Linux      | link asks for `_xshell-link._udp.local.` and picks its host from the answers           | That some app looks for a host  |
-| macOS, iOS, Android | The system resolves `<name>.local`. The port is the one the host takes by its identity | The name of the host looked for |
+| System              | How                                                                          | What passes on the network      |
+| ------------------- | ---------------------------------------------------------------------------- | ------------------------------- |
+| Windows, Linux      | link asks for `_xshell-link._udp.local.` and picks its host from the answers | That some app looks for a host  |
+| macOS, iOS, Android | The system resolves `<name>.local`. The ports are the two of the host's own  | The name of the host looked for |
 
-A phone can't tell the port that a host had to take when [its own was in use](host.md#where-devices-find-it), and
-doesn't find it this way until it has its own again.
+A phone can't tell the port of a host that could have [neither of its own](host.md#where-devices-find-it), and doesn't
+find it this way until the host has one of them again.
 
 ## Limits
 

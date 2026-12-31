@@ -242,11 +242,14 @@ A host tells every device that connects where it is found: all its relays and it
 them changes. The device remembers it for the next time. So a paired device finds the host again
 
 - **at any relay it knows of**, wherever both are. A host with several relays may use another one after each start;
-- **at its address on the same network**, without a relay too. A host listens on the same UDP port at every start,
-  between 49152 and 65535 and picked by its identity. Another program that has the port makes it take any other;
+- **at its address on the same network**, without a relay too. A host has two UDP ports of its own, picked by its
+  identity: one between 49152 and 65535, and one between 16384 and 32767 for when it can't have the first. Another
+  program may have it, or Windows may keep it back for itself. A device tries both. Only a host that can have neither
+  takes any other;
 - **anywhere on the same network**, when the host is [announced](#hostconfig) there. Its address may have changed. Its
-  port only for devices on Windows and Linux; phones and Macs then need the relay, or the port to be free again at the
-  host's next start. The network has to let [multicast](local-network.md#limits) through, and most at home do.
+  port may be neither of its own only for devices on Windows and Linux; phones and Macs then need the relay, or one of
+  the two to be free again at the host's next start. The network has to let [multicast](local-network.md#limits)
+  through, and most at home do.
 
 A device that finds it in none of these ways has to pair again: one elsewhere that hasn't connected since before the
 host moved.

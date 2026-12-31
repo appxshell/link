@@ -50,13 +50,14 @@ impl AddressLookup for LocalSearch {
 
 /// Phones, and macOS with them, leave asking to the system: on iOS an app may not send multicast itself without a
 /// permission that Apple gives out app by app, and on Android the answers don't reach it without a lock. The system tells
-/// only addresses, so a host that didn't get its own port isn't found this way.
+/// only addresses, so a host that got neither of its own ports isn't found this way.
 #[cfg(any(target_vendor = "apple", target_os = "android"))]
 async fn look_for(host: EndpointId, found: &Sender<Found>) -> Result<(), BoxError> {
-    use super::port_of;
+    use super::ports_of;
 
-    let there = (format!("{}.local", name_of(host)), port_of(host));
-    tell(host, tokio::net::lookup_host(there).await?, found).await
+    let there = tokio::net::lookup_host((format!("{}.local", name_of(host)), 0)).await?;
+    let there = there.flat_map(move |at| ports_of(host).map(|port| SocketAddr::new(at.ip(), port)));
+    tell(host, there, found).await
 }
 
 /// Elsewhere not every system can ask, so link does.
