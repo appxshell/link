@@ -15,6 +15,7 @@ clap = { version = "4", features = ["derive"] }
 data-encoding = "2"
 futures-core = "0.3"
 iroh = "1.7"
+iroh-dns = "1.7"
 iroh-relay = "1.7"
 iroh-tickets = "1"
 link-core = { path = "crates/link-core", version = "0.0.0" }
@@ -28,6 +29,7 @@ rand = "0.10"
 rqrr = { version = "0.11", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+spake2 = "0.4"
 subtle = "2"
 tempfile = "3"
 thiserror = "2"

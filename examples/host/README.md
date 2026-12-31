@@ -46,7 +46,12 @@ can use it, so share the terminal's output only once the link is used or has exp
 | `--next-relay <URL>`   | A relay it will move to. Devices that connect meanwhile remember it, so that nobody pairs again: once all have, start it with that relay as `--relay`    |
 | `--unannounced`        | Don't say on the local network where it is. Otherwise it does, and a paired device on the same network finds it at a new address and with no relay       |
 | `--pairing-page <URL>` | The page its links lead to, which an app has to claim. `https://link.xshell.app/pair` if not given                                                       |
+| `--discovery <URL>`    | The web address of a discovery service, by which a device finds it with a short code. The device needs the same one                                      |
+| `--code`               | Like `--invite`, and show a short code with each link, for a device where the link can be neither scanned nor pasted. Needs `--discovery` and `--relay`  |
 | `--invite`             | Show a link at start even if a device has already paired                                                                                                 |
+
+With `--code` it also shows `Or type this code in the app: 4821 5932 0718`. After three wrong codes it says so, and only
+the link still works. The sample client can't take a code yet.
 
 Until Link Relay runs, iroh's public relays do for development. The one in Asia is
 `--relay https://aps1-1.relay.n0.iroh.link`. A relay sees which devices connect and when, never what they say.
@@ -70,7 +75,7 @@ For one more device, stop the container and run it once with `--invite`, or run 
 ## How it is made
 
 - `src/main.rs`: the options, and the loop that accepts connections, answers them and stops
-- `src/invitation.rs`: the QR code and what becomes of an invitation
+- `src/invitation.rs`: the QR code, the short code and what becomes of an invitation
 
 It uses only what [`link-core` offers any program](../../docs/reference/README.md). Its protocol, `xshell/sample/1`, is
 one two-way stream for each message: the text there, and the text back followed by `, from` and the host's name.

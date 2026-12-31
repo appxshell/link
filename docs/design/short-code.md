@@ -1,13 +1,15 @@
 # Short code
 
 A few digits that pair two devices when a [pairing link](identity-and-pairing.md#pairing) can be neither scanned nor
-pasted: a server's console, a computer with no way to get the link across. None of it is built. Why it is this way
-is in [0017](../decisions/0017-short-code-through-discovery.md) and [0019](../decisions/0019-twelve-digit-short-code.md).
+pasted: a server's console, a computer with no way to get the link across. `link-core` and the sample host have it; an
+NSH app can't use it yet. The exact formats and messages are in the [reference](../reference/short-code.md). Why it is
+this way is in [0017](../decisions/0017-short-code-through-discovery.md) and
+[0019](../decisions/0019-twelve-digit-short-code.md).
 
 ## What people see
 
-1. On the host the person asks for a code; none is made with every link. The host shows `4821 5932 0718`, and how long it
-   lasts. A host with no screen makes one when it is started or told to.
+1. On the host the person asks for a code; none is made with every link. The host shows `4821 5932 0718`, and how long
+   it lasts. A host with no screen makes one when it is started or told to.
 2. On the other device the person types it in the field that also takes a link. Spaces and hyphens don't matter.
 3. The device shows the host's name and asks: "Join Home computer?" Only a yes pairs. With a link the question comes
    before there is a name to show; a code has proved itself by then, so the name can be trusted to be that host's.
@@ -18,6 +20,7 @@ is in [0017](../decisions/0017-short-code-through-discovery.md) and [0019](../de
 | Nothing is found                   | The code isn't valid. Check it, or make a new one; check that the device's clock is right       |
 | The last eight digits are wrong    | It isn't the code the host shows. Check it, or make a new one if it is                          |
 | Three wrong codes reached the host | On the host: this code was tried too often and no longer works. Make a new one, or use the link |
+| The code was tried too often       | On the device: make a new one on the host, or use its link                                      |
 | The host can't offer one           | Why: no discovery service is set, it can't be reached, or the host is on no relay               |
 
 ## The code
@@ -36,8 +39,8 @@ allows, so this is worth two digits.
 
 **Why four for the place.** Each host needs a place of its own while its code is open. More digits wouldn't hide it.
 
-A code belongs to an invitation like a link does: either uses it up. An invitation with a code lasts ten minutes at
-most, since people type a code at once.
+A code belongs to an invitation like a link does: whichever is used first uses it up. An invitation with a code lasts
+ten minutes at most, since people type a code at once.
 
 ## How it goes
 
@@ -77,8 +80,9 @@ sequenceDiagram
 
 ### The temporary identity
 
-The host makes it for one code and drops it with the code. It is a second iroh endpoint that speaks only
-`xshell/link/code/1`.
+The host makes it for one code and drops it when the code's time is over. It is a second iroh endpoint that speaks only
+`xshell/link/code/1`. After the invitation is used it stays that long too, at most ten minutes: to tell another device
+that types the code why it doesn't work, and to answer again the one that missed the answer.
 
 - The places are open to all, so the record must not name the host: its identity would show who has a code open, and
   stay known.
@@ -120,25 +124,29 @@ record. One with many addresses can fill the places every hour (the service lets
 seconds). Then short codes don't work, and nobody gets in. The link doesn't depend on any of this and goes on working,
 so it stays the first way to pair.
 
+Whoever holds the place that a person types is who the device connects to, by the relay they name. They can't pair, but
+they learn the device's identity and IP address. That takes someone who has written over the host's record, or a code
+typed wrongly in its first four digits.
+
 ## What an app calls
 
-Drafts, settled in `docs/reference/` before the code:
-
-| Where       | Interface                                                                                                                                            |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Host        | `HostConfig::discovery`: the service's address, or none. `Host::invite_with_code(lifetime)`: an `Invitation` that also has `code()`                  |
-| Client      | `ClientConfig::discovery`. `Client::find(code)`: a `FoundHost` with a `name()`, once the code is proved. `FoundHost::join()`, after the person's yes |
-| TSX         | `discovery` in `Link.start`, `Link.find(code)`, `found.join()`                                                                                       |
-| UI          | The field of `<PairDevice>` takes a code as well as a link                                                                                           |
-| Sample host | `--discovery <URL>` and `--code`                                                                                                                     |
+| Where       | Interface                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Host        | [`HostConfig::discovery`](../reference/host.md#hostconfig), `Host::invite_with_code`, `Invitation::code`                  |
+| Client      | [`ClientConfig::discovery`](../reference/client.md#clientconfig), `Client::find`, `FoundHost::name` and `FoundHost::join` |
+| Sample host | `--discovery <URL>` and `--code`                                                                                          |
+| TSX         | Not built: `discovery` in `Link.start`, `Link.find(code)`, `found.join()`                                                 |
+| UI          | Not built: the field of `<PairDevice>` takes a code as well as a link                                                     |
 
 ## Done when
 
+Each is a test in `crates/link-core/tests/short_code.rs`. What is by hand waits for a phone and a server.
+
 - [ ] A person **types** the code of a host on another network and **sees** its name, then "paired". _(automated over a
       relay and a discovery service in the test; by hand between a phone and a server)_
-- [ ] Nothing is on the roster before the yes, and a no leaves the code good. _(automated)_
-- [ ] The third wrong code voids it, and the right one is then refused. _(automated)_
-- [ ] The right code through a man in the middle fails. _(automated)_
-- [ ] A place that a stranger holds isn't used. _(automated)_
-- [ ] A stranger who connects without the code learns no address of the host. _(automated)_
-- [ ] The link pairs while the discovery service is down. _(automated)_
+- [x] Nothing is on the roster before the yes, and a no leaves the code good. _(automated)_
+- [x] The third wrong code voids it, and the right one is then refused. _(automated)_
+- [x] The right code through a man in the middle fails. _(automated)_
+- [x] A place that a stranger holds isn't used. _(automated)_
+- [x] A stranger who connects without the code learns no address of the host. _(automated)_
+- [x] The link pairs while the discovery service is down. _(automated)_

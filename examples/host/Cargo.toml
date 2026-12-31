@@ -20,7 +20,8 @@ iroh-relay = { workspace = true, features = ["server"] }
 # Reads the QR code back, as a phone's camera does.
 rqrr.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["io-util", "process", "time"] }
+tokio = { workspace = true, features = ["io-util", "net", "process", "time"] }
+tokio-util = { workspace = true, features = ["rt"] }
 
 [lints]
 workspace = true

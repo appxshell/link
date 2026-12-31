@@ -4,11 +4,11 @@
 
 ## Usage
 
-For the app on a person's other device: a phone, a laptop. It joins hosts with a pairing link, remembers them, connects
-to them, and knows at any time which can be reached and by which path.
+For the app on a person's other device: a phone, a laptop. It joins hosts with a pairing link or a short code, remembers
+them, connects to them, and knows at any time which can be reached and by which path.
 
-Search terms: join, pair, scan, paste a link, connect, dial, remote, known hosts, forget a host, stream, streaming answer, online, offline,
-presence, status, latency, direct, relayed.
+Search terms: join, pair, scan, paste a link, type a code, PIN, connect, dial, remote, known hosts, forget a host,
+stream, streaming answer, online, offline, presence, status, latency, direct, relayed.
 
 ## When not to use
 
@@ -21,19 +21,20 @@ presence, status, latency, direct, relayed.
 
 ### Functions
 
-| Name                                 | Type                                            | Description                                                                                                                                                                                               |
-| ------------------------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Client::start(config)`              | `Result<Client, StartError>`                    | Starts the client that lives in the state folder, or a new one there, as [`Host::start`](host.md#functions) does. The folder is held until the `Client` has stopped and is dropped                        |
-| `Client::id()`                       | `EndpointId`                                    | This device's identity                                                                                                                                                                                    |
-| `Client::pair(link)`                 | `Result<JoinedHost, PairError>`                 | Joins the host that made the link. Ask the person before calling it: anyone can make a link that leads to their own host. Calling it again with the same link is safe when the first answer was lost      |
-| `Client::hosts()`                    | `Vec<JoinedHost>`                               | The hosts this device has joined, the first joined at the front                                                                                                                                           |
-| `Client::presence(id)`               | `Option<Presence>`                              | Whether a joined host can be reached now. `None` when this device hasn't joined it                                                                                                                        |
-| `Client::changes()`                  | `Changes`                                       | Tells when `hosts` or the presence of one has changed: `while changes.next().await { … }`. Several changes may count as one. `next` returns `false` once the client is dropped                            |
-| `Client::request(id, alpn, message)` | `Result<Vec<u8>, RequestError>`                 | One request to a joined host: sends `message` on a stream of its own and returns the whole answer, up to 16 MiB. Waits as long as the host takes to answer while the connection lasts                     |
-| `Client::open(id, alpn)`             | `Result<(SendStream, RecvStream), StreamError>` | A stream to a joined host for as long as both sides want it: bytes there and bytes back. The streams are iroh's. The host hears of it with the first bytes that are sent, so the device speaks first      |
-| `Client::connect(id, alpn)`          | `Result<Connection, ConnectError>`              | A connection of the caller's own to a joined host, directly or through a relay, for what `request` and `open` don't do: streams that the host opens, one-way streams, datagrams. The connection is iroh's |
-| `Client::forget(id)`                 | `Result<JoinedHost, ForgetError>`               | Takes a host off the list. Open connections and streams stay, and the host keeps this device on its roster until someone revokes it there                                                                 |
-| `Client::stop()`                     | `()`                                            | Closes every connection and waits until the hosts have been told, or a few seconds have passed                                                                                                            |
+| Name                                 | Type                                            | Description                                                                                                                                                                                                                 |
+| ------------------------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Client::start(config)`              | `Result<Client, StartError>`                    | Starts the client that lives in the state folder, or a new one there, as [`Host::start`](host.md#functions) does. The folder is held until the `Client` has stopped and is dropped                                          |
+| `Client::id()`                       | `EndpointId`                                    | This device's identity                                                                                                                                                                                                      |
+| `Client::pair(link)`                 | `Result<JoinedHost, PairError>`                 | Joins the host that made the link. Ask the person before calling it: anyone can make a link that leads to their own host. Calling it again with the same link is safe when the first answer was lost                        |
+| `Client::find(code)`                 | `Result<FoundHost, FindError>`                  | Finds the host that shows a short code, and has both sides prove the code to each other. Nothing is joined yet: show the person the host's name first. A wrong code uses up one of the three tries that the host's code has |
+| `Client::hosts()`                    | `Vec<JoinedHost>`                               | The hosts this device has joined, the first joined at the front                                                                                                                                                             |
+| `Client::presence(id)`               | `Option<Presence>`                              | Whether a joined host can be reached now. `None` when this device hasn't joined it                                                                                                                                          |
+| `Client::changes()`                  | `Changes`                                       | Tells when `hosts` or the presence of one has changed: `while changes.next().await { … }`. Several changes may count as one. `next` returns `false` once the client is dropped                                              |
+| `Client::request(id, alpn, message)` | `Result<Vec<u8>, RequestError>`                 | One request to a joined host: sends `message` on a stream of its own and returns the whole answer, up to 16 MiB. Waits as long as the host takes to answer while the connection lasts                                       |
+| `Client::open(id, alpn)`             | `Result<(SendStream, RecvStream), StreamError>` | A stream to a joined host for as long as both sides want it: bytes there and bytes back. The streams are iroh's. The host hears of it with the first bytes that are sent, so the device speaks first                        |
+| `Client::connect(id, alpn)`          | `Result<Connection, ConnectError>`              | A connection of the caller's own to a joined host, directly or through a relay, for what `request` and `open` don't do: streams that the host opens, one-way streams, datagrams. The connection is iroh's                   |
+| `Client::forget(id)`                 | `Result<JoinedHost, ForgetError>`               | Takes a host off the list. Open connections and streams stay, and the host keeps this device on its roster until someone revokes it there                                                                                   |
+| `Client::stop()`                     | `()`                                            | Closes every connection and waits until the hosts have been told, or a few seconds have passed                                                                                                                              |
 
 All but `id`, `hosts`, `presence` and `changes` are `async` and need a Tokio runtime. All take `&self`.
 
@@ -59,12 +60,13 @@ fn has_to_pair_again(error: ReadError) -> bool {
 
 ### `ClientConfig`
 
-| Field          | Type        | Description                                                                                                                                                                                                                                                                    |
-| -------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `state_folder` | `PathBuf`   | [The state folder](host.md#the-state-folder). It holds `hosts.json` instead of a roster                                                                                                                                                                                        |
-| `key_store`    | `KeyStore`  | Where the secret key is kept, [as for a host](host.md#keystore)                                                                                                                                                                                                                |
-| `name`         | `String`    | What hosts show this device as, such as "Aning's phone". 1 to 64 characters, none a control character                                                                                                                                                                          |
-| `relays`       | `RelayMode` | The relays this device may be reached at, [as for a host](host.md#hostconfig). It reaches a host through the host's, except with `RelayMode::Disabled`, which leaves only direct paths. To use hosts' relays and none of your own, pass an empty list: `RelayMode::custom([])` |
+| Field          | Type             | Description                                                                                                                                                                                                                                                                      |
+| -------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state_folder` | `PathBuf`        | [The state folder](host.md#the-state-folder). It holds `hosts.json` instead of a roster                                                                                                                                                                                          |
+| `key_store`    | `KeyStore`       | Where the secret key is kept, [as for a host](host.md#keystore)                                                                                                                                                                                                                  |
+| `name`         | `String`         | What hosts show this device as, such as "Aning's phone". 1 to 64 characters, none a control character                                                                                                                                                                            |
+| `relays`       | `RelayMode`      | The relays this device may be reached at, [as for a host](host.md#hostconfig). It reaches a host through the host's, except with `RelayMode::Disabled`, which leaves only direct paths. To use hosts' relays and none of your own, pass an empty list: `RelayMode::custom([])`   |
+| `discovery`    | `Option<String>` | The web address of the discovery service, [as for a host](host.md#hostconfig), by which `find` looks for a host. It has to be the host's. `None` when there is none, and then hosts are joined by link alone. The service sees this device's IP address whenever a code is typed |
 
 ### `PairingLink`
 
@@ -76,6 +78,23 @@ doesn't know.
 | Name        | Type         | Description                                                         |
 | ----------- | ------------ | ------------------------------------------------------------------- |
 | `host_id()` | `EndpointId` | The identity of the host it leads to, to tell a host already joined |
+
+### `ShortCode`
+
+Parses from what a person typed, with `text.parse()`: [twelve digits](short-code.md#the-code), with spaces and hyphens
+anywhere. Anything else is refused with `InvalidCode`, before anyone is asked. Prints as `4821 5932 0718`.
+
+### `FoundHost`
+
+The host that shows the code. It has proved the code, so nobody can pose as it.
+
+| Name     | Type                            | Description                                                                                                                                                                                         |
+| -------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name()` | `&str`                          | The host's name, for the question: "Join Home computer?"                                                                                                                                            |
+| `join()` | `Result<JoinedHost, PairError>` | Joins the host. Call it on the person's yes, as long as the code lasts. After `HostFailed` and `NotSaved` it can be called again; after any other error, find the host anew. `async`, takes `&self` |
+
+Dropping it is the person's no: nothing is joined, and the code stays good. While it is there it keeps a connection to
+the host open.
 
 ### `JoinedHost`
 
@@ -99,7 +118,7 @@ look again at once.
 
 ### Errors
 
-`PairError`:
+`PairError`, from `pair` and from `FoundHost::join`:
 
 | Variant         | When                                                                                                             | What to tell the person                            |
 | --------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -110,6 +129,20 @@ look again at once.
 | `HostFailed`    | The host couldn't save the pairing. The link still works                                                         | Look at the host                                   |
 | `NotUnderstood` | The host's answer makes no sense to this version                                                                 | Update both                                        |
 | `NotSaved`      | The host trusts this device, but the list of joined hosts couldn't be written. Pairing again with the link works | Free some space, then use the same link again      |
+
+`FindError`:
+
+| Variant                | When                                                                                                              | What to tell the person                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `NoDiscovery`          | The client was started without `discovery`                                                                        | Use the link                                                                     |
+| `DiscoveryUnreachable` | The discovery service didn't answer within 10 seconds, or not as one does                                         | Check that this device is online, or use the link                                |
+| `NotFound`             | No host shows a code that begins like this one, or this device's clock is off by an hour or more                  | The code isn't valid. Check it, or make a new one; check that the clock is right |
+| `Wrong`                | A host shows a code that begins like this one and ends differently                                                | It isn't the code the host shows. Check it, or make a new one if it is           |
+| `Void`                 | Wrong codes were tried three times, by whomever                                                                   | Make a new one on the host, or use its link                                      |
+| `Used`                 | Another device has paired with this invitation                                                                    | Make a new one on the host                                                       |
+| `Expired`              | It wasn't used in time, or was cancelled                                                                          | The same                                                                         |
+| `Unreachable`          | The host didn't answer within 30 seconds, or the connection was lost before it did. It may be gone, with its code | Make a new one on the host, and check that both are online                       |
+| `NotUnderstood`        | The host's answer makes no sense to this version                                                                  | Update both                                                                      |
 
 `ConnectError`: `UnknownHost` when no joined host has this identity, and `Unreachable` with iroh's error when no
 connection could be made. `StreamError`, from `open` and from iroh's `ReadError`, `WriteError` and `ConnectionError`:
@@ -134,8 +167,8 @@ connection could be made. `StreamError`, from `open` and from iroh's `ReadError`
 `ForgetError`: `UnknownHost`, and `NotSaved` when the list couldn't be written.
 [`StartError`](host.md#starterror) is the host's.
 
-`Presence`, `PairError`, `ConnectError`, `StreamError`, `RequestError` and `ForgetError` can gain variants, and `JoinedHost` fields, in a
-compatible release.
+`Presence`, `PairError`, `FindError`, `ConnectError`, `StreamError`, `RequestError` and `ForgetError` can gain variants,
+and `JoinedHost` fields, in a compatible release.
 
 ## Example
 
@@ -151,6 +184,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         key_store: KeyStore::File,
         name: "Aning's laptop".to_owned(),
         relays: RelayMode::custom(["https://relay.example.com".parse()?]),
+        discovery: Some("https://dns.example.com".to_owned()),
     })
     .await?;
 
@@ -165,6 +199,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", String::from_utf8_lossy(&answer));
     client.stop().await;
     Ok(())
+}
+```
+
+Join a host with the short code the person typed, once they have seen whose it is:
+
+```rust
+use link_core::{Client, JoinedHost};
+
+async fn join(client: &Client, typed: &str) -> Result<Option<JoinedHost>, Box<dyn std::error::Error>> {
+    let found = client.find(&typed.parse()?).await?;
+    println!("Join {}? (yes)", found.name());
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    if answer.trim() != "yes" {
+        return Ok(None);
+    }
+    Ok(Some(found.join().await?))
 }
 ```
 
@@ -229,4 +280,5 @@ async fn show(client: &Client) {
 ```
 
 `addresses` are where the host was last known to be, as iroh writes its `TransportAddr`: at first those of the pairing
-link, then [those the host tells](host.md#where-devices-find-it) each time the device connects. The file follows the rules of [`roster.json`](host.md#rosterjson).
+link, then [those the host tells](host.md#where-devices-find-it) each time the device connects. The file follows the
+rules of [`roster.json`](host.md#rosterjson).

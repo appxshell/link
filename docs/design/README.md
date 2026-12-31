@@ -61,8 +61,8 @@ What follows from living inside apps:
   Computer name", such as "DSH · Home computer", so nobody mixes them up.
 - **The host's program not running looks the same as the computer being off.** Devices see "host offline" and can't
   tell which.
-- **Each app has its own iroh endpoint** in each role it plays: one UDP port and one connection to the relay each. The cost is expected to be
-  small; [M0a measures it](evidence.md#to-measure-in-m0a).
+- **Each app has its own iroh endpoint** in each role it plays: one UDP port and one connection to the relay each. The
+  cost is expected to be small; [M0a measures it](evidence.md#to-measure-in-m0a).
 - **The host is Rust or NSH.** Node programs can't embed link.
 
 ## Pages
@@ -70,7 +70,7 @@ What follows from living inside apps:
 | Page                                            | What it settles                                                                   |
 | ----------------------------------------------- | --------------------------------------------------------------------------------- |
 | [Identity and pairing](identity-and-pairing.md) | Keys and where they are kept, the roster, invitations, revocation, who may manage |
-| [Short code](short-code.md)                     | Pairing by typing twelve digits, from M1: not built yet                           |
+| [Short code](short-code.md)                     | Pairing by typing twelve digits: what it withstands, and what it can't stop       |
 | [Connections](connections.md)                   | ALPNs, streams, priority and limits, presence, finding a host again, platforms    |
 | [Interfaces](interfaces.md)                     | What Rust hosts, clients and TSX apps call, and the connection UI                 |
 | [Security](security.md)                         | What link protects against, who handles what, what a relay can see                |
@@ -79,5 +79,5 @@ What follows from living inside apps:
 
 When a unit gets its first code, its interface moves to `docs/reference/`, which is then its one source, along with the
 exact formats these pages leave out. The [host](../reference/host.md), the [client](../reference/client.md) and the
-[pairing link and protocol](../reference/pairing.md) and the [control protocol](../reference/control.md) are there
-already. The page here keeps the reasons and the behaviour.
+[pairing link and protocol](../reference/pairing.md), the [short code](../reference/short-code.md) and the [control
+protocol](../reference/control.md) are there already. The page here keeps the reasons and the behaviour.

@@ -9,12 +9,10 @@ How a device gets a name, how a host comes to trust it, and how that trust ends.
 - Two apps on one computer are two identities.
 - The key is kept in the system's key storage: Keychain on macOS and iOS, Keystore on Android, DPAPI on Windows, Secret
   Service on Linux.
-- **Without a keychain** (headless Linux, Docker), the key is a file only the user can read: folder mode 700,
-  file mode 600. With wider permissions, the host refuses to start. This is the one way built so far, with keys an app
-  supplies; the system's key storage waits for M0a. The embedding program can instead supply the key from systemd
-  credentials or a Docker secret. In Docker the folder belongs on a persistent volume, or the host becomes a new identity
-  and every device must pair again. Encrypting the file comes later
-  ([0010](../decisions/0010-headless-key-storage.md)).
+- **Without a keychain** (headless Linux, Docker), the key is a file only the user can read: folder mode 700, file mode 600. With wider permissions, the host refuses to start. This is the one way built so far, with keys an app supplies;
+  the system's key storage waits for M0a. The embedding program can instead supply the key from systemd credentials or a
+  Docker secret. In Docker the folder belongs on a persistent volume, or the host becomes a new identity and every
+  device must pair again. Encrypting the file comes later ([0010](../decisions/0010-headless-key-storage.md)).
 
 iroh needs the key's bytes in memory, and Android's Keystore doesn't hand back keys it holds. So Android is expected to
 keep a wrapping key in the Keystore and the encrypted identity beside it; M0a confirms it.
@@ -39,8 +37,8 @@ Each host keeps its own roster, and nothing else decides who may connect.
   the key's protection: whoever could write it could add a device. Its format is in the
   [reference](../reference/host.md#rosterjson).
 
-A client keeps the mirror image, its joined hosts: each host's identity, name and last known address, in the same kind of
-file ([format](../reference/client.md#hostsjson)).
+A client keeps the mirror image, its joined hosts: each host's identity, name and last known address, in the same kind
+of file ([format](../reference/client.md#hostsjson)).
 
 ## Pairing
 
@@ -81,14 +79,14 @@ What makes it work and keeps it safe:
 
 Whether an Android phone's camera opens the app directly is [to be measured](evidence.md#to-measure-in-m0a).
 
-**By short code, from M1.** Twelve digits to type where nothing can be scanned or pasted. The first four say where in the
+**By short code.** Twelve digits to type where nothing can be scanned or pasted. The first four say where in the
 [discovery service](relay.md#discovery) the host left word of itself
 ([0017](../decisions/0017-short-code-through-discovery.md)); the other eight are a secret that the two prove to each
 other with a PAKE, so listening in or guessing offline gains nothing, and three wrong tries void the code. How it works,
-and what it can't stop, is in [Short code](short-code.md).
+and what it can't stop, is in [Short code](short-code.md). An app that sets no discovery service has none.
 
-**Without a screen.** A headless host prints the QR code and the link in its terminal, and from M1 a short code
-when asked. Everything after that (listing, renaming, revoking) happens in the interface of a device already paired
+**Without a screen.** A headless host prints the QR code and the link in its terminal, and a short code when asked.
+Everything after that (listing, renaming, revoking) happens in the interface of a device already paired
 ([0009](../decisions/0009-headless-pairing.md)).
 
 **On the same computer.** When a desktop app starts its own host, the two exchange an invitation's secret at launch

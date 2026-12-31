@@ -49,6 +49,7 @@ pub fn host_config(folder: &Path) -> HostConfig {
         relays: RelayMode::Disabled,
         next_relays: Vec::new(),
         announce_locally: false,
+        discovery: None,
         pairing_page: Some("https://app.example/pair".to_owned()),
         alpns: vec![APP.to_vec()],
     }
@@ -60,6 +61,7 @@ pub fn client_config(folder: &Path, name: &str) -> ClientConfig {
         key_store: KeyStore::File,
         name: name.to_owned(),
         relays: RelayMode::Disabled,
+        discovery: None,
     }
 }
 

@@ -1,4 +1,4 @@
-//! An invitation in the terminal: a QR code to scan and the same link to copy.
+//! An invitation in the terminal: a QR code to scan, the same link to copy, and a short code to type when asked for.
 
 use std::{
     fmt::Write,
@@ -6,7 +6,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use link_core::Host;
+use link_core::{Host, Invitation};
 use qrcode::{Color, EcLevel, QrCode, types::QrError};
 
 /// How long a link lets a device in: time to fetch the phone, and little for anyone else who sees it.
@@ -16,8 +16,12 @@ const LIFETIME: Duration = Duration::from_secs(5 * 60);
 const BORDER: usize = 4;
 
 /// Shows a new invitation and waits for what becomes of it.
-pub(crate) async fn offer(host: Arc<Host>) {
-    let invitation = host.invite(LIFETIME).await;
+pub(crate) async fn offer(host: Arc<Host>, with_code: bool) {
+    let invitation = if with_code {
+        invite_with_code(&host).await
+    } else {
+        host.invite(LIFETIME).await
+    };
     let link = invitation.link();
     let minutes = LIFETIME.as_secs() / 60;
     println!("\nTo pair a device, scan this with its camera or paste the link in the app.");
@@ -27,11 +31,19 @@ pub(crate) async fn offer(host: Arc<Host>) {
         println!("{code}");
     }
     println!("{link}\n");
+    if let Some(code) = invitation.code() {
+        println!("Or type this code in the app: {code}\n");
+    }
     if invitation.local_only() {
         println!("No relay is connected, so only a device on the same network can use it.\n");
     }
     // Let go of the host while waiting: its stopping ends the wait.
     drop(host);
+    if invitation.code_voided().await {
+        println!(
+            "The code was tried too often and no longer works. The link still does. Press Enter for a new one."
+        );
+    }
     match invitation.paired().await {
         Some(device) => println!("{} has paired", device.name),
         None if SystemTime::now() < invitation.expires() => {} // The host is stopping.
@@ -41,7 +53,18 @@ pub(crate) async fn offer(host: Arc<Host>) {
     }
 }
 
-/// The code as text, two modules to a character: black on white whatever the terminal's own colors are, since many
+/// An invitation with a short code, or one without when there can be none now.
+async fn invite_with_code(host: &Host) -> Invitation {
+    match host.invite_with_code(LIFETIME).await {
+        Ok(invitation) => invitation,
+        Err(error) => {
+            println!("There is no short code: {error}.");
+            host.invite(LIFETIME).await
+        }
+    }
+}
+
+/// The QR code as text, two modules to a character: black on white whatever the terminal's own colors are, since many
 /// readers don't know a code with the colors turned round.
 fn qr_code(link: &str) -> Result<String, QrError> {
     let code = QrCode::with_error_correction_level(link, EcLevel::L)?;

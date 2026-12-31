@@ -15,7 +15,7 @@ pub(crate) const ALPN: &[u8] = b"xshell/link/pair/1";
 const MAX_MESSAGE: usize = 1024;
 
 /// How long each side waits for the other.
-const PATIENCE: Duration = Duration::from_secs(10);
+pub(super) const PATIENCE: Duration = Duration::from_secs(10);
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -51,6 +51,10 @@ pub(crate) enum Refusal {
     Name,
     /// The host couldn't save its roster.
     Failed,
+    /// The short code isn't this one.
+    Wrong,
+    /// The short code was tried too often.
+    Void,
     /// A reason that this version doesn't know.
     #[serde(other)]
     Other,
@@ -87,8 +91,9 @@ impl Asking {
     }
 }
 
-/// The device's side: asks over a connection to the host, which it closes, and returns the answer.
-pub(crate) async fn ask(connection: &Connection, request: &Request) -> Result<Answer, AskError> {
+/// The device's side: asks over a connection to the host, which it closes, and returns the name of the host it has paired
+/// with.
+pub(crate) async fn ask(connection: &Connection, request: &Request) -> Result<String, AskError> {
     let answer = timeout(PATIENCE, async {
         let lost = |error: BoxError| AskError::Lost(error);
         let (mut send, mut receive) = connection.open_bi().await.map_err(|e| lost(e.into()))?;
@@ -99,7 +104,11 @@ pub(crate) async fn ask(connection: &Connection, request: &Request) -> Result<An
             .read_to_end(MAX_MESSAGE)
             .await
             .map_err(|e| lost(e.into()))?;
-        serde_json::from_slice(&answer).map_err(|_| AskError::NotUnderstood)
+        match serde_json::from_slice(&answer) {
+            Ok(Answer::Paired { host }) => Ok(host),
+            Ok(Answer::Refused(refusal)) => Err(AskError::Refused(refusal)),
+            Err(_) => Err(AskError::NotUnderstood),
+        }
     })
     .await
     .unwrap_or_else(|elapsed| Err(AskError::Lost(elapsed.into())));
@@ -107,9 +116,11 @@ pub(crate) async fn ask(connection: &Connection, request: &Request) -> Result<An
     answer
 }
 
-/// Why a device has no answer.
+/// Why a device hasn't paired.
 #[derive(Debug)]
 pub(crate) enum AskError {
+    /// The host doesn't let it.
+    Refused(Refusal),
     /// The host said nothing in time, or the connection broke.
     Lost(BoxError),
     /// It said something else.

@@ -1,5 +1,7 @@
-//! The iroh endpoint, which only this module makes, the codes link closes connections with, and the path a connection
-//! takes.
+//! The iroh endpoint, which only this module makes, the codes link closes connections with, the path a connection takes,
+//! and the lines that link's own protocols say on one.
+
+mod lines;
 
 use std::{
     net::{Ipv4Addr, Ipv6Addr},
@@ -11,12 +13,16 @@ use iroh::{
     endpoint::{BindError, BindOpts, Builder, Connection, ConnectionError, VarInt, presets},
 };
 
+pub(crate) use self::lines::{Lines, say};
 use crate::discovery::{LocalSearch, port_of};
 
 /// What a host closes a connection with when the device isn't on its roster, or has just been taken off it.
 ///
 /// Codes from `0x6c696e00` to `0x6c696eff` are link's. An app closes its connections with others.
 pub const NOT_PAIRED: VarInt = VarInt::from_u32(0x6c69_6e01);
+
+/// What a host closes the connection of a device with that was still deciding whether to join when the invitation ended.
+pub(crate) const INVITATION_OVER: VarInt = VarInt::from_u32(0x6c69_6e02);
 
 /// Closes a connection that has done its work.
 pub(crate) const DONE: VarInt = VarInt::from_u32(0);
@@ -58,6 +64,18 @@ pub(crate) async fn open_host_endpoint(
         }
     }
     builder(key, relays, alpns).bind().await
+}
+
+/// Opens an endpoint for one short code, under an identity made for it. It is on the relays given and nowhere else, so
+/// that a stranger who connects isn't told any address of this computer.
+pub(crate) async fn open_code_endpoint(
+    relays: RelayMode,
+    alpns: Vec<Vec<u8>>,
+) -> Result<Endpoint, BindError> {
+    builder(SecretKey::generate(), relays, alpns)
+        .clear_ip_transports()
+        .bind()
+        .await
 }
 
 fn builder(key: SecretKey, relays: RelayMode, alpns: Vec<Vec<u8>>) -> Builder {

@@ -1,10 +1,14 @@
 //! The sample host as a person at its terminal and their other device meet it: a process of its own, and a client.
 
+#[path = "../../../crates/link-core/tests/support/discovery_service.rs"]
+mod discovery_service;
+
 use std::{net::Ipv4Addr, path::Path, process::Stdio, time::Duration};
 
+use discovery_service::DiscoveryService;
 use iroh_relay::server::{RelayConfig, Server, ServerConfig};
 use link_core::{
-    Client, ClientConfig, KeyStore, PairError, PairingLink,
+    Client, ClientConfig, FindError, KeyStore, PairError, PairingLink, ShortCode,
     iroh::{EndpointId, RelayMode, RelayUrl, endpoint::Connection},
 };
 use tempfile::TempDir;
@@ -76,11 +80,16 @@ impl SampleHost {
 }
 
 async fn client(folder: &TempDir, relays: RelayMode) -> Client {
+    client_with(folder, relays, None).await
+}
+
+async fn client_with(folder: &TempDir, relays: RelayMode, discovery: Option<String>) -> Client {
     Client::start(ClientConfig {
         state_folder: folder.path().join("link"),
         key_store: KeyStore::File,
         name: "Aning's phone".to_owned(),
         relays,
+        discovery,
     })
     .await
     .unwrap()
@@ -158,6 +167,46 @@ async fn a_device_scans_the_code_pairs_and_is_answered() {
     let other = client(&other_folder, RelayMode::Disabled).await;
     let refused = other.pair(&link).await;
     assert!(matches!(refused, Err(PairError::Used)), "{refused:?}");
+}
+
+#[tokio::test]
+async fn a_person_types_the_code_that_the_terminal_shows() {
+    let service = DiscoveryService::start().await;
+    let (_relay, url) = relay().await;
+    let (host_folder, phone_folder) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let more = ["--discovery", &service.address, "--code"];
+    let state = host_folder.path().join("link");
+    let mut host = SampleHost::start(&state, Some(&url), &more);
+    let phone = client_with(
+        &phone_folder,
+        RelayMode::custom([]),
+        Some(service.address.clone()),
+    )
+    .await;
+    let before = "Or type this code in the app: ";
+
+    let shown = host.until(|line| line.starts_with(before)).await;
+    let code: ShortCode = shown.last().unwrap()[before.len()..].parse().unwrap();
+    let found = phone.find(&code).await.unwrap();
+    assert_eq!(found.name(), "Home computer");
+    for by in 1..=3 {
+        let digits = code.to_string().replace(' ', "");
+        let (place, secret) = digits.split_at(4);
+        let secret = (secret.parse::<u32>().unwrap() + by) % 100_000_000;
+        let refused = phone
+            .find(&format!("{place}{secret:08}").parse().unwrap())
+            .await;
+        assert!(
+            matches!(refused, Err(FindError::Wrong | FindError::Void)),
+            "{refused:?}"
+        );
+    }
+    host.until(|line| line.starts_with("The code was tried too often"))
+        .await;
+
+    // Whoever had proved the right one before still joins.
+    found.join().await.unwrap();
+    host.says("Aning's phone has paired").await;
 }
 
 #[tokio::test]

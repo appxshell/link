@@ -152,6 +152,7 @@ impl Link {
             name: options.name,
             // Even an empty list, which leaves the hosts' relays usable; `Disabled` would not.
             relays: RelayMode::custom(relays),
+            discovery: None,
         };
         let running = running();
         let first = Arc::clone(&running.client);

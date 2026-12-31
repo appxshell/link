@@ -20,15 +20,15 @@ mod saved_list;
 mod start;
 
 pub use client::{
-    Changes, Client, ClientConfig, ConnectError, ForgetError, JoinedHost, PairError, Presence,
-    RequestError, StreamError,
+    Changes, Client, ClientConfig, ConnectError, FindError, ForgetError, FoundHost, JoinedHost,
+    PairError, Presence, RequestError, StreamError,
 };
 pub use connection::{NOT_PAIRED, Path};
-pub use host::{DeviceConnection, Host, HostConfig};
+pub use host::{CodeError, DeviceConnection, Host, HostConfig};
 pub use identity::KeyStore;
 /// The iroh this crate is built with. Its stream types are part of link-core's interface, so take it from here: another
 /// version's types would not match.
 pub use iroh;
-pub use pairing::{InvalidLink, Invitation, PairingLink};
+pub use pairing::{InvalidCode, InvalidLink, Invitation, PairingLink, ShortCode};
 pub use roster::{ChangeError, Device, Platform};
 pub use start::StartError;

@@ -22,16 +22,17 @@ a device.
 
 ### Functions
 
-| Name                     | Type                          | Description                                                                                                                                                                                                      |
-| ------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Host::start(config)`    | `Result<Host, StartError>`    | Starts the host that lives in the state folder, or a new one there. Makes the folder when it is missing, and the key when the key store has none. The folder is held until the `Host` has stopped and is dropped |
-| `Host::id()`             | `EndpointId`                  | This host's identity                                                                                                                                                                                             |
-| `Host::invite(lifetime)` | `Invitation`                  | Offers to pair one device within `lifetime`, at most an hour. Five minutes is plenty for one person with both devices at hand. Waits up to 10 seconds for a relay, so that the link works from elsewhere         |
-| `Host::accept()`         | `Option<DeviceConnection>`    | The next connection from a device on the roster; `None` once the host has stopped. A program with ALPNs of its own calls it in a loop, from one task or several                                                  |
-| `Host::devices()`        | `Vec<Device>`                 | The roster, the device that paired first at the front                                                                                                                                                            |
-| `Host::rename(id, name)` | `Result<(), ChangeError>`     | Changes a device's name. Drops the spaces around it; 1 to 64 characters are left, none a control character                                                                                                       |
-| `Host::revoke(id)`       | `Result<Device, ChangeError>` | Takes a device off the roster and closes its connections. Returns what the roster knew of it, so the app can delete what it kept for the device. To come back, the device has to pair again                      |
-| `Host::stop()`           | `()`                          | Closes every connection and waits until the devices have been told, or a few seconds have passed. They then show the host offline at once. Dropping a `Host` instead leaves them to notice by silence            |
+| Name                               | Type                            | Description                                                                                                                                                                                                                                                                                 |
+| ---------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Host::start(config)`              | `Result<Host, StartError>`      | Starts the host that lives in the state folder, or a new one there. Makes the folder when it is missing, and the key when the key store has none. The folder is held until the `Host` has stopped and is dropped                                                                            |
+| `Host::id()`                       | `EndpointId`                    | This host's identity                                                                                                                                                                                                                                                                        |
+| `Host::invite(lifetime)`           | `Invitation`                    | Offers to pair one device within `lifetime`, at most an hour. Five minutes is plenty for one person with both devices at hand. Waits up to 10 seconds for a relay, so that the link works from elsewhere                                                                                    |
+| `Host::invite_with_code(lifetime)` | `Result<Invitation, CodeError>` | The same, with a [short code](short-code.md) to type besides the link, for a device where the link can be neither scanned nor pasted. Lasts 10 minutes at most, link and all. Call it only when a person asks for a code: each opens a second way in, at which anyone can guess three times |
+| `Host::accept()`                   | `Option<DeviceConnection>`      | The next connection from a device on the roster; `None` once the host has stopped. A program with ALPNs of its own calls it in a loop, from one task or several                                                                                                                             |
+| `Host::devices()`                  | `Vec<Device>`                   | The roster, the device that paired first at the front                                                                                                                                                                                                                                       |
+| `Host::rename(id, name)`           | `Result<(), ChangeError>`       | Changes a device's name. Drops the spaces around it; 1 to 64 characters are left, none a control character                                                                                                                                                                                  |
+| `Host::revoke(id)`                 | `Result<Device, ChangeError>`   | Takes a device off the roster and closes its connections. Returns what the roster knew of it, so the app can delete what it kept for the device. To come back, the device has to pair again                                                                                                 |
+| `Host::stop()`                     | `()`                            | Closes every connection and waits until the devices have been told, or a few seconds have passed. They then show the host offline at once. Dropping a `Host` instead leaves them to notice by silence                                                                                       |
 
 All but `id` and `devices` are `async` and need a Tokio runtime. All take `&self`, so an `Arc<Host>` serves several
 tasks. `rename` and `revoke` have saved the change when they return, and finish it even when their future is dropped; on
@@ -41,16 +42,17 @@ an error nothing has changed.
 
 Every field is given: link picks no folder, no relay and no name for a program.
 
-| Field              | Type             | Description                                                                                                                                                                                                                                                                                      |
-| ------------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `state_folder`     | `PathBuf`        | [The state folder](#the-state-folder)                                                                                                                                                                                                                                                            |
-| `key_store`        | `KeyStore`       | Where the secret key is kept                                                                                                                                                                                                                                                                     |
-| `name`             | `String`         | What devices show this host as, such as "Home computer". The rules of a device's name                                                                                                                                                                                                            |
-| `relays`           | `RelayMode`      | iroh's type. `RelayMode::custom([url])` for relays of your own. `RelayMode::Disabled` for none, and then only devices that can reach the host directly connect. `RelayMode::Default` is iroh's public relays, which are for development                                                          |
-| `next_relays`      | `Vec<RelayUrl>`  | Relays that `relays` will name later. Devices remember them; the host isn't reached through them yet. See [Moving to another relay](#moving-to-another-relay). Empty at all other times                                                                                                          |
-| `announce_locally` | `bool`           | Whether the host says [on its local networks](local-network.md) where it is, so that a paired device there finds it at a new address and with no relay. `true` for a computer at home or in an office. The name it says stays the same on every network, so a host that travels may want `false` |
-| `pairing_page`     | `Option<String>` | The page of the app's own site that [pairing links](pairing.md#the-link) lead to: `https`, with no `#`. `None` when the app has no site, and then an invitation is the ticket alone                                                                                                              |
-| `alpns`            | `Vec<Vec<u8>>`   | The app's own protocols, such as `b"xshell/<app>/1"`, the preferred first. None may start with `xshell/link/`                                                                                                                                                                                    |
+| Field              | Type             | Description                                                                                                                                                                                                                                                                                                                   |
+| ------------------ | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state_folder`     | `PathBuf`        | [The state folder](#the-state-folder)                                                                                                                                                                                                                                                                                         |
+| `key_store`        | `KeyStore`       | Where the secret key is kept                                                                                                                                                                                                                                                                                                  |
+| `name`             | `String`         | What devices show this host as, such as "Home computer". The rules of a device's name                                                                                                                                                                                                                                         |
+| `relays`           | `RelayMode`      | iroh's type. `RelayMode::custom([url])` for relays of your own. `RelayMode::Disabled` for none, and then only devices that can reach the host directly connect. `RelayMode::Default` is iroh's public relays, which are for development                                                                                       |
+| `next_relays`      | `Vec<RelayUrl>`  | Relays that `relays` will name later. Devices remember them; the host isn't reached through them yet. See [Moving to another relay](#moving-to-another-relay). Empty at all other times                                                                                                                                       |
+| `announce_locally` | `bool`           | Whether the host says [on its local networks](local-network.md) where it is, so that a paired device there finds it at a new address and with no relay. `true` for a computer at home or in an office. The name it says stays the same on every network, so a host that travels may want `false`                              |
+| `discovery`        | `Option<String>` | The web address of the [discovery service](short-code.md#the-place), such as `https://dns.example.com`, by which a device finds this host with a short code. The device needs the same one. `None` when there is none, and then `invite_with_code` fails. The service sees this computer's IP address whenever a code is made |
+| `pairing_page`     | `Option<String>` | The page of the app's own site that [pairing links](pairing.md#the-link) lead to: `https`, with no `#`. `None` when the app has no site, and then an invitation is the ticket alone                                                                                                                                           |
+| `alpns`            | `Vec<Vec<u8>>`   | The app's own protocols, such as `b"xshell/<app>/1"`, the preferred first. None may start with `xshell/link/`                                                                                                                                                                                                                 |
 
 ### `KeyStore`
 
@@ -61,16 +63,18 @@ Every field is given: link picks no folder, no relay and no name for a program.
 
 ### `Invitation`
 
-| Name           | Type             | Description                                                                                                                                                                                                                      |
-| -------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `link()`       | `&str`           | [The pairing link](pairing.md#the-link), or the ticket alone without a pairing page. Show it as a QR code and as text to copy. Whoever sees it first can use it, so keep it out of logs                                          |
-| `expires()`    | `SystemTime`     | When it stops working                                                                                                                                                                                                            |
-| `local_only()` | `bool`           | Whether the host was on no relay when it made the link, because it has none or reached none in time. The link then works only for a device that can reach the host directly, usually on the same network. Say so beside the link |
-| `paired()`     | `Option<Device>` | Waits until a device has paired with it, and gives that device; `None` when it expired or was cancelled                                                                                                                          |
-| `cancel()`     | `()`             | Ends it now. A device whose pairing has already begun still gets in                                                                                                                                                              |
+| Name            | Type             | Description                                                                                                                                                                                                                      |
+| --------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `link()`        | `&str`           | [The pairing link](pairing.md#the-link), or the ticket alone without a pairing page. Show it as a QR code and as text to copy. Whoever sees it first can use it, so keep it out of logs                                          |
+| `expires()`     | `SystemTime`     | When it stops working                                                                                                                                                                                                            |
+| `local_only()`  | `bool`           | Whether the host was on no relay when it made the link, because it has none or reached none in time. The link then works only for a device that can reach the host directly, usually on the same network. Say so beside the link |
+| `code()`        | `Option<&str>`   | The short code, as `4821 5932 0718`, when it was made with one. It and the link are one invitation: whichever is used first uses it up                                                                                           |
+| `code_voided()` | `bool`           | Waits until the code stops working. `true` when three wrong ones were tried: say so, and that the link still works. `false` when the whole invitation has ended, and at once when it has no code                                 |
+| `paired()`      | `Option<Device>` | Waits until a device has paired with it, and gives that device; `None` when it expired or was cancelled                                                                                                                          |
+| `cancel()`      | `()`             | Ends it now. A device whose pairing has already begun still gets in                                                                                                                                                              |
 
-Dropping an `Invitation` changes nothing: the link stays good until it is used or expires. It doesn't outlast the
-`Host`. Several can be open at once.
+Dropping an `Invitation` changes nothing: the link and the code stay good until it is used or expires. It doesn't
+outlast the `Host`. Several can be open at once.
 
 ### `DeviceConnection`
 
@@ -106,8 +110,21 @@ instead. The files in the folder are left as they are.
 | `Io`                 | The system refused to read or write                                                                                     |
 | `InvalidName`        | `name` is empty, over 64 characters, or has a control character                                                         |
 | `InvalidPairingPage` | `pairing_page` isn't an `https` address, or has a `#`                                                                   |
+| `InvalidDiscovery`   | `discovery` isn't an `https` or `http` address, or has a `?` or a `#`                                                   |
 | `ReservedAlpn`       | One of `alpns` starts with `xshell/link/`                                                                               |
 | `Network`            | The system gave no UDP socket                                                                                           |
+
+### `CodeError`
+
+Why there is no short code. `invite` works all the same.
+
+| Variant                | When                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| `NoDiscovery`          | The host was started without `discovery`                                                               |
+| `NoRelay`              | The host has no relay, or reached none within 10 seconds. A device finds it by a code only through one |
+| `DiscoveryUnreachable` | The discovery service didn't answer, or not as one does                                                |
+| `NoFreePlace`          | Every place that was tried is taken. All are free again at the next full hour                          |
+| `Network`              | The system gave no endpoint                                                                            |
 
 ### `ChangeError`
 
@@ -117,14 +134,16 @@ instead. The files in the folder are left as they are.
 | `InvalidName`   | The name is empty, over 64 characters, or has a control character |
 | `NotSaved`      | The roster file couldn't be written                               |
 
-`KeyStore`, `Platform`, `StartError` and `ChangeError` can gain variants, and `Device` and `DeviceConnection` fields, in
-a compatible release.
+`KeyStore`, `Platform`, `StartError`, `CodeError` and `ChangeError` can gain variants, and `Device` and
+`DeviceConnection` fields, in a compatible release.
 
 ## Who gets in
 
 - **A device on the roster**, on the app's ALPNs. Its connection comes out of `accept`. It also gets through on link's
   [control protocol](control.md), by which it sees that the host is online; the app doesn't hear of that one.
-- **A device with an open invitation**, on link's pairing ALPN, and only onto the roster. It connects again for the rest.
+- **A device with an open invitation**, on link's pairing ALPN, and only onto the roster. It connects again for the
+  rest. One that has the invitation's short code comes to an identity made for that code, on a relay and nowhere else,
+  and gets no further than the roster either.
 - **Nobody else.** A connection from any other identity is closed with the code `link_core::NOT_PAIRED` before the app
   hears of it. A revoked device's connections close with the same code, so a device that sees it knows to pair again.
 
@@ -148,6 +167,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         relays: RelayMode::custom(["https://relay.example.com".parse()?]),
         next_relays: Vec::new(),
         announce_locally: true,
+        discovery: None,
         pairing_page: Some("https://my-app.example.com/pair".to_owned()),
         alpns: vec![b"xshell/my-app/1".to_vec()],
     };
@@ -185,6 +205,25 @@ async fn answer(DeviceConnection { device, connection, .. }: DeviceConnection) {
 }
 ```
 
+Show a short code when a person asks for one. The host needs `discovery` and a relay:
+
+```rust
+use std::time::Duration;
+
+use link_core::Host;
+
+async fn show_code(host: &Host) {
+    let invitation = match host.invite_with_code(Duration::from_secs(5 * 60)).await {
+        Ok(invitation) => invitation,
+        Err(error) => return println!("There is no short code: {error}"),
+    };
+    println!("Type this on your other device: {}", invitation.code().unwrap_or_default());
+    if invitation.code_voided().await {
+        println!("Wrong codes were tried too often. Make a new one");
+    }
+}
+```
+
 Bring the key from a systemd credential or a Docker secret. The text is what `identity.key` holds, 64 hexadecimal
 digits:
 
@@ -209,8 +248,8 @@ them changes. The device remembers it for the next time. So a paired device find
   port only for devices on Windows and Linux; phones and Macs then need the relay, or the port to be free again at the
   host's next start. The network has to let [multicast](local-network.md#limits) through, and most at home do.
 
-A device that finds it in none of these ways has to pair again: one elsewhere that hasn't connected since before the host
-moved.
+A device that finds it in none of these ways has to pair again: one elsewhere that hasn't connected since before the
+host moved.
 
 ### Moving to another relay
 

@@ -56,6 +56,9 @@ pub enum StartError {
     /// The pairing page isn't an `https` address, or already has a `#`.
     #[error("The pairing page must be an https address with no #: {0}")]
     InvalidPairingPage(String),
+    /// The discovery service's address is no web address, or has a `?` or a `#`.
+    #[error("The discovery service must be a web address with no ? or #: {0}")]
+    InvalidDiscovery(String),
     /// An ALPN that only link itself may use.
     #[error("The protocol name is reserved, choose one that doesn't start with xshell/link/: {0}")]
     ReservedAlpn(String),
