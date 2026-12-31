@@ -5,8 +5,8 @@ English | [简体中文](README.zh.md)
 The smallest NSH app on `xshell-link`: it joins computers with a pairing link or a short code, remembers them, shows
 which are online and by which path, sends them messages and
 lets them count on a stream that stays open.
-Use it with the [sample host](../host/README.md) to try link, and as a start for an app of your own. All that has to do
-with pairing on its screen is link's [connection UI](../../docs/reference/connection-ui.md).
+Use it with the [sample host](../host/README.md) to try link, and as a start for an app of your own. link brings no
+screens, so those for joining and for the joined computers are here to copy from.
 
 ## Run it
 
@@ -71,12 +71,16 @@ The page and these two files aren't at link.xshell.app yet. Until they are, past
 
 - `App.tsx`: the entry
 - `theme.json`: ui.xshell's theme for apps, unchanged. Yours has your colors in it
-- `src/Home.tsx`: the screen, put together from the connection UI
+- `src/Home.tsx`: the screen
+- `src/PairDevice.tsx`, `src/PairingLinks.tsx`: joining with what the person enters, and with a link that opened the app
+- `src/JoinQuestion.tsx`: the question before joining, which both ask. [Your app has to ask it
+  too](../../docs/reference/link.md#what-the-app-has-to-do)
+- `src/HostList.tsx`, `src/LinkStatus.tsx`: the joined computers, and whether one can be reached
 - `src/Messages.tsx`: what the sample does with a host: messages and the count
 - `src/connection.ts`: starting, and the sample host's protocol
-- `src/failures.ts`: what a person reads when a message or a count fails
-- `locales/app.yml`: the sample's own words in three languages; the connection UI brings its own
+- `src/failures.ts`: what a person reads when something fails
+- `locales/app.yml`: its words in three languages
 - `App.test.tsx`: the screen alone, with `nsh test`. `tests/sample_client.rs` at the repository's root runs the app
   against a real host
 
-It uses only what `xshell-link` offers any app: [`Link`](../../docs/reference/link.md) and the connection UI.
+It uses only what `xshell-link` offers any app: [`Link`](../../docs/reference/link.md).

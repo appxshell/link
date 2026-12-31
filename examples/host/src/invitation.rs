@@ -6,8 +6,8 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use link_core::{Host, Invitation};
 use qrcode::{Color, EcLevel, QrCode, types::QrError};
+use xshell_link_sdk::{Host, Invitation};
 
 /// How long a link lets a device in: time to fetch the phone, and little for anyone else who sees it.
 const LIFETIME: Duration = Duration::from_secs(5 * 60);

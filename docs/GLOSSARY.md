@@ -125,11 +125,6 @@ network by its announcement, elsewhere by the discovery service.
 What a host says on its local networks so that its devices find it there: a name only they can work out, and where it is.
 _Avoid_: broadcast, advertising
 
-### Interface
-
-**Connection UI**:
-The ready-made interface for pairing, joined hosts and connection status that embedding apps show.
-
 ## Relationships
 
 - An **Embedding app** plays **Host**, **Client**, or both

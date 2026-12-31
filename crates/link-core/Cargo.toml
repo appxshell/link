@@ -1,6 +1,6 @@
 [package]
 name = "link-core"
-description = "Connects a person's devices directly, or through a relay: identity, pairing, streams and presence, on iroh."
+description = "Internal to link.xshell, and changes without notice: use xshell-link-sdk from Rust, or xshell-link from NSH."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

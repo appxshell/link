@@ -21,11 +21,11 @@ export function checkLayout(architecture: string, folders: string[]): Finding[] 
     .map((name) => ({ check: "layout", where: name, message: "is a top-level folder that Layout doesn't list" }));
 }
 
-/** NSH and ui.xshell crates among the names of the crates link-core reaches. */
-export function checkCoreDependencies(crates: string[]): Finding[] {
+/** NSH and ui.xshell crates among the names of the crates that `where`, a crate for servers too, reaches. */
+export function checkHeadless(where: string, crates: string[]): Finding[] {
   return crates
-    .filter((name) => /^(nsh|xshell)([-_]|$)/.test(name))
-    .map((name) => ({ check: "dependencies", where: "link-core", message: `depends on ${name}` }));
+    .filter((name) => /^(nsh([-_]|$)|xshell-ui$|xshell-link$)/.test(name))
+    .map((name) => ({ check: "dependencies", where, message: `depends on ${name}` }));
 }
 
 /** Apps that embed link. Add one when it starts to. */
@@ -57,19 +57,27 @@ export function checkDeployedIroh(iroh: string, compose: string): Finding[] {
   );
 }
 
-type Manifest = { dependencies: Record<string, { rev?: string }> };
+/** Link's packages, the only ones that may be built on link-core. */
+const PACKAGES = new Set(["xshell-link", "xshell-link-sdk"]);
 
-/** A sample client that is built with another ui.xshell than the connection UI is written for. */
-export function checkSampleUi(nshm: Manifest, sample: Manifest): Finding[] {
-  const [wanted, used] = [nshm, sample].map((manifest) => manifest.dependencies["xshell-ui"]?.rev);
-  if (wanted !== undefined && wanted === used) return [];
-  return [
-    { check: "ui.xshell", where: "examples/client/nsh.json", message: `is on ${used}, but nsh.json is on ${wanted}` },
-  ];
+/** Crates that use link-core itself in place of one of link's packages. */
+export function checkCoreUsers(crates: Pick<Crate, "name" | "dependencies">[]): Finding[] {
+  return crates
+    .filter(({ name, dependencies }) => !PACKAGES.has(name) && dependencies.some((used) => used.name === "link-core"))
+    .map(({ name }) => ({ check: "dependencies", where: name, message: "uses link-core, which is link's own" }));
 }
 
+/** What the nshm would bring to an app besides its Rust module: screens in TSX, or the package they are made of. */
+export function checkNoScreens(nshm: object): Finding[] {
+  return ["exports", "dependencies"]
+    .filter((key) => key in nshm)
+    .map((key) => ({ check: "screens", where: "nsh.json", message: `has "${key}", but screens are the app's` }));
+}
+
+type Crate = { id: string; name: string; version: string; dependencies: { name: string }[] };
+
 type Metadata = {
-  packages: { id: string; name: string; version: string }[];
+  packages: Crate[];
   resolve: { nodes: { id: string; dependencies: string[] }[] };
 };
 
@@ -95,17 +103,17 @@ function run(root: string): Finding[] {
   const metadata = JSON.parse(cargo.stdout.toString()) as Metadata;
   const iroh = metadata.packages.find((crate) => crate.name === "iroh");
   if (!iroh) throw new Error("link doesn't depend on iroh");
-  const manifest = (path: string) => JSON.parse(readFileSync(join(root, path), "utf8")) as Manifest;
-  const sources = new Bun.Glob("{src,ui,crates,examples}/**/*.{rs,ts,tsx,toml,json}").scanSync({ cwd: root });
+  const sources = new Bun.Glob("{src,crates,examples}/**/*.{rs,ts,tsx,toml,json}").scanSync({ cwd: root });
   const own = [...sources].filter((path) => !/(^|[\\/])(target|node_modules)[\\/]/.test(path));
   return [
     ...checkLayout(
       readFileSync(join(root, "docs/ARCHITECTURE.md"), "utf8"),
       folders.map((entry) => entry.name),
     ),
-    ...checkCoreDependencies(reachable(metadata, "link-core")),
+    ...["link-core", "xshell-link-sdk"].flatMap((name) => checkHeadless(name, reachable(metadata, name))),
+    ...checkCoreUsers(metadata.packages),
     ...checkDeployedIroh(iroh.version, readFileSync(join(root, "deploy/compose.yaml"), "utf8")),
-    ...checkSampleUi(manifest("nsh.json"), manifest("examples/client/nsh.json")),
+    ...checkNoScreens(JSON.parse(readFileSync(join(root, "nsh.json"), "utf8")) as object),
     ...checkAppNames(new Map(own.map((path) => [path, readFileSync(join(root, path), "utf8")]))),
   ];
 }

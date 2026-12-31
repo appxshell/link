@@ -1,12 +1,14 @@
-// The one screen: link's own interface for joining and for the joined hosts, and messages to the one picked.
+// The one screen: joining, the joined hosts, and messages to the one picked.
 
 import { Scroll, View } from "nsh";
 import { t } from "nsh/i18n";
-import { HostList, PairDevice, PairingLinks } from "xshell-link/ui";
 import { Text } from "xshell-ui";
 
 import { current, hosts, pick, startFailure } from "./connection";
+import { HostList } from "./HostList";
 import { Messages } from "./Messages";
+import { PairDevice } from "./PairDevice";
+import { PairingLinks } from "./PairingLinks";
 
 export function Home() {
   return (
@@ -17,7 +19,7 @@ export function Home() {
           {t("join")}
         </Text>
         <If when={startFailure() === ""} else={<Text tone="destructive">{startFailure()}</Text>}>
-          <PairDevice scan code onJoined={pick} />
+          <PairDevice onJoined={pick} />
         </If>
         <View class="gap-2">
           <Text role="title" headingLevel={2}>

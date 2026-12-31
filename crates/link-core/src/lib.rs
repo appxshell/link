@@ -1,9 +1,10 @@
 //! Connects a person's devices directly, or through a relay when no direct path opens, on [iroh].
 //!
-//! A program embeds this crate to play one of two roles: a [`Host`], which keeps a roster of trusted devices and accepts
-//! them, or a [`Client`], which joins hosts and connects to them. It depends on neither NSH nor any app.
+//! Internal: link's two packages are built on it, `xshell-link-sdk` for Rust programs and `xshell-link` for NSH apps, and
+//! programs use those. It has two roles: a [`Host`], which keeps a roster of trusted devices and accepts them, and a
+//! [`Client`], which joins hosts and connects to them. It depends on neither NSH nor any app.
 //!
-//! `docs/reference/` describes this interface with examples, and `docs/ARCHITECTURE.md` what each module owns and which
+//! `docs/reference/` describes both roles as programs meet them, and `docs/ARCHITECTURE.md` what each module owns and which
 //! are still to come.
 
 mod client;

@@ -80,7 +80,7 @@ For M0, all of it outside this repository, and the server is the only part that 
   pairing page.
 - A shared contact address for certificates.
 
-Later: a crates.io account to publish `link-core` and `xshell-link` (M1), and an image of our own on GitHub's container
+Later: a crates.io account to publish the crates (M1), and an image of our own on GitHub's container
 registry, only if the upstream image with mounted configuration stops being enough.
 
 ## Cost

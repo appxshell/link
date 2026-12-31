@@ -1,8 +1,4 @@
 {
   "name": "xshell-link",
-  "nsh": ">=0.12.0",
-  "exports": { "xshell-link/ui": "ui/index.ts" },
-  "dependencies": {
-    "xshell-ui": { "github": "appxshell/ui", "rev": "2c6a9d47aca647352f277066089f205e0c67be43" }
-  }
+  "nsh": ">=0.12.0"
 }

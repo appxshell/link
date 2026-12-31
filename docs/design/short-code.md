@@ -136,7 +136,7 @@ typed wrongly in its first four digits.
 | Client      | [`ClientConfig::discovery`](../reference/client.md#clientconfig), `Client::find`, `FoundHost::name` and `FoundHost::join`              |
 | Sample host | `--discovery <URL>` and `--code`                                                                                                       |
 | TSX         | [`discovery` in `Link.start`](../reference/link.md#clientoptions), `Link.find(code)`, `found.name`, `found.join()` and `found.leave()` |
-| UI          | [`<PairDevice code>`](../reference/connection-ui.md#pairdevice): its field takes a code as well as a link                              |
+| UI          | The app's. The [sample client](../../examples/client/README.md)'s field takes a code as well as a link                                 |
 
 ## Done when
 

@@ -13,10 +13,10 @@ stream, streaming answer, joined hosts, forget a host, online, offline, presence
 
 ## When not to use
 
-| Need                                                    | Use instead                                             |
-| ------------------------------------------------------- | ------------------------------------------------------- |
-| Accept devices and decide who is trusted                | [Host, in Rust](host.md). A host in TSX isn't there yet |
-| Ready-made screens for pairing and for the joined hosts | [Connection UI, in TSX](connection-ui.md)               |
+| Need                                         | Use instead                                                                                   |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Accept devices and decide who is trusted     | [Host, in Rust](host.md). A host in TSX isn't there yet                                       |
+| Screens for pairing and for the joined hosts | Your own, on this. The [sample client](../../examples/client/README.md) has some to copy from |
 
 ## API
 
@@ -120,6 +120,16 @@ Every failure is an `Error` with a `code`. Branch on the code; the message is En
 | `ERR_LINK_ANSWER_TOO_LONG`       | `request`                                           | The answer is over 16 MiB                                                                                                                                                                 |
 | `ERR_LINK_NOT_SAVED`             | `pair`, `join`, `forget`                            | The list of joined hosts couldn't be written. After `pair` and `join` the host does trust this device: call it again                                                                      |
 | `ERR_LINK_FAILED`                | any                                                 | Anything a later version adds before it has a code of its own                                                                                                                             |
+
+## What the app has to do
+
+The package shows nothing, so these are the app's:
+
+- **Ask before joining.** Anyone can make a link that leads to their own host, and any site can open the app with it. Show
+  a question before `Link.pair` and before a found host's `join`, one at a time, with the declining answer as the one the
+  return key gives. After `Link.find` the question has the host's name.
+- **Say what went wrong** by the `code` of the error, in the person's language. The `message` is for a log.
+- **Show whether a host can be reached**, from its `presence`, and that one that is `notPaired` needs a new link.
 
 ## Examples
 

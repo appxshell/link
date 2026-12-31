@@ -81,5 +81,5 @@ jobs:
           echo "CC_aarch64_linux_android=$bin/aarch64-linux-android26-clang" >> "$GITHUB_ENV"
           echo "AR_aarch64_linux_android=$bin/llvm-ar" >> "$GITHUB_ENV"
 
-      - name: Check both crates for Android
+      - name: Check the crates for Android
         run: make check-target TARGET=aarch64-linux-android

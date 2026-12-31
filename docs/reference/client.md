@@ -1,6 +1,6 @@
 # Client, in Rust
 
-`link_core::Client`.
+`xshell_link_sdk::Client`.
 
 ## Usage
 
@@ -46,12 +46,12 @@ network](local-network.md). The app does nothing for it.
 keeps it, so that the next ones start at once. When it has ended, or the host was offline in between, the next one gets
 a new connection. A slow reader holds up only its own stream.
 
-**A host that doesn't trust this device** closes the connection with the code `link_core::NOT_PAIRED`. That can come
+**A host that doesn't trust this device** closes the connection with the code `xshell_link_sdk::NOT_PAIRED`. That can come
 just after `connect` or `open` returned, so look for it where a stream fails. `StreamError::from` turns iroh's errors on
 a stream or a connection into link's:
 
 ```rust
-use link_core::{StreamError, iroh::endpoint::ReadError};
+use xshell_link_sdk::{StreamError, iroh::endpoint::ReadError};
 
 fn has_to_pair_again(error: ReadError) -> bool {
     matches!(StreamError::from(error), StreamError::NotPaired)
@@ -175,7 +175,7 @@ and `JoinedHost` fields, in a compatible release.
 Join a host with a link the person pasted, then send it a message:
 
 ```rust
-use link_core::{Client, ClientConfig, KeyStore, PairingLink, iroh::RelayMode};
+use xshell_link_sdk::{Client, ClientConfig, KeyStore, PairingLink, iroh::RelayMode};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -205,7 +205,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Join a host with the short code the person typed, once they have seen whose it is:
 
 ```rust
-use link_core::{Client, JoinedHost};
+use xshell_link_sdk::{Client, JoinedHost};
 
 async fn join(client: &Client, typed: &str) -> Result<Option<JoinedHost>, Box<dyn std::error::Error>> {
     let found = client.find(&typed.parse()?).await?;
@@ -222,7 +222,7 @@ async fn join(client: &Client, typed: &str) -> Result<Option<JoinedHost>, Box<dy
 Follow what a host says for as long as it says something, on a stream:
 
 ```rust
-use link_core::{Client, StreamError, iroh::EndpointId};
+use xshell_link_sdk::{Client, StreamError, iroh::EndpointId};
 
 async fn follow(client: &Client, host: EndpointId) -> Result<(), StreamError> {
     let (mut send, mut receive) = client.open(host, b"xshell/my-app/1").await?;
@@ -237,7 +237,7 @@ async fn follow(client: &Client, host: EndpointId) -> Result<(), StreamError> {
 Show which hosts are online, on every change:
 
 ```rust
-use link_core::{Client, Path, Presence};
+use xshell_link_sdk::{Client, Path, Presence};
 
 async fn show(client: &Client) {
     let mut changes = client.changes();

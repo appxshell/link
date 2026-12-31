@@ -1,16 +1,11 @@
-// PairingLinks: takes the pairing links that open the app, wherever the person is in it.
+// Takes the pairing links that open the app, wherever the person is in it.
 
 import { cleanup, UrlScheme } from "nsh";
 import type { JoinedHost } from "xshell-link";
 
-import { askToJoin, JoinQuestion } from "./question";
+import { askToJoin, JoinQuestion } from "./JoinQuestion";
 
-export type PairingLinksProps = {
-  /** Runs once this device has joined a host with a link that opened the app. */
-  onJoined?: (host: JoinedHost) => void;
-};
-
-export function PairingLinks(props: PairingLinksProps) {
+export function PairingLinks(props: { onJoined: (host: JoinedHost) => void }) {
   const asker = Symbol("PairingLinks");
   const stop = UrlScheme.on("open", ({ url }) => {
     try {

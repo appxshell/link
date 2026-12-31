@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh.md)
 
-The smallest program that plays host on `link-core`: no screen, no NSH. It shows a pairing link as a QR code in the
+The smallest program that plays host on `xshell-link-sdk`: no screen, no NSH. It shows a pairing link as a QR code in the
 terminal, remembers the devices that pair, and answers what they send. Use it to try link, and as a start for a host of
 your own.
 
@@ -78,5 +78,5 @@ For one more device, stop the container and run it once with `--invite`, or run 
 - `src/main.rs`: the options, and the loop that accepts connections, answers them and stops
 - `src/invitation.rs`: the QR code, the short code and what becomes of an invitation
 
-It uses only what [`link-core` offers any program](../../docs/reference/README.md). Its protocol, `xshell/sample/1`, is
+It uses only what [`xshell-link-sdk` offers any program](../../docs/reference/README.md). Its protocol, `xshell/sample/1`, is
 one two-way stream for each message: the text there, and the text back followed by `, from` and the host's name.

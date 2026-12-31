@@ -72,7 +72,7 @@ What follows from living inside apps:
 | [Identity and pairing](identity-and-pairing.md) | Keys and where they are kept, the roster, invitations, revocation, who may manage |
 | [Short code](short-code.md)                     | Pairing by typing twelve digits: what it withstands, and what it can't stop       |
 | [Connections](connections.md)                   | ALPNs, streams, priority and limits, presence, finding a host again, platforms    |
-| [Interfaces](interfaces.md)                     | What Rust hosts, clients and TSX apps call, and the connection UI                 |
+| [Interfaces](interfaces.md)                     | What Rust hosts, clients and TSX apps call, and what an app shows                 |
 | [Security](security.md)                         | What link protects against, who handles what, what a relay can see                |
 | [Relay](relay.md)                               | Running Link Relay, hosting your own, discovery, cost                             |
 | [Evidence](evidence.md)                         | What is verified, what waits for M0a, what is still open                          |

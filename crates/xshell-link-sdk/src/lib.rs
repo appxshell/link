@@ -1,0 +1,18 @@
+//! link.xshell for Rust programs: connects a person's devices directly, or through a relay when no direct path opens, on
+//! [iroh].
+//!
+//! A program embeds this crate to play one of two roles: a [`Host`], which keeps a roster of trusted devices and accepts
+//! them, or a [`Client`], which joins hosts and connects to them. It needs neither NSH nor a screen.
+//!
+//! `docs/reference/` describes this interface with examples. This file is all of it: what link-core has beyond these names
+//! is link's own and changes without notice.
+
+/// The iroh this crate is built with. Its stream types are part of this interface, so take it from here: another version's
+/// types would not match.
+pub use link_core::iroh;
+pub use link_core::{
+    ChangeError, Changes, Client, ClientConfig, CodeError, ConnectError, Device, DeviceConnection,
+    FindError, ForgetError, FoundHost, Host, HostConfig, InvalidCode, InvalidLink, Invitation,
+    JoinedHost, KeyStore, NOT_PAIRED, PairError, PairingLink, Path, Platform, Presence,
+    RequestError, ShortCode, StartError, StreamError,
+};
