@@ -17,6 +17,6 @@ contact = "you@example.com"
 cert_mode = "LetsEncrypt"
 cert_dir = "/certificate"
 
-# What one device may send through the relay: 2 MiB a second. Without this there is no limit.
+# What one device may send through the relay: 256 KiB a second. Without this there is no limit.
 [limits.client.rx]
-bytes_per_second = 2097152
+bytes_per_second = 262144

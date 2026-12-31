@@ -129,7 +129,7 @@ crates/link-core/src/
 examples/host/                sample host
 examples/client/              sample client with its own screens
 tests/                        the sample client against a real host, headless
-deploy/                       compose file and configuration for the relay
+deploy/                       compose file, configuration and firewall limits for the relay
 tools/                        gate.ts: the checks below that no other tool judges
 docs/                         this file, GLOSSARY, design/, decisions/, specs/, reference/
 website/                      link.xshell.app

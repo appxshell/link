@@ -4,6 +4,9 @@ services:
     # The same iroh 1.x minor version as link.
     image: n0computer/iroh-relay:v1.7.0
     command: ["--config-path", "/relay.toml"]
+    # Errors only, connections that fail among them. Any more would name devices' addresses and identities.
+    environment:
+      RUST_LOG: error
     # The relay tells devices their public address, so it has to see where they really come from.
     network_mode: host
     restart: unless-stopped
@@ -13,6 +16,8 @@ services:
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
     read_only: true
+    # So that a flood of connections stops the relay, which starts again, and not the server.
+    mem_limit: 256m
     security_opt: ["no-new-privileges:true"]
     volumes:
       - ./relay.toml:/relay.toml:ro

@@ -89,8 +89,22 @@ another relay](../docs/reference/host.md#moving-to-another-relay).
 ## Who can use it
 
 The relay is open to everyone who knows its address, unless you say otherwise. They can't read anything or get into your
-devices, only use up your traffic, and each connection may send 2 MiB a second at most. To change that, edit
+devices, only use up your traffic, and each connection may send 256 KiB a second at most. To change that, edit
 `[limits.client.rx]`.
+
+**So that nobody gets around that with many connections**, let the server's firewall limit them, which the relay itself
+can't yet. `firewall.nft` allows each address 64 connections at a time and 60 new ones a minute, and drops the rest. It
+needs nftables, which current Linux distributions have, and leaves your other rules alone:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/appxshell/link/main/deploy/firewall.nft
+sudo nft -f firewall.nft
+```
+
+That lasts until the server restarts. To keep it, add the line `include "/path/to/firewall.nft"` at the end of
+`/etc/nftables.conf`, if the service `nftables` loads that file on your server. If the relay has another port than 443,
+change it in `firewall.nft` too. This stops a few addresses that connect over and over; against a flood from very many,
+only the server's provider can help.
 
 To admit only your own devices, list the identities of the host and of every device, on a line above `[tls]`:
 
@@ -105,8 +119,13 @@ the token of its host's relay, so don't use that.
 ## What it sees and keeps
 
 The relay sees both devices' IP addresses and identities, when they connect and how much they send, never what they say.
-On disk it keeps its certificate and the account it got it with. Its log holds errors, and its numbers on port 9090 can
-be read only on the server.
+It keeps none of that. On disk are only its certificate and the account it got it with. Its log holds errors,
+connections that fail among them, with the time and the reason but no address or identity; `RUST_LOG` in
+`compose.yaml` sees to that, so leave it as it is. Its numbers on port 9090 are totals over all devices, start again
+from zero with the relay, and can be read only on the server.
+
+The firewall's limits keep the addresses that connect in memory, for two minutes after the last new connection or for as
+long as they are connected, and write none down.
 
 If you run the relay for other people, your app's privacy note should say so.
 
