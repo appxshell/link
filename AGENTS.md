@@ -20,6 +20,9 @@ version in `package.json` under `engines.nsh`.
   installs the ui.xshell that the sample client is built with.
 - `make fix`: rewrites what `check` reports, where a tool can.
 - `make test`: the Rust tests, the gate's own, and the sample client headless.
+- On a Mac with the firewall on, `git config link.signingIdentity "<hash>"` once per clone, with a certificate of
+  `security find-identity -v -p codesigning`: tests then run under one name (`tools/run-signed.sh`), and macOS asks once
+  instead of for every build. Until its question is answered, tests can't connect and time out.
 - `make check-target TARGET=<Rust target>`: whether the crates compile for a phone. CI runs it for Android; for iOS run it
   on a Mac, `TARGET=aarch64-apple-ios`.
 - `nsh run examples/client`: opens the sample client.
