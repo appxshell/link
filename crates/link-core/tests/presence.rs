@@ -5,7 +5,7 @@ mod support;
 use std::time::{Duration, Instant};
 
 use link_core::{
-    Client, Host, Path, Presence,
+    Client, DevicePresence, Host, Path, Presence,
     iroh::{EndpointId, RelayMode},
 };
 use support::{
@@ -27,6 +27,29 @@ async fn sees(client: &Client, host: EndpointId, wanted: impl Fn(Presence) -> bo
         panic!("it stays {:?}", client.presence(host));
     }
     start.elapsed()
+}
+
+/// Waits until the host sees the device as `wanted`, and returns how long that took.
+async fn has(host: &Host, device: EndpointId, wanted: impl Fn(DevicePresence) -> bool) -> Duration {
+    let start = Instant::now();
+    let mut changes = host.changes();
+    let seen = async {
+        while !wanted(host.presence(device).unwrap()) {
+            assert!(changes.next().await);
+        }
+    };
+    if timeout(Duration::from_secs(30), seen).await.is_err() {
+        panic!("it stays {:?}", host.presence(device));
+    }
+    start.elapsed()
+}
+
+/// Makes a change and waits until the host tells of one.
+async fn until(host: &Host, change: impl AsyncFnOnce()) {
+    let mut changes = host.changes();
+    change().await;
+    let told = timeout(Duration::from_secs(5), changes.next()).await;
+    assert!(told.expect("the host tells"));
 }
 
 fn online(presence: Presence) -> bool {
@@ -87,7 +110,7 @@ async fn a_path_that_becomes_direct_shows_so() {
 async fn a_host_reached_by_its_relay_alone_shows_as_relayed() {
     let (_relay, url) = relay().await;
     let (phone, _phone_parent) = phone_without_relay().await;
-    let host = HandMadeHost::start(url, usize::MAX).await;
+    let host = HandMadeHost::start(url, MINUTES).await;
 
     phone.pair(&host.link()).await.unwrap();
 
@@ -100,17 +123,76 @@ async fn a_host_reached_by_its_relay_alone_shows_as_relayed() {
 }
 
 #[tokio::test]
-async fn a_host_that_falls_silent_is_offline_though_its_connection_stands() {
-    let (_relay, url) = relay().await;
+async fn a_host_whose_relay_is_gone_is_offline_within_15_seconds() {
+    let (relay, url) = relay().await;
     let (phone, _phone_parent) = phone_without_relay().await;
-    let host = HandMadeHost::start(url, 1).await;
+    let host = HandMadeHost::start(url, MINUTES).await;
     phone.pair(&host.link()).await.unwrap();
     sees(&phone, host.id(), online).await;
 
-    let took = sees(&phone, host.id(), |now| now == Presence::Offline).await;
+    // Nobody says goodbye.
+    relay.shutdown().await.unwrap();
 
+    let took = sees(&phone, host.id(), |now| now == Presence::Offline).await;
     // iroh alone gives a relayed path 30 seconds.
     assert!(took < Duration::from_secs(15), "{took:?}");
+}
+
+#[tokio::test]
+async fn a_device_that_vanishes_is_offline_within_15_seconds() {
+    let (host, phone, _folders) = paired().await;
+    let id = phone.id();
+    has(&host, id, |now| now != DevicePresence::Offline).await;
+
+    // No goodbye.
+    drop(phone);
+
+    let took = has(&host, id, |now| now == DevicePresence::Offline).await;
+    assert!(took < Duration::from_secs(15), "{took:?}");
+}
+
+#[tokio::test]
+async fn a_host_sees_its_device_come_and_go() {
+    let (host, phone, _folders) = paired().await;
+
+    has(
+        &host,
+        phone.id(),
+        |now| matches!(now, DevicePresence::Online { path, .. } if path == Path::Direct),
+    )
+    .await;
+
+    let (_, took) = tokio::join!(
+        phone.stop(),
+        has(&host, phone.id(), |now| now == DevicePresence::Offline)
+    );
+    assert!(took < Duration::from_secs(1), "{took:?}");
+}
+
+#[tokio::test]
+async fn a_host_tells_of_changes_to_its_roster() {
+    let (host, phone, _folders) = paired().await;
+    has(&host, phone.id(), |now| now != DevicePresence::Offline).await;
+    let id = phone.id();
+
+    until(&host, async || {
+        host.rename(id, "Work phone").await.unwrap();
+    })
+    .await;
+    assert_eq!(host.devices()[0].name, "Work phone");
+
+    until(&host, async || {
+        host.revoke(id).await.unwrap();
+    })
+    .await;
+    assert_eq!(host.presence(id), None);
+
+    let mut changes = host.changes();
+    host.stop().await;
+    drop(host);
+    // What came before counts once.
+    let over = async { while changes.next().await {} };
+    timeout(Duration::from_secs(5), over).await.unwrap();
 }
 
 #[tokio::test]

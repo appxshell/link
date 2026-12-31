@@ -1,27 +1,34 @@
-//! The control protocol, `xshell/link/ctl/1`: what link says to itself between a host and a device, for as long as both
-//! are there. A device learns from it whether its host can be reached now, and where to find it later.
+//! The control protocol, `xshell/link/ctl/1`: a connection that a device keeps to its host for as long as both are there.
+//! While it stands each sees the other online, and QUIC itself tells when one of them is gone. On it the host says where
+//! it is found.
 //!
-//! The messages are in `docs/reference/control.md`. One line of JSON each, on one two-way stream that the device opens.
+//! The messages are in `docs/reference/control.md`. One line of JSON each, on one stream that the host opens.
 
 use std::{error::Error, net::SocketAddr, time::Duration};
 
-use iroh::{Endpoint, EndpointAddr, RelayUrl, TransportAddr, Watcher, endpoint::Connection};
-use serde::{Deserialize, Serialize};
-use tokio::{
-    select,
-    sync::{Mutex, Notify},
-    time::{sleep, timeout},
+use iroh::{
+    Endpoint, EndpointAddr, RelayUrl, TransportAddr, Watcher,
+    endpoint::{ConnectOptions, Connection, QuicTransportConfig, VarInt},
 };
+use serde::{Deserialize, Serialize};
+use tokio::{select, time::timeout};
 
-use crate::connection::{DONE, Lines, Path, means_not_paired, path_now, say};
+use crate::connection::{DONE, Lines, Path, means_not_paired, say, watch_path};
 
 pub(crate) const ALPN: &[u8] = b"xshell/link/ctl/1";
 
-/// How often a device asks its host whether it is there.
-const PING: Duration = Duration::from_secs(4);
+/// How long one side may be silent before the other takes it to be gone: long enough for two lost keep-alives. The
+/// device asks for it when it connects, and QUIC then holds both to it.
+///
+/// QUIC counts anew when a side first says something after it last heard the other, so it can take a keep-alive longer: 3
+/// seconds at the device, and at the host iroh's own 5. Both stay within the 15 that `docs/design/connections.md` promises.
+const SILENCE: Duration = Duration::from_secs(9);
 
-/// How long a host may say nothing before its device takes it to be gone: long enough for two lost answers.
-pub(crate) const SILENCE: Duration = Duration::from_secs(12);
+/// How often a device says that it is there, when nothing else is said. The host's answer says the same of the host.
+const KEEP_ALIVE: Duration = Duration::from_secs(3);
+
+/// How long a device tries to reach its host, and waits for the first word. One that needs longer is as good as offline.
+const REACH: Duration = Duration::from_secs(12);
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -29,13 +36,7 @@ type BoxError = Box<dyn Error + Send + Sync>;
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Line {
-    /// A device asks whether the host is there.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    ping: Option<u64>,
-    /// The host answers with the ping's number.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pong: Option<u64>,
-    /// The host says where devices find it.
+    /// Where devices find the host.
     #[serde(skip_serializing_if = "Option::is_none")]
     address: Option<HostAddress>,
 }
@@ -87,106 +88,84 @@ impl HostAddress {
 pub(crate) enum Ended {
     /// The host doesn't trust this device any more.
     NotPaired,
-    /// The host left, or has said nothing for too long.
+    /// The host left, or has been silent for too long.
     Gone,
 }
 
-/// The host's side: tells a device where `endpoint` is found, now and on every change, and answers until it leaves.
-/// `relays` are all that devices should know, and not only the one it is at.
-pub(crate) async fn answer(
+/// The host's side: tells a device where `endpoint` is found, now and on every change, and calls `online` with the path
+/// and its round trip, until the device leaves. `relays` are all that devices should know, and not only the one the host is
+/// at.
+pub(crate) async fn keep(
     connection: &Connection,
     endpoint: &Endpoint,
     relays: &[RelayUrl],
+    online: impl Fn(Path, Duration),
 ) -> Result<(), BoxError> {
-    let (send, receive) = connection.accept_bi().await?;
-    let send = Mutex::new(send);
     let tell = async {
+        let mut send = connection.open_uni().await?;
         let mut watcher = endpoint.watch_addr();
         let mut now = watcher.get();
         loop {
-            let address = Line {
-                address: Some(HostAddress::new(relays, &now)),
-                ..Line::default()
-            };
-            say(&mut *send.lock().await, &address).await?;
+            let address = Some(HostAddress::new(relays, &now));
+            say(&mut send, &Line { address }).await?;
             now = watcher.updated().await?;
         }
     };
-    let listen = async {
-        let mut lines = Lines::new(receive);
-        while let Some(line) = lines.next::<Line>().await? {
-            if line.ping.is_some() {
-                let pong = Line {
-                    pong: line.ping,
-                    ..Line::default()
-                };
-                say(&mut *send.lock().await, &pong).await?;
-            }
-        }
-        Ok(())
-    };
-    select! { ended = tell => ended, ended = listen => ended }
+    select! {
+        ended = tell => ended,
+        () = watch_path(connection, online) => Ok(()),
+        _ = connection.closed() => Ok(()),
+    }
 }
 
-/// The device's side: stays with the host until one of them leaves, and calls `online` with the path and its round trip
-/// each time the host answers and each time the path changes, and `found_at` with each address the host tells. Closes
-/// the connection.
+/// Connects a device to its host for [`stay`]; `None` when the host can't be reached.
+pub(crate) async fn connect(endpoint: &Endpoint, host: EndpointAddr) -> Option<Connection> {
+    // iroh's own patience on a relayed path is 30 seconds, to outlast the relay's reconnecting. Nothing is lost when this
+    // connection ends: the device makes another.
+    let transport = QuicTransportConfig::builder()
+        .max_idle_timeout(Some(VarInt::from_u32(SILENCE.as_millis() as u32).into()))
+        .keep_alive_interval(KEEP_ALIVE)
+        .default_path_keep_alive_interval(KEEP_ALIVE)
+        .build();
+    let options = ConnectOptions::new().with_transport_config(transport);
+    let connect = async {
+        let connecting = endpoint.connect_with_opts(host, ALPN, options).await?;
+        Ok::<_, BoxError>(connecting.await?)
+    };
+    timeout(REACH, connect).await.ok()?.ok()
+}
+
+/// The device's side: stays with the host until one of them leaves, and calls `online` with the path and its round trip,
+/// and `found_at` with each address the host tells. Closes the connection.
 pub(crate) async fn stay<Saving: Future<Output = ()>>(
     connection: &Connection,
     online: impl Fn(Path, Duration),
     found_at: impl Fn(HostAddress) -> Saving,
 ) -> Ended {
-    let show = || {
-        // Between two paths there is none for a moment.
-        if let Some((path, round_trip)) = path_now(connection) {
-            online(path, round_trip);
-        }
-    };
-    let answered = Notify::new();
     let talk = async {
-        let (mut send, receive) = connection.open_bi().await?;
-        let ask = async {
-            for number in 1.. {
-                let ping = Line {
-                    ping: Some(number),
-                    ..Line::default()
-                };
-                say(&mut send, &ping).await?;
-                sleep(PING).await;
-            }
-            Ok::<_, BoxError>(())
+        // Connected is not yet online: the host may be about to turn this device away. One that lets it in says so by its
+        // first line.
+        let first = async {
+            let mut lines = Lines::new(connection.accept_uni().await?);
+            let first = lines.next::<Line>().await?;
+            Ok::<_, BoxError>((lines, first))
         };
+        let (mut lines, mut line) = timeout(REACH, first).await??;
         let listen = async {
-            let mut lines = Lines::new(receive);
-            // Whatever the host says shows that it is there.
-            while let Some(line) = timeout(SILENCE, lines.next::<Line>()).await?? {
-                answered.notify_one();
-                show();
-                if let Some(address) = line.address {
+            while let Some(Line { address }) = line {
+                if let Some(address) = address {
                     found_at(address).await;
                 }
+                line = lines.next().await?;
             }
             Ok::<_, BoxError>(())
         };
-        select! { ended = ask => ended, ended = listen => ended }
-    };
-    let watch = async {
-        // Connected is not yet online: the host may be about to turn this device away.
-        answered.notified().await;
-        let mut paths = connection.paths_stream();
-        let mut last = None;
-        while let Some(path) = paths
-            .wait_any(|path| path.is_selected() && Some(path.id()) != last)
-            .await
-        {
-            last = Some(path.id());
-            show();
+        select! {
+            ended = listen => ended,
+            () = watch_path(connection, online) => Ok(()),
         }
-        // The connection has ended, and `talk` hears why.
-        std::future::pending::<()>().await;
     };
-    let ended = select! { ended = talk => ended, () = watch => Ok(()) };
-    if let Err(error) = ended {
+    if let Err(error) = talk.await {
         tracing::debug!(%error, "lost touch with the host");
     }
     let not_paired = connection

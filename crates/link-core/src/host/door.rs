@@ -10,8 +10,11 @@ use iroh::{
 use tokio::{select, sync::mpsc, task::JoinSet, time::timeout};
 use tracing::{debug, warn};
 
-use super::{DeviceConnection, code_door::CodeDoor, open_connections::OpenConnections};
+use super::{
+    DeviceConnection, code_door::CodeDoor, open_connections::OpenConnections, presence::Presences,
+};
 use crate::{
+    changes::Changed,
     connection::NOT_PAIRED,
     control,
     pairing::{self, Answer, Claimed, Invitations, Refusal, Request},
@@ -29,6 +32,9 @@ pub(super) struct Door {
     pub(super) roster: Roster,
     pub(super) invitations: Arc<Invitations>,
     pub(super) open: OpenConnections,
+    pub(super) presences: Presences,
+    /// Tells the program of changes to the roster and to who is there.
+    pub(super) changed: Changed,
     pub(super) endpoint: Endpoint,
     /// The relays devices are told of: those the host may be at, and those it will move to.
     pub(super) relays: Vec<RelayUrl>,
@@ -88,10 +94,13 @@ impl Door {
         };
         self.seen(id).await;
         if connection.alpn() == control::ALPN {
-            let answering = control::answer(&connection, &self.endpoint, &self.relays);
-            if let Err(error) = answering.await {
+            let visit = self.presences.begin(id);
+            let online = |path, round_trip| visit.show(path, round_trip);
+            let keeping = control::keep(&connection, &self.endpoint, &self.relays, online);
+            if let Err(error) = keeping.await {
                 debug!(%id, %error, "a device's control connection ended");
             }
+            drop(visit);
             return self.seen(id).await;
         }
         select! {
@@ -108,8 +117,9 @@ impl Door {
 
     async fn seen(&self, id: EndpointId) {
         match self.roster.seen(id).await {
+            Ok(()) => self.changed.tell(),
             // Revoked meanwhile.
-            Ok(()) | Err(ChangeError::UnknownDevice(_)) => {}
+            Err(ChangeError::UnknownDevice(_)) => {}
             // Not worth refusing the device for.
             Err(error) => warn!(%error, "when the device was last online is lost"),
         }
@@ -142,6 +152,7 @@ impl Door {
         match self.roster.add(id, &request.name, request.platform).await {
             Ok(device) => {
                 claim.use_up(device);
+                self.changed.tell();
                 paired()
             }
             Err(ChangeError::InvalidName) => Answer::Refused(Refusal::Name),

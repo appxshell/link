@@ -18,12 +18,13 @@ use tokio::time::timeout;
 pub use self::{
     found_host::{FindError, FoundHost},
     joined_hosts::JoinedHost,
-    presence::{Changes, Presence},
+    presence::Presence,
     request::RequestError,
     stream::StreamError,
 };
 use self::{joined_hosts::JoinedHosts, presence::Presences, shared_connections::SharedConnections};
 use crate::{
+    changes::Changes,
     connection::open_client_endpoint,
     discovery::Service,
     identity::KeyStore,

@@ -3,6 +3,7 @@
 mod code_door;
 mod door;
 mod open_connections;
+mod presence;
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
@@ -11,13 +12,15 @@ use tokio::{sync::mpsc, time::timeout};
 use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle};
 use tracing::warn;
 
-pub use self::code_door::CodeError;
+pub use self::{code_door::CodeError, presence::DevicePresence};
 use self::{
     code_door::{CodeDoor, CodeEndpoint, relay_of},
     door::Door,
     open_connections::OpenConnections,
+    presence::Presences,
 };
 use crate::{
+    changes::{Changed, Changes},
     connection::{RESERVED_ALPNS, open_host_endpoint},
     control,
     discovery::{Announcement, Service},
@@ -172,11 +175,14 @@ impl Host {
             None
         };
 
+        let changed = Changed::new();
         let door = Arc::new(Door {
             name,
             roster,
             invitations: Arc::new(Invitations::default()),
             open: OpenConnections::default(),
+            presences: Presences::new(changed.clone()),
+            changed,
             endpoint: endpoint.clone(),
             relays,
         });
@@ -277,9 +283,24 @@ impl Host {
         self.door.roster.devices()
     }
 
+    /// Whether a device is there now; `None` when it isn't on the roster.
+    pub fn presence(&self, id: EndpointId) -> Option<DevicePresence> {
+        self.door
+            .roster
+            .device(id)
+            .map(|_| self.door.presences.of(id))
+    }
+
+    /// Tells when [`devices`](Self::devices) or the [`presence`](Self::presence) of one has changed.
+    pub fn changes(&self) -> Changes {
+        self.door.changed.changes()
+    }
+
     /// Changes the name a device is shown by. Spaces around it are dropped.
     pub async fn rename(&self, id: EndpointId, name: &str) -> Result<(), ChangeError> {
-        self.door.roster.rename(id, name).await
+        self.door.roster.rename(id, name).await?;
+        self.door.changed.tell();
+        Ok(())
     }
 
     /// Takes a device off the roster, for good, and closes its connections: to come back it has to pair again. Returns
@@ -287,6 +308,7 @@ impl Host {
     pub async fn revoke(&self, id: EndpointId) -> Result<Device, ChangeError> {
         let device = self.door.roster.remove(id).await?;
         self.door.open.close(id);
+        self.door.changed.tell();
         Ok(device)
     }
 

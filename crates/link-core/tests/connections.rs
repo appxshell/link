@@ -404,7 +404,7 @@ async fn a_connection_from_before_the_host_was_lost_isnt_used_again() {
     let (_relay, url) = relay().await;
     let (phone, _phone_parent) = phone_without_relay().await;
     // Its connections go dead after one answer, and it doesn't say so.
-    let host = HandMadeHost::start(url, 1).await;
+    let host = HandMadeHost::start(url, Duration::from_secs(2)).await;
     phone.pair(&host.link()).await.unwrap();
     let answer = phone.request(host.id(), APP, b"hello").await;
     assert_eq!(answer.unwrap(), b"once");

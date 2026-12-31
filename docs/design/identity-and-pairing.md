@@ -108,12 +108,14 @@ sequenceDiagram
 
 ## Managing devices
 
-In the first version, every paired device may invite devices, rename them and revoke them. Requests travel over the
-control protocol and `link-core` carries them out, so an app writes nothing for them. Before each, `link-core` asks the
-host's management policy, which allows all unless the app supplies its own
-([0011](../decisions/0011-any-paired-device-manages.md)).
+In the first version, every paired device may invite devices, rename them and revoke them. Requests travel over a
+protocol of their own, `xshell/link/manage/1`, and `link-core` carries them out, so an app writes nothing for them. Before each, `link-core` asks the
+host's management policy: every paired device, nobody, or whom the app's callback lets
+([0011](../decisions/0011-any-paired-device-manages.md)). This is planned, in
+[its spec](../specs/2026-12-31-apps-as-hosts.md).
 
 ## Revocation
 
-Revoking a device takes it off the roster, closes its open connections at once and refuses new ones. `link-core` then
-tells the embedding app, with the device's identity and name, so it can delete what it kept for that device.
+Revoking a device takes it off the roster, closes its open connections at once and refuses new ones. The app
+deletes what it kept for devices that are no longer on the roster, on its start and whenever the host says that something
+changed ([0021](../decisions/0021-hosts-in-apps.md)).

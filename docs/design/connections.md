@@ -7,17 +7,38 @@ What runs between a host and its devices once they know each other.
 Each embedding app has one iroh endpoint for the role it plays. An app that plays both has two, and is two devices.
 Connections are sorted by ALPN:
 
-| ALPN                 | For                                                                         | Who listens      |
-| -------------------- | --------------------------------------------------------------------------- | ---------------- |
-| `xshell/link/pair/1` | Pairing                                                                     | link, as host    |
-| `xshell/link/ctl/1`  | Control protocol: presence, goodbyes, device details, addresses, management | link, as host    |
-| `xshell/<app>/<n>`   | The app's own protocol, version `n`, such as `xshell/dsh/1`                 | The app, as host |
+| ALPN                   | For                                                         | Who listens                 |
+| ---------------------- | ----------------------------------------------------------- | --------------------------- |
+| `xshell/link/pair/1`   | Pairing                                                     | link, as host               |
+| `xshell/link/ctl/1`    | Control protocol: presence, goodbyes, addresses             | link, as host               |
+| `xshell/link/http/1`   | Planned: the app's requests, as HTTP                        | link, for the app's handler |
+| `xshell/link/manage/1` | Planned: a paired device manages the host's devices         | link, as host               |
+| `xshell/<app>/<n>`     | The app's own protocol, version `n`, such as `xshell/dsh/1` | The app, as host            |
 
 `xshell/link/` is link's; a host can't register an ALPN under it. Apps' prefixes keep them apart.
 
 A connection from an identity that isn't on the roster is closed before anything else happens, except on the pairing
 ALPN. A connection that passes hands the app the device's identity and roster name with every stream. Host and app are
 one process, so no other program on the computer can pretend to be a device.
+
+## What iroh brings
+
+link writes nothing for what iroh does, and looks there first:
+
+| From iroh                                                                                             | link adds                                       |
+| ----------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Identity by key, encryption, direct paths through NATs, relays as a fallback, moving between networks | Nothing                                         |
+| Many streams on a connection, priorities, flow control                                                | HTTP on them (planned)                          |
+| Noticing that the other side is gone, for each connection as long as it says                          | How long, and showing it                        |
+| The path in use, its round trip, whether the relay is connected                                       | Showing it                                      |
+| `iroh-relay`, `iroh-dns-server`                                                                       | Their configuration                             |
+| Tickets                                                                                               | The one-time secret in them                     |
+| Publishing where a host is, and looking it up (`PkarrPublisher`, `DnsAddressLookup`)                  | The service's address, once ours runs           |
+| `network_change()`, for systems that don't tell native code                                           | Calling it when a phone's app returns (planned) |
+| `iroh-blobs`: files that resume and are checked                                                       | Nothing yet: M2                                 |
+
+iroh knows no pairing, no list of trusted devices and no names for them: that is link. Its mDNS lookup announces the
+identity and needs an entitlement on iOS, so link has [its own](../decisions/0018-local-network-by-mdns.md).
 
 ## Streams
 
@@ -53,12 +74,12 @@ How streams share a connection. The numbers are defaults read in the source of i
   the goodbye. Before the computer sleeps it should do the same; that isn't built.
 - When a host vanishes without a goodbye, devices notice by silence. The target is within 15 seconds.
 - iroh's defaults alone don't reach that on a relayed path: it sends a keep-alive every 5 seconds and gives up on a
-  direct path after 15, but on a relayed path only after 30, to survive the relay reconnecting. So link has a shorter
-  check of its own over the control protocol: the device asks every few seconds, and the host answers. M0a settles
-  [its timing](../reference/control.md#timing). One thing to look at: on a relay a large answer to the same device
-  shares one TCP connection with the check, and could hold it up.
-- Presence decides nothing: a device may try a host that shows offline, and an app's connection isn't closed when the
-  check fails.
+  direct path after 15, but on a relayed path only after 30, to survive the relay reconnecting. So the connection for
+  presence is made with a shorter patience of its own, which QUIC keeps at both sides; losing it costs nothing, since the
+  device makes another. M0a settles [its timing](../reference/control.md#timing). One thing to look at: on a relay a large
+  answer to the same device shares one TCP connection with it, and could hold it up.
+- Presence decides nothing: a device may try a host that shows offline, and an app's connection isn't closed when
+  the one for presence is lost.
 - "Offline" means only that the host can't be reached. link can't tell a computer that is off from a program that isn't
   running.
 

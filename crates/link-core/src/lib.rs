@@ -7,6 +7,7 @@
 //! `docs/reference/` describes both roles as programs meet them, and `docs/ARCHITECTURE.md` what each module owns and which
 //! are still to come.
 
+mod changes;
 mod client;
 mod connection;
 mod control;
@@ -20,12 +21,13 @@ mod roster;
 mod saved_list;
 mod start;
 
+pub use changes::Changes;
 pub use client::{
-    Changes, Client, ClientConfig, ConnectError, FindError, ForgetError, FoundHost, JoinedHost,
-    PairError, Presence, RequestError, StreamError,
+    Client, ClientConfig, ConnectError, FindError, ForgetError, FoundHost, JoinedHost, PairError,
+    Presence, RequestError, StreamError,
 };
 pub use connection::{NOT_PAIRED, Path};
-pub use host::{CodeError, DeviceConnection, Host, HostConfig};
+pub use host::{CodeError, DeviceConnection, DevicePresence, Host, HostConfig};
 pub use identity::KeyStore;
 /// The iroh this crate is built with. Its stream types are part of link-core's interface, so take it from here: another
 /// version's types would not match.

@@ -4,6 +4,7 @@
 mod invitation;
 
 use std::{
+    collections::HashMap,
     io::{self, IsTerminal},
     path::PathBuf,
     process::ExitCode,
@@ -15,7 +16,7 @@ use std::{
 use clap::Parser;
 use tokio::{select, sync::mpsc, time::interval};
 use xshell_link_sdk::{
-    DeviceConnection, Host, HostConfig, KeyStore, StartError,
+    DeviceConnection, DevicePresence, Host, HostConfig, KeyStore, StartError,
     iroh::{
         RelayMode, RelayUrl,
         endpoint::{RecvStream, SendStream},
@@ -105,6 +106,7 @@ async fn main() -> ExitCode {
     if invite || devices.is_empty() {
         tokio::spawn(invitation::offer(Arc::clone(&host), with_code));
     }
+    tokio::spawn(tell_who_is_there(Arc::clone(&host)));
     let mut enter = enter_pressed();
     loop {
         select! {
@@ -147,14 +149,43 @@ fn failed(error: &dyn std::error::Error) -> ExitCode {
     ExitCode::FAILURE
 }
 
+/// Says which devices come and go, until the host has stopped.
+async fn tell_who_is_there(host: Arc<Host>) {
+    let mut there = HashMap::new();
+    let mut changes = host.changes();
+    loop {
+        let mut now = HashMap::new();
+        for device in host.devices() {
+            if matches!(
+                host.presence(device.id),
+                Some(DevicePresence::Online { .. })
+            ) {
+                now.insert(device.id, device.name);
+            }
+        }
+        for (id, name) in &now {
+            if !there.contains_key(id) {
+                println!("{name} is connected");
+            }
+        }
+        for (id, name) in &there {
+            if !now.contains_key(id) {
+                println!("{name} is gone");
+            }
+        }
+        there = now;
+        if !changes.next().await {
+            return;
+        }
+    }
+}
+
 /// Stays with a device's connection until it ends, and answers each message.
 async fn serve(arrival: DeviceConnection, name: String) {
     let device = arrival.device.name;
-    println!("{device} is connected");
     while let Ok((send, receive)) = arrival.connection.accept_bi().await {
         tokio::spawn(answer(send, receive, device.clone(), name.clone()));
     }
-    println!("{device} is gone");
 }
 
 async fn answer(mut send: SendStream, mut receive: RecvStream, device: String, name: String) {

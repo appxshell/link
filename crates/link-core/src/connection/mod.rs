@@ -14,6 +14,8 @@ use iroh::{
 };
 
 pub(crate) use self::lines::{Lines, say};
+use tokio::{select, time::sleep};
+
 use crate::discovery::{LocalSearch, ports_of};
 
 /// What a host closes a connection with when the device isn't on its roster, or has just been taken off it.
@@ -95,8 +97,36 @@ pub enum Path {
     Relayed,
 }
 
+/// How often [`watch_path`] looks at the round trip, which changes without telling.
+const LOOK: Duration = Duration::from_secs(4);
+
+/// Calls `show` with the path a connection uses and its round trip, now, whenever it takes another and every few seconds.
+/// Never ends; drop it with the connection.
+pub(crate) async fn watch_path(connection: &Connection, show: impl Fn(Path, Duration)) {
+    let mut paths = connection.paths_stream();
+    let mut last = None;
+    loop {
+        // Between two paths there is none for a moment.
+        if let Some((path, round_trip)) = path_now(connection) {
+            // People read it in milliseconds; less would only be news for nobody.
+            show(
+                path,
+                Duration::from_millis(round_trip.as_millis().max(1) as u64),
+            );
+        }
+        select! {
+            taken = paths.wait_any(|path| path.is_selected() && Some(path.id()) != last) => match taken {
+                Some(path) => last = Some(path.id()),
+                // The connection has ended.
+                None => std::future::pending().await,
+            },
+            () = sleep(LOOK) => {}
+        }
+    }
+}
+
 /// The path a connection uses now and its round trip; `None` while it is between two.
-pub(crate) fn path_now(connection: &Connection) -> Option<(Path, Duration)> {
+fn path_now(connection: &Connection) -> Option<(Path, Duration)> {
     let paths = connection.paths();
     let path = paths.iter().find(|path| path.is_selected())?;
     let way = if path.is_relay() {

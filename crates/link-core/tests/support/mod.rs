@@ -19,10 +19,7 @@ use link_core::{
     },
 };
 use tempfile::TempDir;
-use tokio::{
-    io::{AsyncBufReadExt, BufReader},
-    time::{sleep, timeout},
-};
+use tokio::time::{sleep, timeout};
 use tokio_util::task::AbortOnDropHandle;
 
 const PAIR: &[u8] = b"xshell/link/pair/1";
@@ -221,16 +218,16 @@ pub async fn phone_without_relay() -> (Client, TempDir) {
 }
 
 /// A host that a test plays by the protocols in `docs/reference/`, to be what a real one isn't at will: reachable
-/// over its relay alone, and silent.
+/// over its relay alone, and gone from link's own connection while it still answers the app's.
 pub struct HandMadeHost {
     endpoint: Endpoint,
     _answering: AbortOnDropHandle<()>,
 }
 
 impl HandMadeHost {
-    /// Answers `pings` pings on each control connection, and one request on each of the app's. Then it says nothing more,
-    /// and leaves the connection open.
-    pub async fn start(relay: RelayUrl, pings: usize) -> Self {
+    /// Ends each control connection after `stay`, and answers one request on each of the app's connections. Then it says
+    /// nothing more there, and leaves the connection open.
+    pub async fn start(relay: RelayUrl, stay: Duration) -> Self {
         let endpoint = Endpoint::builder(presets::Minimal)
             .relay_mode(RelayMode::custom([relay]))
             .clear_ip_transports()
@@ -244,6 +241,12 @@ impl HandMadeHost {
             while let Some(incoming) = accepting.accept().await {
                 let connection = incoming.await.unwrap();
                 tokio::spawn(async move {
+                    if connection.alpn() == CONTROL {
+                        let mut send = connection.open_uni().await.unwrap();
+                        send.write_all(b"{}\n").await.unwrap();
+                        let _ = timeout(stay, connection.closed()).await;
+                        return;
+                    }
                     let (mut send, mut receive) = connection.accept_bi().await.unwrap();
                     if connection.alpn() == PAIR {
                         receive.read_to_end(1024).await.unwrap();
@@ -251,21 +254,10 @@ impl HandMadeHost {
                             .await
                             .unwrap();
                         send.finish().unwrap();
-                    } else if connection.alpn() == APP {
+                    } else {
                         receive.read_to_end(1024).await.unwrap();
                         send.write_all(b"once").await.unwrap();
                         send.finish().unwrap();
-                    } else {
-                        let mut lines = BufReader::new(receive).lines();
-                        for _ in 0..pings {
-                            let Ok(Some(line)) = lines.next_line().await else {
-                                return;
-                            };
-                            let pong = line.replace("ping", "pong") + "\n";
-                            send.write_all(pong.as_bytes()).await.unwrap();
-                        }
-                        // With the stream still open: only the silence tells.
-                        connection.closed().await;
                     }
                     connection.closed().await;
                 });

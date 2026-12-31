@@ -29,12 +29,11 @@ a device.
 | `Host::invite(lifetime)`           | `Invitation`                    | Offers to pair one device within `lifetime`, at most an hour. Five minutes is plenty for one person with both devices at hand. Waits up to 10 seconds for a relay, so that the link works from elsewhere                                                                                    |
 | `Host::invite_with_code(lifetime)` | `Result<Invitation, CodeError>` | The same, with a [short code](short-code.md) to type besides the link, for a device where the link can be neither scanned nor pasted. Lasts 10 minutes at most, link and all. Call it only when a person asks for a code: each opens a second way in, at which anyone can guess three times |
 | `Host::accept()`                   | `Option<DeviceConnection>`      | The next connection from a device on the roster; `None` once the host has stopped. A program with ALPNs of its own calls it in a loop, from one task or several                                                                                                                             |
-| `Host::devices()`                  | `Vec<Device>`                   | The roster, the device that paired first at the front                                                                                                                                                                                                                                       |
-| `Host::rename(id, name)`           | `Result<(), ChangeError>`       | Changes a device's name. Drops the spaces around it; 1 to 64 characters are left, none a control character                                                                                                                                                                                  |
+| null                               | `Host::rename(id, name)`        | `Result<(), ChangeError>`                                                                                                                                                                                                                                                                   | Changes a device's name. Drops the spaces around it; 1 to 64 characters are left, none a control character |
 | `Host::revoke(id)`                 | `Result<Device, ChangeError>`   | Takes a device off the roster and closes its connections. Returns what the roster knew of it, so the app can delete what it kept for the device. To come back, the device has to pair again                                                                                                 |
 | `Host::stop()`                     | `()`                            | Closes every connection and waits until the devices have been told, or a few seconds have passed. They then show the host offline at once. Dropping a `Host` instead leaves them to notice by silence                                                                                       |
 
-All but `id` and `devices` are `async` and need a Tokio runtime. All take `&self`, so an `Arc<Host>` serves several
+All but `id`, `devices`, `presence` and `changes` are `async` and need a Tokio runtime. All take `&self`, so an `Arc<Host>` serves several
 tasks. `rename` and `revoke` have saved the change when they return, and finish it even when their future is dropped; on
 an error nothing has changed.
 
@@ -60,6 +59,18 @@ Every field is given: link picks no folder, no relay and no name for a program.
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `File`          | `identity.key` in the state folder, made on first start                                                                                   |
 | `Supplied(key)` | With the embedding program, which brings the same `SecretKey` on every start. link writes it nowhere, and doesn't look for `identity.key` |
+
+### `DevicePresence`
+
+| Variant                       | Meaning                                                                                                                                                              |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Online { path, round_trip }` | The device's program is running and connected, by `Path::Direct` or `Path::Relayed`. `round_trip` is a message there and back                                        |
+| `Offline`                     | It isn't. A device that says goodbye is offline at once, one that vanishes [within 15 seconds](control.md#timing), and a phone's app soon after it leaves the screen |
+
+It decides nothing: a device that shows offline may be connecting right now.
+
+What a program keeps for a device it deletes once the device is no longer in `devices()`: compare at the start, since a
+device may have been revoked before the program last stopped, and on each change.
 
 ### `Invitation`
 

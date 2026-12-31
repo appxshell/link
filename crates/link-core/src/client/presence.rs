@@ -8,18 +8,15 @@ use std::{
 };
 
 use iroh::{Endpoint, EndpointId};
-use tokio::{
-    select,
-    sync::{Notify, watch},
-    time::{sleep, timeout},
-};
+use tokio::{select, sync::Notify, time::sleep};
 use tokio_util::task::AbortOnDropHandle;
 use tracing::warn;
 
 use super::{ForgetError, joined_hosts::WeakJoinedHosts};
 use crate::{
+    changes::{Changed, Changes},
     connection::Path,
-    control::{self, Ended, HostAddress, SILENCE},
+    control::{self, Ended, HostAddress},
 };
 
 /// How long a client waits before it looks for a lost host again. It doubles each time, up to the longest.
@@ -46,25 +43,13 @@ pub enum Presence {
     NotPaired,
 }
 
-/// Tells when the joined hosts, or the presence of one, have changed. From [`Client::changes`](super::Client::changes).
-#[derive(Debug, Clone)]
-pub struct Changes(watch::Receiver<()>);
-
-impl Changes {
-    /// Waits for a change since the last call, or since this was made; several count as one. `false` once the client is
-    /// dropped.
-    pub async fn next(&mut self) -> bool {
-        self.0.changed().await.is_ok()
-    }
-}
-
 /// The presence of every joined host.
 #[derive(Debug)]
 pub(super) struct Presences {
     endpoint: Endpoint,
     hosts: WeakJoinedHosts,
     followed: Mutex<HashMap<EndpointId, Followed>>,
-    changed: watch::Sender<()>,
+    changed: Changed,
 }
 
 /// One host that a task stays in touch with, until this is dropped.
@@ -79,7 +64,7 @@ struct Followed {
 #[derive(Debug, Clone)]
 struct Shown {
     known: Arc<Mutex<Known>>,
-    changed: watch::Sender<()>,
+    changed: Changed,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -90,7 +75,7 @@ struct Known {
 }
 
 impl Shown {
-    fn new(presence: Presence, losses: u64, changed: &watch::Sender<()>) -> Self {
+    fn new(presence: Presence, losses: u64, changed: &Changed) -> Self {
         Self {
             known: Arc::new(Mutex::new(Known { presence, losses })),
             changed: changed.clone(),
@@ -117,8 +102,7 @@ impl Shown {
             }
             known.presence = presence;
         }
-        // Not under the lock: whoever is told may look at once.
-        self.changed.send_replace(());
+        self.changed.tell();
     }
 
     fn lock(&self) -> MutexGuard<'_, Known> {
@@ -132,7 +116,7 @@ impl Presences {
             endpoint,
             hosts,
             followed: Mutex::default(),
-            changed: watch::Sender::new(()),
+            changed: Changed::new(),
         }
     }
 
@@ -157,12 +141,12 @@ impl Presences {
         };
         all.insert(id, followed);
         drop(all);
-        self.changed.send_replace(());
+        self.changed.tell();
     }
 
     pub(super) fn unfollow(&self, host: EndpointId) {
         self.lock().remove(&host);
-        self.changed.send_replace(());
+        self.changed.tell();
     }
 
     pub(super) fn of(&self, host: EndpointId) -> Option<Presence> {
@@ -186,7 +170,7 @@ impl Presences {
     }
 
     pub(super) fn changes(&self) -> Changes {
-        Changes(self.changed.subscribe())
+        self.changed.changes()
     }
 
     /// Leaves every host.
@@ -196,7 +180,7 @@ impl Presences {
             // A place of its own: the task may still be writing to the one it has.
             followed.shown = Shown::new(Presence::Offline, 0, &self.changed);
         }
-        self.changed.send_replace(());
+        self.changed.tell();
     }
 
     fn lock(&self) -> MutexGuard<'_, HashMap<EndpointId, Followed>> {
@@ -215,19 +199,13 @@ async fn follow(
     let mut wait = SHORTEST_WAIT;
     // Where the host is may have changed since the last time. Forgotten, it isn't looked for any more.
     while let Some(host) = hosts.upgrade().and_then(|hosts| hosts.host(id)) {
-        // A host that needs longer to be reached than it may be silent is as good as offline.
-        let reached = timeout(SILENCE, endpoint.connect(host.address(), control::ALPN)).await;
-        let ended = match &reached {
-            Ok(Ok(connection)) => {
-                let online = |path, round_trip: Duration| {
-                    // People read it in milliseconds; less would only be news for nobody.
-                    let round_trip = Duration::from_millis(round_trip.as_millis().max(1) as u64);
-                    shown.set(Presence::Online { path, round_trip });
-                };
+        let ended = match control::connect(&endpoint, host.address()).await {
+            Some(connection) => {
+                let online = |path, round_trip| shown.set(Presence::Online { path, round_trip });
                 let found_at = |address| save_address(&hosts, id, address);
-                control::stay(connection, online, found_at).await
+                control::stay(&connection, online, found_at).await
             }
-            _ => Ended::Gone,
+            None => Ended::Gone,
         };
         if ended == Ended::NotPaired {
             shown.set(Presence::NotPaired);

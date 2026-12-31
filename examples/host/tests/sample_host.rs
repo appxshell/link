@@ -156,11 +156,11 @@ async fn a_device_scans_the_code_pairs_and_is_answered() {
     assert_eq!(joined.name, "Home computer");
     host.says("Aning's phone has paired").await;
 
-    let (connection, answer) = send(&phone, joined.id, "hello\u{1b}[2J").await;
-    assert_eq!(answer, "hello\u{1b}[2J, from Home computer");
     host.says("Aning's phone is connected").await;
+    let (_connection, answer) = send(&phone, joined.id, "hello\u{1b}[2J").await;
+    assert_eq!(answer, "hello\u{1b}[2J, from Home computer");
     host.says(r#"Aning's phone: "hello\u{1b}[2J""#).await;
-    connection.close(0u32.into(), b"");
+    phone.stop().await;
     host.says("Aning's phone is gone").await;
 
     let other_folder = TempDir::new().unwrap();

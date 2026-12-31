@@ -112,7 +112,8 @@ crates/link-core/src/
   host/                       the host role: accepts, checks the roster, hands streams to the app
   client/                     the client role: joined hosts, connecting, reconnecting
   pairing/                    invitations: pairing link, ticket, one-time secret, short code and its proof
-  control/                    the control protocol: presence, goodbye, device details, management requests
+  changes/                    how a role tells the program that something changed
+  control/                    the control protocol: presence, goodbye, addresses
   roster/                     a host's trusted devices, and the file they live in
   connection/                 the iroh endpoint, link's close codes, paths, the lines of link's own protocols
   discovery/                  finding a host whose address isn't known: on the local network, and by the service
@@ -142,6 +143,8 @@ skills/appxshell-link/        the skill for agents using link, generated in part
 flowchart TD
   host --> pairing
   host --> control
+  host --> changes
+  client --> changes
   host --> roster
   client --> pairing
   client --> control

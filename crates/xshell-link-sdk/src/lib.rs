@@ -12,7 +12,7 @@
 pub use link_core::iroh;
 pub use link_core::{
     ChangeError, Changes, Client, ClientConfig, CodeError, ConnectError, Device, DeviceConnection,
-    FindError, ForgetError, FoundHost, Host, HostConfig, InvalidCode, InvalidLink, Invitation,
-    JoinedHost, KeyStore, NOT_PAIRED, PairError, PairingLink, Path, Platform, Presence,
+    DevicePresence, FindError, ForgetError, FoundHost, Host, HostConfig, InvalidCode, InvalidLink,
+    Invitation, JoinedHost, KeyStore, NOT_PAIRED, PairError, PairingLink, Path, Platform, Presence,
     RequestError, ShortCode, StartError, StreamError,
 };
