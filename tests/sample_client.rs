@@ -3,9 +3,6 @@
 //!
 //! `nsh test` can't do this, since it gives an app no data folder to keep a key in.
 
-#[path = "../crates/link-core/tests/support/discovery_service.rs"]
-mod discovery_service;
-
 use std::{
     fs,
     future::pending,
@@ -21,11 +18,10 @@ use axum::{
     http::{HeaderMap, Method, Request, StatusCode, Uri},
     routing::{any, get, post},
 };
-use discovery_service::DiscoveryService;
 use http_body_util::{Empty, channel::Channel};
 use iroh_relay::server::{RelayConfig, Server, ServerConfig};
 use link_core::{
-    Client, ClientConfig, CodeError, Host, HostConfig, KeyStore, Management,
+    Client, ClientConfig, Host, HostConfig, KeyStore, Management,
     iroh::{
         RelayMode, RelayUrl,
         endpoint::{RecvStream, SendStream},
@@ -57,7 +53,7 @@ const bytes = (text: string) => new TextEncoder().encode(text);
 const code = (work: Promise<unknown>) => work.then(() => "none", (error) => error.code);
 
 await Link.start({ name: "Phone" });
-const host = await Link.pair("LINK");
+const host = await Link.pair("CODE");
 const seen: string[] = [];
 
 const ordered = await Link.open(host.id, "xshell/echo/1");
@@ -83,30 +79,6 @@ seen.push(await code(Link.open("nobody", "xshell/echo/1")));
 outcome.set(seen.join(" "));
 "#;
 
-/// Calls what a short code needs of `Link`, and shows what came of it.
-const BY_CODE: &str = r#"
-import { mount, signal, Text } from "nsh";
-import { Link } from "xshell-link";
-
-const outcome = signal("");
-mount(() => <Text>{outcome()}</Text>);
-
-const code = (work: Promise<unknown>) => work.then(() => "none", (error) => error.code);
-
-await Link.start({ name: "Phone", discovery: "DISCOVERY" });
-const seen = [await code(Link.find("1234")), await code(Link.find("WRONG"))];
-
-const declined = await Link.find("CODE");
-seen.push(declined.name);
-declined.leave();
-seen.push(await code(declined.join()));
-
-const found = await Link.find("CODE");
-const joined = await found.join();
-seen.push(joined.name);
-outcome.set(seen.join(", "));
-"#;
-
 /// Sends requests as an app may, and shows what came of each.
 const REQUESTS: &str = r#"
 import { mount, signal, Text } from "nsh";
@@ -118,7 +90,7 @@ mount(() => <Text>{outcome()}</Text>);
 const code = (work: Promise<unknown>) => work.then(() => "none", (error) => error.code ?? error.message);
 
 await Link.start({ name: "Phone" });
-const { id } = await Link.pair("LINK");
+const { id } = await Link.pair("CODE");
 const seen: string[] = [];
 
 const put = await Link.fetch(id, "/echo?a=1", { method: "PUT", headers: { "x-kind": "note" }, body: "hello" });
@@ -165,20 +137,20 @@ const until = async (what: () => boolean) => {
 const text = (bytes: Uint8Array | null) => (bytes ? new TextDecoder().decode(bytes) : "null");
 const bytes = (all: string) => new TextEncoder().encode(all);
 
-seen.push(await code(LinkHost.invite()), await code(LinkHost.serve(() => new Response())));
+seen.push(await code(LinkHost.createCode()), await code(LinkHost.serve(() => new Response())));
 const options = { name: "Computer", announceLocally: false, protocols: ["xshell/echo/1"] };
 await LinkHost.start(options);
 await Link.start({ name: "Phone" });
 const devices = await LinkHost.devices();
 const hosts = await Link.hosts();
 
-const invitation = await LinkHost.invite({ minutes: 1 });
-seen.push(String(invitation.code), String(invitation.localOnly), String(invitation.expires.getTime() > Date.now()));
-const [paired, joined] = await Promise.all([invitation.paired(), Link.pair(invitation.link)]);
+const shown = await LinkHost.createCode({ minutes: 1 });
+seen.push(String(shown.localOnly), String(shown.expires.getTime() > Date.now()), await code(Link.pair("not a code")));
+const [paired, joined] = await Promise.all([shown.paired(), Link.pair(shown.text)]);
 seen.push(paired!.name, String(paired!.id === (await Link.id())), String(joined.id === (await LinkHost.id())));
-const cancelled = await LinkHost.invite();
+const cancelled = await LinkHost.createCode();
 cancelled.cancel();
-seen.push(String(await cancelled.paired()), await code(LinkHost.invite({ code: true })));
+seen.push(String(await cancelled.paired()));
 await until(() => devices()[0]?.presence.state === "online" && hosts()[0]?.presence.state === "online");
 
 seen.push(String((await Link.fetch(joined.id, "/")).status));
@@ -260,16 +232,12 @@ const code = (work: Promise<unknown>) => work.then(() => "none", (error) => erro
 const options = { name: "Computer", announceLocally: false };
 await LinkHost.start(options);
 await Link.start({ name: "Phone" });
-const { id } = await Link.pair((await LinkHost.invite()).link);
+const { id } = await Link.pair((await LinkHost.createCode()).text);
 const devices = await LinkHost.devices();
 const self = await Link.id();
 
 const [listed, ...others] = await Link.devicesOf(id);
 seen.push(listed!.name, String(listed!.id === self), String(listed!.joined instanceof Date), String(others.length));
-const invitation = await Link.inviteTo(id, { minutes: 1 });
-seen.push(String(Link.hostOf(invitation.link) === id), String(invitation.code));
-invitation.cancel();
-seen.push(String(await invitation.paired()), await code(Link.inviteTo(id, { code: true })));
 await Link.renameOn(id, self, "My phone");
 seen.push(devices()[0]!.name, await code(Link.renameOn(id, id, "x")), await code(Link.renameOn(id, "nobody", "x")));
 seen.push((await Link.revokeOn(id, self)).name, await code(Link.devicesOf(id)));
@@ -277,7 +245,7 @@ while (devices().length > 0) await new Promise((resolve) => setTimeout(resolve, 
 
 await LinkHost.stop();
 await LinkHost.start({ ...options, managedByDevices: false });
-await Link.pair((await LinkHost.invite()).link);
+await Link.pair((await LinkHost.createCode()).text);
 seen.push(await code(Link.devicesOf(id)), await code(Link.revokeOn(id, self)), String(devices().length));
 outcome.set(seen.join(" | "));
 "#;
@@ -285,7 +253,12 @@ outcome.set(seen.join(" | "));
 const MINUTES: Duration = Duration::from_secs(5 * 60);
 
 fn ui_sets() -> Vec<Registry> {
-    vec![nsh_base::registry(), xshell_link::registry()]
+    vec![
+        nsh_base::registry(),
+        nsh_camera::registry(),
+        nsh_qr_code::registry(),
+        xshell_link::registry(),
+    ]
 }
 
 /// The app, built once for every test.
@@ -298,58 +271,24 @@ fn app() -> Bundle {
     .clone()
 }
 
-/// The app with another address of the discovery service, as a developer changes it: a copy in `folder`.
-fn app_with(discovery: &str, folder: &Path) -> Bundle {
-    let repository = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let sample = repository.join("examples/client");
-    for part in ["src", "locales"] {
-        fs::create_dir(folder.join(part)).unwrap();
-        for file in fs::read_dir(sample.join(part)).unwrap() {
-            let file = file.unwrap();
-            fs::copy(file.path(), folder.join(part).join(file.file_name())).unwrap();
-        }
-    }
-    let change = |file: &str, from: &str, to: &str| {
-        let text = fs::read_to_string(sample.join(file)).unwrap();
-        assert!(text.contains(from), "{file} has no {from}");
-        fs::write(folder.join(file), text.replace(from, to)).unwrap();
-    };
-    let home = repository.to_str().unwrap().replace('\\', "/");
-    change("nsh.json", "../..", &home);
-    change("nsh.lock", "../..", &home);
-    change(
-        "src/connection.ts",
-        "https://dns.link.xshell.app",
-        discovery,
-    );
-    for file in ["App.tsx", "theme.json"] {
-        fs::copy(sample.join(file), folder.join(file)).unwrap();
-    }
-    nsh_testing::compile_tsx(folder.join("App.tsx"), &ui_sets()).expect("the copy builds")
-}
-
 /// Opens the app with its data in `folder`, as the system opens it again and again.
 fn open(folder: &Path) -> Headless {
-    open_app(app(), folder)
-}
-
-fn open_app(app: Bundle, folder: &Path) -> Headless {
-    open_as(app, folder, Os::Ios, Idiom::Phone)
+    open_as(folder, Os::Ios, Idiom::Phone)
 }
 
 /// Opens the app on a computer, where it can be a host too.
 fn open_on_computer(folder: &Path) -> Headless {
-    open_as(app(), folder, Os::MacOs, Idiom::Desktop)
+    open_as(folder, Os::MacOs, Idiom::Desktop)
 }
 
-fn open_as(app: Bundle, folder: &Path, os: Os, idiom: Idiom) -> Headless {
-    let mut config = EngineConfig::new(app);
+fn open_as(folder: &Path, os: Os, idiom: Idiom) -> Headless {
+    let mut config = EngineConfig::new(app());
     config.environment.os = os;
     config.environment.idiom = idiom;
     config.ui_sets = ui_sets();
     config.data_dir = Some(folder.to_owned());
     let mut app = Headless::start(config).unwrap();
-    app.wait_for("Join a computer").unwrap();
+    app.wait_for("Pair with a computer").unwrap();
     app
 }
 
@@ -374,53 +313,25 @@ fn open_source(source: &str, folder: &Path) -> Headless {
 struct Computer {
     runtime: Runtime,
     host: Arc<Host>,
-    meeting: Option<Meeting>,
     _folder: TempDir,
 }
 
 impl Computer {
     fn start() -> Self {
-        Self::start_with(Runtime::new().unwrap(), None)
-    }
-
-    /// One that can offer short codes.
-    fn start_with_codes() -> Self {
         let runtime = Runtime::new().unwrap();
-        let meeting = runtime.block_on(Meeting::start());
-        Self::start_with(runtime, Some(meeting))
-    }
-
-    fn start_with(runtime: Runtime, meeting: Option<Meeting>) -> Self {
         let folder = tempfile::tempdir().unwrap();
-        let host = runtime.block_on(run_host(&folder.path().join("link"), meeting.as_ref()));
+        let host = runtime.block_on(run_host(&folder.path().join("link")));
         Self {
             runtime,
             host,
-            meeting,
             _folder: folder,
         }
     }
 
-    fn invite(&self) -> String {
-        let invitation = self.runtime.block_on(self.host.invite(MINUTES));
-        invitation.link().to_owned()
-    }
-
-    /// The digits of a new short code, once the host is on its relay.
+    /// The text of a new pairing code.
     fn code(&self) -> String {
-        self.runtime.block_on(async {
-            loop {
-                match self.host.invite_with_code(MINUTES).await {
-                    Ok(invitation) => return invitation.code().unwrap().to_owned(),
-                    Err(CodeError::NoRelay) => sleep(Duration::from_millis(50)).await,
-                    Err(error) => panic!("no code: {error}"),
-                }
-            }
-        })
-    }
-
-    fn discovery(&self) -> &str {
-        &self.meeting.as_ref().unwrap().service.address
+        let code = self.runtime.block_on(self.host.create_code(MINUTES));
+        code.text().to_owned()
     }
 
     fn stop(&self) {
@@ -434,38 +345,33 @@ impl Computer {
     }
 }
 
-/// What a host needs to offer short codes: a relay and a discovery service, both on this computer.
-struct Meeting {
-    service: DiscoveryService,
-    relay: RelayUrl,
-    _relay: Server,
+/// A relay on this computer.
+struct Relay {
+    address: RelayUrl,
+    _server: Server,
 }
 
-impl Meeting {
+impl Relay {
     async fn start() -> Self {
         let mut config = ServerConfig::default();
         config.relay = Some(RelayConfig::new((Ipv4Addr::LOCALHOST, 0)));
-        let relay = Server::spawn(config).await.unwrap();
-        let address = relay.http_addr().unwrap();
+        let server = Server::spawn(config).await.unwrap();
+        let address = server.http_addr().unwrap();
         Self {
-            service: DiscoveryService::start().await,
-            relay: format!("http://{address}").parse().unwrap(),
-            _relay: relay,
+            address: format!("http://{address}").parse().unwrap(),
+            _server: server,
         }
     }
 }
 
-async fn run_host(folder: &Path, meeting: Option<&Meeting>) -> Arc<Host> {
-    let relays = meeting.map(|meeting| RelayMode::custom([meeting.relay.clone()]));
+async fn run_host(folder: &Path) -> Arc<Host> {
     let host = Host::start(HostConfig {
         state_folder: folder.to_owned(),
         key_store: KeyStore::File,
         name: "Home computer".to_owned(),
-        relays: relays.unwrap_or(RelayMode::Disabled),
+        relays: RelayMode::Disabled,
         next_relays: Vec::new(),
         announce_locally: false,
-        discovery: meeting.map(|meeting| meeting.service.address.clone()),
-        pairing_page: Some("https://link.xshell.app/pair".to_owned()),
         management: Management::Everyone,
         alpns: vec![ECHO.to_vec()],
     })
@@ -549,29 +455,15 @@ async fn echo(mut send: SendStream, mut receive: RecvStream) {
     send.finish().unwrap();
 }
 
-/// Pastes `link` and agrees to join.
-fn join(app: &mut Headless, link: &str) {
-    app.type_text("label:Pairing link or code", link).unwrap();
-    app.press("role:button[Join]").unwrap();
-    app.press("id:join-question >> role:button[Join]").unwrap();
+/// Pastes `code` and pairs with it.
+fn pair(app: &mut Headless, code: &str) {
+    app.type_text("label:Pairing code", code).unwrap();
+    app.press("role:button[Pair]").unwrap();
 }
 
-/// `code` with another last digit.
-fn wrong(code: &str) -> String {
-    let (start, last) = code.split_at(code.len() - 1);
-    format!("{start}{}", if last == "0" { "1" } else { "0" })
-}
-
-/// Waits until the question before joining is gone.
-fn answered(app: &mut Headless) {
-    app.wait_for_gone("id:join-question", Duration::from_secs(30))
-        .unwrap();
-}
-
-/// Waits until the computer is joined and the question is gone.
-fn joined(app: &mut Headless) {
+/// Waits until the app has a computer to send to.
+fn paired(app: &mut Headless) {
     shows(app, "role:button[Send]");
-    answered(app);
 }
 
 /// Waits for `text`, longer than NSH's own steps do: this goes over a network.
@@ -580,19 +472,19 @@ fn shows(app: &mut Headless, text: &str) {
 }
 
 #[test]
-fn a_person_joins_by_link_and_is_answered_after_a_restart_too() {
+fn a_person_pairs_and_is_answered_after_a_restart_too() {
     let computer = Computer::start();
     let data = tempfile::tempdir().unwrap();
     let mut app = open(data.path());
 
-    join(&mut app, &computer.invite());
-    joined(&mut app);
+    pair(&mut app, &computer.code());
+    paired(&mut app);
     app.press("role:button[Send]").unwrap();
     shows(&mut app, "hello, from Home computer");
     drop(app);
 
     let mut app = open(data.path());
-    joined(&mut app);
+    paired(&mut app);
     app.press("role:button[Send]").unwrap();
     shows(&mut app, "hello, from Home computer");
 }
@@ -603,7 +495,7 @@ fn a_person_sees_whether_the_computer_is_online_and_how_it_is_reached() {
     let data = tempfile::tempdir().unwrap();
     let mut app = open(data.path());
 
-    join(&mut app, &computer.invite());
+    pair(&mut app, &computer.code());
     shows(
         &mut app,
         "id:status >> text:/^Online · Direct · [0-9]+ ms$/",
@@ -618,8 +510,8 @@ fn a_person_is_answered_while_the_computer_counts() {
     let computer = Computer::start();
     let data = tempfile::tempdir().unwrap();
     let mut app = open(data.path());
-    join(&mut app, &computer.invite());
-    joined(&mut app);
+    pair(&mut app, &computer.code());
+    paired(&mut app);
 
     app.press("role:button[Count]").unwrap();
     shows(&mut app, "text:/^[2-9]$/");
@@ -633,7 +525,7 @@ fn a_person_is_answered_while_the_computer_counts() {
 fn a_stream_keeps_its_order_and_says_how_it_ended() {
     let computer = Computer::start();
     let folder = tempfile::tempdir().unwrap();
-    let mut app = open_source(&STREAMS.replace("LINK", &computer.invite()), folder.path());
+    let mut app = open_source(&STREAMS.replace("CODE", &computer.code()), folder.path());
 
     shows(
         &mut app,
@@ -645,7 +537,7 @@ fn a_stream_keeps_its_order_and_says_how_it_ended() {
 fn an_app_sends_requests_as_with_fetch() {
     let computer = Computer::start();
     let folder = tempfile::tempdir().unwrap();
-    let mut app = open_source(&REQUESTS.replace("LINK", &computer.invite()), folder.path());
+    let mut app = open_source(&REQUESTS.replace("CODE", &computer.code()), folder.path());
 
     shows(
         &mut app,
@@ -659,8 +551,8 @@ fn an_app_plays_host_from_start_to_stop_and_again() {
     let mut app = open_source(BOTH, folder.path());
 
     let expected = [
-        "ERR_LINK_NOT_STARTED | ERR_LINK_NOT_STARTED | null | true | true",
-        "Phone | true | true | null | ERR_LINK_NO_DISCOVERY | 503",
+        "ERR_LINK_NOT_STARTED | ERR_LINK_NOT_STARTED | true | true | ERR_LINK_INVALID_CODE",
+        "Phone | true | true | null | 503",
         "201 | POST Phone note | 200000 | 404 | {\"path\":\"/other\"} | one | enough",
         "xshell/echo/1 | Phone | ping | pong",
         "My phone | ERR_LINK_UNKNOWN_DEVICE | ERR_LINK_INVALID_NAME",
@@ -674,17 +566,18 @@ fn an_app_plays_host_from_start_to_stop_and_again() {
 fn two_people_connect_their_computers_with_the_sample_client_alone() {
     let [computer, laptop] = [(); 2].map(|()| tempfile::tempdir().unwrap());
     let mut host = open_on_computer(computer.path());
-    host.press("label:Let devices join this computer").unwrap();
-    shows(&mut host, "No devices have joined yet");
-    host.press("role:button[Invite a device]").unwrap();
-    let link = invitation(&mut host);
+    host.press("label:Let devices connect to this computer")
+        .unwrap();
+    shows(&mut host, "No devices paired yet");
+    host.press("role:button[Show a pairing code]").unwrap();
+    let code = shown_code(&mut host);
 
     let mut client = open_on_computer(laptop.path());
-    join(&mut client, &link);
-    joined(&mut client);
+    pair(&mut client, &code);
+    paired(&mut client);
     shows(&mut client, "id:status >> text:/^Online/");
     shows(&mut host, "id:devices >> text:/^Online/");
-    shows(&mut host, "role:button[Invite a device]");
+    shows(&mut host, "role:button[Show a pairing code]");
     client.press("role:button[Send]").unwrap();
     shows(&mut client, "hello, from Sample client on macOS");
     client.press("role:button[Count]").unwrap();
@@ -699,9 +592,10 @@ fn two_people_connect_their_computers_with_the_sample_client_alone() {
     host.press("text:Remove").unwrap();
     host.press("id:remove-question >> role:button[Remove]")
         .unwrap();
-    shows(&mut host, "No devices have joined yet");
+    shows(&mut host, "No devices paired yet");
     shows(&mut client, "Removed this device");
-    host.press("label:Let devices join this computer").unwrap();
+    host.press("label:Let devices connect to this computer")
+        .unwrap();
     host.wait_for_gone("id:devices", Duration::from_secs(30))
         .unwrap();
 }
@@ -709,8 +603,8 @@ fn two_people_connect_their_computers_with_the_sample_client_alone() {
 #[test]
 fn a_person_chooses_the_relay_of_their_computer() {
     let runtime = Runtime::new().unwrap();
-    let meeting = runtime.block_on(Meeting::start());
-    let relay = meeting.relay.as_str();
+    let relay = runtime.block_on(Relay::start());
+    let relay = relay.address.as_str();
     let folder = tempfile::tempdir().unwrap();
     for entered in [relay, ""] {
         // The second time it is there already.
@@ -718,14 +612,16 @@ fn a_person_chooses_the_relay_of_their_computer() {
         if !entered.is_empty() {
             host.type_text("label:Relay", entered).unwrap();
         }
-        host.press("label:Let devices join this computer").unwrap();
-        shows(&mut host, "role:button[Invite a device]");
-        host.press("role:button[Invite a device]").unwrap();
-        let link = invitation(&mut host);
+        host.press("label:Let devices connect to this computer")
+            .unwrap();
+        shows(&mut host, "role:button[Show a pairing code]");
+        host.press("role:button[Show a pairing code]").unwrap();
+        let code = shown_code(&mut host);
 
-        let (_device, known) = runtime.block_on(device("Phone", &link));
+        let (_device, known) = runtime.block_on(device("Phone", &code));
         assert!(known_addresses(&known).contains(relay));
-        host.press("label:Let devices join this computer").unwrap();
+        host.press("label:Let devices connect to this computer")
+            .unwrap();
         host.wait_for_gone("id:devices", Duration::from_secs(30))
             .unwrap();
     }
@@ -736,22 +632,22 @@ const MOVING: &str = r#"
 import { mount, signal, Text } from "nsh";
 import { LinkHost } from "xshell-link";
 
-const link = signal("");
-mount(() => <Text>{link()}</Text>);
+const code = signal("");
+mount(() => <Text>{code()}</Text>);
 
 await LinkHost.start({ name: "Computer", announceLocally: false, nextRelays: ["https://next.example.com"] });
-link.set(`links ${(await LinkHost.invite()).link}`);
+code.set(`code ${(await LinkHost.createCode()).text}`);
 "#;
 
 #[test]
 fn devices_learn_the_relay_that_an_app_will_move_to() {
     let folder = tempfile::tempdir().unwrap();
     let mut app = open_source(MOVING, folder.path());
-    shows(&mut app, "text:/^links /");
-    let link = app.screen().texts().join(" ").replace("links ", "");
+    shows(&mut app, "text:/^code /");
+    let code = app.screen().texts().join(" ").replace("code ", "");
 
     Runtime::new().unwrap().block_on(async {
-        let (_device, known) = device("Phone", &link).await;
+        let (_device, known) = device("Phone", &code).await;
         timeout(Duration::from_secs(30), async {
             while !known_addresses(&known).contains("https://next.example.com/") {
                 sleep(Duration::from_millis(50)).await;
@@ -767,28 +663,28 @@ fn known_addresses(folder: &TempDir) -> String {
     fs::read_to_string(folder.path().join("link/hosts.json")).unwrap()
 }
 
-/// An app that leaves one request's body unread, and shows an invitation for each of two devices.
+/// An app that leaves one request's body unread, and shows a pairing code for each of two devices.
 const BUSY: &str = r#"
 import { mount, signal, Text } from "nsh";
 import { LinkHost } from "xshell-link";
 
-const links = signal("");
-mount(() => <Text>{links()}</Text>);
+const codes = signal("");
+mount(() => <Text>{codes()}</Text>);
 
 await LinkHost.start({ name: "Computer", announceLocally: false, protocols: ["xshell/echo/1"] });
 await LinkHost.serve((request, device) =>
   new URL(request.url).pathname === "/unread" ? new Promise<Response>(() => {}) : new Response(device.name));
-const invitations = [await LinkHost.invite(), await LinkHost.invite()];
-links.set(["links", ...invitations.map(({ link }) => link)].join(" "));
+const both = [await LinkHost.createCode(), await LinkHost.createCode()];
+codes.set(["codes", ...both.map(({ text }) => text)].join(" "));
 "#;
 
 #[test]
 fn a_device_that_sends_faster_than_the_app_reads_holds_up_no_other() {
     let folder = tempfile::tempdir().unwrap();
     let mut app = open_source(BUSY, folder.path());
-    shows(&mut app, "text:/^links /");
-    let links = app.screen().texts().join(" ");
-    let [fast, other] = [1, 2].map(|at| links.split(' ').nth(at).unwrap().to_owned());
+    shows(&mut app, "text:/^codes /");
+    let codes = app.screen().texts().join(" ");
+    let [fast, other] = [1, 2].map(|at| codes.split(' ').nth(at).unwrap().to_owned());
 
     Runtime::new().unwrap().block_on(async {
         let (fast, _fast_folder) = device("Fast", &fast).await;
@@ -816,19 +712,18 @@ fn a_device_that_sends_faster_than_the_app_reads_holds_up_no_other() {
     });
 }
 
-/// A device that has paired by `link`, and its folder.
-async fn device(name: &str, link: &str) -> (Client, TempDir) {
+/// A device that has paired by `code`, and its folder.
+async fn device(name: &str, code: &str) -> (Client, TempDir) {
     let folder = tempfile::tempdir().unwrap();
     let client = Client::start(ClientConfig {
         state_folder: folder.path().join("link"),
         key_store: KeyStore::File,
         name: name.to_owned(),
         relays: RelayMode::Disabled,
-        discovery: None,
     })
     .await
     .unwrap();
-    client.pair(&link.parse().unwrap()).await.unwrap();
+    client.pair(code).await.unwrap();
     (client, folder)
 }
 
@@ -838,7 +733,7 @@ fn an_app_manages_a_host_that_lets_it() {
     let mut app = open_source(MANAGING, folder.path());
 
     let expected = [
-        "Phone | true | true | 0 | true | null | null | ERR_LINK_NO_DISCOVERY",
+        "Phone | true | true | 0",
         "My phone | ERR_LINK_UNKNOWN_DEVICE | ERR_LINK_UNKNOWN_DEVICE",
         "My phone | ERR_LINK_NOT_PAIRED",
         "ERR_LINK_NOT_ALLOWED | ERR_LINK_NOT_ALLOWED | 1",
@@ -851,8 +746,8 @@ fn a_person_manages_the_computer_from_another_device() {
     let computer = Computer::start();
     let [first, second] = [(); 2].map(|()| tempfile::tempdir().unwrap());
     let mut phone = open(first.path());
-    join(&mut phone, &computer.invite());
-    joined(&mut phone);
+    pair(&mut phone, &computer.code());
+    paired(&mut phone);
     shows(&mut phone, "id:status >> text:/^Online/");
 
     phone.press("role:button[Show its devices]").unwrap();
@@ -860,11 +755,10 @@ fn a_person_manages_the_computer_from_another_device() {
         &mut phone,
         "id:host-devices >> text:/^This device · Online/",
     );
-    phone.press("role:button[Invite a device]").unwrap();
-    let link = invitation(&mut phone);
     let mut tablet = open(second.path());
-    join(&mut tablet, &link);
-    joined(&mut tablet);
+    pair(&mut tablet, &computer.code());
+    paired(&mut tablet);
+    phone.press("role:button[Refresh]").unwrap();
     shows(&mut phone, "id:host-devices >> text:Remove >> nth=1");
     assert_eq!(computer.host.devices().len(), 2);
 
@@ -884,106 +778,55 @@ fn a_person_manages_the_computer_from_another_device() {
     assert_eq!(computer.host.devices().len(), 1);
 }
 
-/// The link of the invitation that the app shows.
-fn invitation(app: &mut Headless) -> String {
-    shows(app, "id:invitation");
-    let link = app
-        .screen()
-        .texts()
-        .into_iter()
-        .find(|text| text.contains("/pair#"));
-    link.unwrap().to_owned()
+/// The pairing code that the app shows.
+fn shown_code(app: &mut Headless) -> String {
+    shows(app, "id:pairing-code");
+    let texts = app.screen().texts();
+    let code = texts.into_iter().find(|text| text.starts_with("link1"));
+    code.unwrap().to_owned()
 }
 
 #[test]
-fn a_person_joins_by_code_once_it_has_shown_whose_it_is() {
-    let computer = Computer::start_with_codes();
-    let code = computer.code();
-    let copy = tempfile::tempdir().unwrap();
-    let data = tempfile::tempdir().unwrap();
-    let app = app_with(computer.discovery(), copy.path());
-    let mut app = open_app(app, data.path());
-
-    app.type_text("label:Pairing link or code", &wrong(&code))
-        .unwrap();
-    app.press("role:button[Join]").unwrap();
-    shows(
-        &mut app,
-        "The computer shows another code. Check it, or make a new one there if it is the same.",
-    );
-    app.press("label:Clear").unwrap();
-    app.type_text("label:Pairing link or code", &code).unwrap();
-    app.press("role:button[Join]").unwrap();
-    shows(&mut app, "id:join-question >> text:Join Home computer?");
-    assert!(computer.host.devices().is_empty());
-    app.press("id:join-question >> role:button[Join]").unwrap();
-
-    joined(&mut app);
-    app.press("role:button[Send]").unwrap();
-    shows(&mut app, "hello, from Home computer");
-}
-
-#[test]
-fn an_app_finds_a_host_by_code_and_joins_or_leaves_it() {
-    let computer = Computer::start_with_codes();
-    let code = computer.code();
-    let folder = tempfile::tempdir().unwrap();
-    let source = BY_CODE
-        .replace("DISCOVERY", computer.discovery())
-        .replace("WRONG", &wrong(&code))
-        .replace("CODE", &code);
-    let mut app = open_source(&source, folder.path());
-
-    shows(
-        &mut app,
-        "ERR_LINK_INVALID_CODE, ERR_LINK_WRONG_CODE, Home computer, ERR_LINK_ENDED, Home computer",
-    );
-}
-
-#[test]
-fn a_used_link_is_refused_and_joins_nothing() {
+fn a_used_code_is_refused_and_pairs_nothing() {
     let computer = Computer::start();
-    let link = computer.invite();
+    let code = computer.code();
     let [first, second] = [(); 2].map(|()| tempfile::tempdir().unwrap());
     let mut app = open(first.path());
-    join(&mut app, &link);
-    joined(&mut app);
+    pair(&mut app, &code);
+    paired(&mut app);
     drop(app);
 
     let mut app = open(second.path());
-    join(&mut app, &link);
+    pair(&mut app, &code);
 
     shows(
         &mut app,
-        "This link has already been used. Make a new one on the computer.",
+        "This code has already been used. Make a new one on the computer.",
     );
-    assert!(!app.shows("role:button[Try again]"));
-    app.press("role:button[Close]").unwrap();
-    assert!(app.shows("No computers joined yet"));
+    assert!(app.shows("No computers paired yet"));
 }
 
 #[test]
-fn a_pairing_that_could_not_be_saved_is_tried_again_with_the_same_link() {
+fn a_pairing_that_could_not_be_saved_is_tried_again_with_the_same_code() {
     let [first, second] = [(); 2].map(|()| Computer::start());
     let data = tempfile::tempdir().unwrap();
     let mut app = open(data.path());
-    join(&mut app, &first.invite());
-    joined(&mut app);
+    pair(&mut app, &first.code());
+    paired(&mut app);
     // A folder where the list of joined hosts goes, so that it can't be written.
     let list = data.path().join("link/hosts.json");
     fs::remove_file(&list).unwrap();
     fs::create_dir(&list).unwrap();
 
-    join(&mut app, &second.invite());
+    pair(&mut app, &second.code());
     shows(
         &mut app,
         "This device couldn't save the change. Free some space, then try again.",
     );
     fs::remove_dir(&list).unwrap();
-    app.press("role:button[Try again]").unwrap();
+    app.press("role:button[Pair]").unwrap();
 
-    answered(&mut app);
-    assert_eq!(app.screen().count("text:Forget"), Ok(2));
+    shows(&mut app, "text:Forget >> nth=1");
 }
 
 #[test]
@@ -991,22 +834,19 @@ fn a_removed_device_is_told_and_can_forget_the_computer() {
     let computer = Computer::start();
     let data = tempfile::tempdir().unwrap();
     let mut app = open(data.path());
-    join(&mut app, &computer.invite());
-    joined(&mut app);
+    pair(&mut app, &computer.code());
+    paired(&mut app);
     computer.remove_every_device();
-    shows(
-        &mut app,
-        "Removed this device. Join it again with a new link",
-    );
+    shows(&mut app, "Removed this device. Pair again with a new code");
 
     app.press("role:button[Send]").unwrap();
     shows(
         &mut app,
-        "The computer has removed this device. Join it again with a new link.",
+        "The computer has removed this device. Pair again with a new code.",
     );
     app.press("text:Forget").unwrap();
     app.press("id:forget-question >> role:button[Forget]")
         .unwrap();
 
-    shows(&mut app, "No computers joined yet");
+    shows(&mut app, "No computers paired yet");
 }

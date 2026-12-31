@@ -296,21 +296,6 @@ async fn a_host_with_settings_that_cannot_work_doesnt_start() {
     let refused = Host::start(config).await;
     assert!(matches!(refused, Err(StartError::InvalidName)));
 
-    for page in [
-        "http://app.example/pair",
-        "https://app.example/pair#here",
-        "myapp://pair",
-        "app.example/pair",
-    ] {
-        let mut config = host_config(&folder);
-        config.pairing_page = Some(page.to_owned());
-        let refused = Host::start(config).await;
-        assert!(
-            matches!(&refused, Err(StartError::InvalidPairingPage(named)) if named == page),
-            "{page}: {refused:?}"
-        );
-    }
-
     let mut config = host_config(&folder);
     config.alpns.push(b"xshell/link/pair/2".to_vec());
     let refused = Host::start(config).await;

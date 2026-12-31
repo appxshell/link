@@ -82,8 +82,8 @@ async fn a_stranger_who_knows_the_host_is_turned_away() {
 async fn a_revoked_device_loses_its_connections_and_cant_return() {
     let (host, phone, _folders) = paired().await;
     let (laptop, _laptop_folder) = client("Laptop").await;
-    let old_link = read(&host.invite(MINUTES).await);
-    laptop.pair(&old_link).await.unwrap();
+    let old_code = read(&host.create_code(MINUTES).await);
+    laptop.pair(&old_code).await.unwrap();
     let phones = phone.connect(host.id(), APP).await.unwrap();
     let _phones_arrival = host.accept().await.unwrap();
     let laptops = laptop.connect(host.id(), APP).await.unwrap();
@@ -95,11 +95,11 @@ async fn a_revoked_device_loses_its_connections_and_cant_return() {
     turned_away(&laptops).await;
     let again = laptop.connect(host.id(), APP).await.unwrap();
     turned_away(&again).await;
-    laptop.pair(&old_link).await.unwrap_err();
+    laptop.pair(&old_code).await.unwrap_err();
     assert_eq!(phones.close_reason(), None, "the phone is still connected");
 
     laptop
-        .pair(&read(&host.invite(MINUTES).await))
+        .pair(&read(&host.create_code(MINUTES).await))
         .await
         .unwrap();
     let _laptops = laptop.connect(host.id(), APP).await.unwrap();
@@ -166,9 +166,9 @@ async fn a_relay_is_enough_to_pair_and_talk_and_find_a_restarted_host() {
     config.relays = RelayMode::custom([]);
     let phone = Client::start(config).await.unwrap();
 
-    let invitation = host.invite(MINUTES).await;
-    assert!(!invitation.local_only());
-    phone.pair(&by_relay_only(invitation.link())).await.unwrap();
+    let shown = host.create_code(MINUTES).await;
+    assert!(!shown.local_only());
+    phone.pair(&by_relay_only(shown.text())).await.unwrap();
     let passed_on = || relay.metrics().server.send_packets_sent.get();
     assert!(passed_on() > 0, "the relay carried the pairing");
 
@@ -180,7 +180,7 @@ async fn a_relay_is_enough_to_pair_and_talk_and_find_a_restarted_host() {
     drop(arrival);
     let _taken = stop_and_take_its_ports(host, &on_relay).await;
     let host = Host::start(on_relay).await.unwrap();
-    host.invite(MINUTES).await;
+    host.create_code(MINUTES).await;
     let before = passed_on();
     let connection = phone.connect(host.id(), APP).await.unwrap();
     let (reply, _arrival) = tokio::join!(request(&connection, "still here"), answer_next(&host));
@@ -189,7 +189,7 @@ async fn a_relay_is_enough_to_pair_and_talk_and_find_a_restarted_host() {
 }
 
 #[tokio::test]
-async fn a_host_that_reaches_no_relay_still_invites() {
+async fn a_host_that_reaches_no_relay_still_makes_codes() {
     let (_parent, folder) = state_folder();
     let mut config = host_config(&folder);
     // Nothing listens there.
@@ -197,10 +197,10 @@ async fn a_host_that_reaches_no_relay_still_invites() {
     let host = Host::start(config).await.unwrap();
     let (phone, _phone_folder) = client("Phone").await;
 
-    let invitation = host.invite(MINUTES).await;
+    let shown = host.create_code(MINUTES).await;
 
-    assert!(invitation.local_only());
-    phone.pair(&read(&invitation)).await.unwrap();
+    assert!(shown.local_only());
+    phone.pair(&read(&shown)).await.unwrap();
 }
 
 /// Accepts one connection and counts on every stream that asks for it, a line each 100 ms; any other gets one answer.
@@ -340,7 +340,7 @@ async fn a_connection_from_before_the_host_was_lost_isnt_used_again() {
     let (phone, _phone_parent) = phone_without_relay().await;
     // Its connections go dead after one answer, and it doesn't say so.
     let host = HandMadeHost::start(url, Duration::from_secs(2)).await;
-    phone.pair(&host.link()).await.unwrap();
+    phone.pair(&host.code()).await.unwrap();
     let answer = ask(&phone, host.id(), APP, b"hello").await;
     assert_eq!(answer.unwrap(), b"once");
 

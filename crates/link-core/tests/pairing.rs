@@ -6,15 +6,14 @@ use std::{fs, time::Duration};
 
 use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
-    Client, Host, InvalidLink, PairError, PairingLink, Platform,
+    Client, Host, PairError, Platform,
     iroh::{Endpoint, EndpointAddr, RelayMode, endpoint::presets},
 };
 use support::{MINUTES, client, client_config, host, host_config, read, state_folder};
 
-/// The secret and the address in a link, by the format in `docs/reference/pairing.md`.
-fn open_ticket(link: &str) -> ([u8; 16], EndpointAddr) {
-    let (_, ticket) = link.split_once('#').unwrap();
-    let digits = ticket.strip_prefix("link1").unwrap().to_ascii_uppercase();
+/// The secret and the address in a code, by the format in `docs/reference/pairing.md`.
+fn open_ticket(code: &str) -> ([u8; 16], EndpointAddr) {
+    let digits = code.strip_prefix("link1").unwrap().to_ascii_uppercase();
     let bytes = data_encoding::BASE32_NOPAD
         .decode(digits.as_bytes())
         .unwrap();
@@ -42,16 +41,15 @@ async fn say(host: EndpointAddr, request: &str) -> Result<String, String> {
 }
 
 #[tokio::test]
-async fn a_device_joins_a_host_with_its_link() {
+async fn a_device_joins_a_host_with_its_code() {
     let (host, _host_folder) = host().await;
     let (phone, _phone_folder) = client("  Aning's phone ").await;
-    let invitation = host.invite(MINUTES).await;
-    assert!(invitation.link().starts_with("https://app.example/pair#"));
-    assert!(invitation.local_only(), "this host has no relay");
+    let shown = host.create_code(MINUTES).await;
+    assert!(shown.text().starts_with("link1"));
+    assert!(shown.local_only(), "this host has no relay");
 
-    let link = read(&invitation);
-    assert_eq!(link.host_id(), host.id());
-    let joined = phone.pair(&link).await.unwrap();
+    let code = read(&shown);
+    let joined = phone.pair(&code).await.unwrap();
 
     assert_eq!(joined.id, host.id());
     assert_eq!(joined.name, "Home computer");
@@ -63,7 +61,7 @@ async fn a_device_joins_a_host_with_its_link() {
     assert_eq!(device.name, "Aning's phone");
     assert_ne!(device.platform, Platform::Unknown);
     assert_eq!(device.last_online, None);
-    assert_eq!(invitation.paired().await.as_ref(), Some(device));
+    assert_eq!(shown.paired().await.as_ref(), Some(device));
 }
 
 #[tokio::test]
@@ -75,7 +73,7 @@ async fn both_sides_remember_each_other_after_a_restart() {
         .await
         .unwrap();
     phone
-        .pair(&read(&host.invite(MINUTES).await))
+        .pair(&read(&host.create_code(MINUTES).await))
         .await
         .unwrap();
     // Not what each keeps up to date by itself: when the other was last there, and where.
@@ -97,29 +95,32 @@ async fn both_sides_remember_each_other_after_a_restart() {
 }
 
 #[tokio::test]
-async fn a_link_lets_one_device_in() {
+async fn a_code_lets_one_device_in() {
     let (host, _host_folder) = host().await;
     let (phone, _phone_folder) = client("Phone").await;
     let (other, _other_folder) = client("Other phone").await;
-    let link = read(&host.invite(MINUTES).await);
-    phone.pair(&link).await.unwrap();
+    let code = read(&host.create_code(MINUTES).await);
+    phone.pair(&code).await.unwrap();
 
-    let refused = other.pair(&link).await.unwrap_err();
+    let refused = other.pair(&code).await.unwrap_err();
 
     assert!(matches!(refused, PairError::Used));
-    assert_eq!(refused.to_string(), "this invitation has already been used");
+    assert_eq!(
+        refused.to_string(),
+        "this pairing code has already been used"
+    );
     assert_eq!(other.hosts(), []);
     assert_eq!(host.devices().len(), 1);
 }
 
 #[tokio::test]
-async fn devices_that_race_for_a_link_dont_both_get_in() {
+async fn devices_that_race_for_a_code_dont_both_get_in() {
     let (host, _host_folder) = host().await;
     let (one, _one_folder) = client("One").await;
     let (two, _two_folder) = client("Two").await;
-    let link = read(&host.invite(MINUTES).await);
+    let code = read(&host.create_code(MINUTES).await);
 
-    let (first, second) = tokio::join!(one.pair(&link), two.pair(&link));
+    let (first, second) = tokio::join!(one.pair(&code), two.pair(&code));
 
     assert_ne!(first.is_ok(), second.is_ok(), "{first:?}, {second:?}");
     assert_eq!(host.devices().len(), 1);
@@ -129,10 +130,10 @@ async fn devices_that_race_for_a_link_dont_both_get_in() {
 async fn a_device_that_missed_the_answer_can_ask_again() {
     let (host, _host_folder) = host().await;
     let (phone, _phone_folder) = client("Phone").await;
-    let link = read(&host.invite(MINUTES).await);
+    let code = read(&host.create_code(MINUTES).await);
 
-    phone.pair(&link).await.unwrap();
-    phone.pair(&link).await.unwrap();
+    phone.pair(&code).await.unwrap();
+    phone.pair(&code).await.unwrap();
 
     assert_eq!(host.devices().len(), 1);
     assert_eq!(phone.hosts().len(), 1);
@@ -145,7 +146,7 @@ async fn pairing_again_replaces_the_device() {
     for name in ["Old name", "New name"] {
         let phone = Client::start(client_config(&folder, name)).await.unwrap();
         phone
-            .pair(&read(&host.invite(MINUTES).await))
+            .pair(&read(&host.create_code(MINUTES).await))
             .await
             .unwrap();
         phone.stop().await;
@@ -156,38 +157,38 @@ async fn pairing_again_replaces_the_device() {
 }
 
 #[tokio::test]
-async fn an_expired_link_lets_nobody_in() {
+async fn an_expired_code_lets_nobody_in() {
     let (host, _host_folder) = host().await;
     let (phone, _phone_folder) = client("Phone").await;
-    let invitation = host.invite(Duration::from_millis(100)).await;
+    let shown = host.create_code(Duration::from_millis(100)).await;
 
-    assert_eq!(invitation.paired().await, None);
-    let refused = phone.pair(&read(&invitation)).await;
+    assert_eq!(shown.paired().await, None);
+    let refused = phone.pair(&read(&shown)).await;
 
     assert!(matches!(refused, Err(PairError::Expired)), "{refused:?}");
     assert_eq!(host.devices(), []);
 }
 
 #[tokio::test]
-async fn an_invitation_lasts_an_hour_at_most() {
+async fn a_code_lasts_an_hour_at_most() {
     let (host, _host_folder) = host().await;
 
-    let invitation = host.invite(Duration::from_secs(24 * 60 * 60)).await;
+    let shown = host.create_code(Duration::from_secs(24 * 60 * 60)).await;
 
-    let left = invitation.expires().elapsed().unwrap_err().duration();
+    let left = shown.expires().elapsed().unwrap_err().duration();
     assert!(left <= Duration::from_secs(60 * 60), "{left:?}");
 }
 
 #[tokio::test]
-async fn a_cancelled_link_lets_nobody_in() {
+async fn a_cancelled_code_lets_nobody_in() {
     let (host, _host_folder) = host().await;
     let (phone, _phone_folder) = client("Phone").await;
-    let invitation = host.invite(MINUTES).await;
-    let still_open = host.invite(MINUTES).await;
-    let link = read(&invitation);
-    invitation.cancel();
+    let shown = host.create_code(MINUTES).await;
+    let still_open = host.create_code(MINUTES).await;
+    let code = read(&shown);
+    shown.cancel();
 
-    let refused = phone.pair(&link).await;
+    let refused = phone.pair(&code).await;
 
     assert!(matches!(refused, Err(PairError::Unknown)), "{refused:?}");
     phone.pair(&read(&still_open)).await.unwrap();
@@ -196,9 +197,9 @@ async fn a_cancelled_link_lets_nobody_in() {
 #[tokio::test]
 async fn waiting_for_a_device_ends_with_the_host() {
     let (host, _host_folder) = host().await;
-    let invitation = host.invite(MINUTES).await;
+    let shown = host.create_code(MINUTES).await;
 
-    let (device, ()) = tokio::join!(invitation.paired(), host.stop());
+    let (device, ()) = tokio::join!(shown.paired(), host.stop());
 
     assert_eq!(device, None);
 }
@@ -208,18 +209,18 @@ async fn a_pairing_that_isnt_saved_doesnt_count() {
     let (_parent, folder) = state_folder();
     let host = Host::start(host_config(&folder)).await.unwrap();
     let (phone, _phone_folder) = client("Phone").await;
-    let link = read(&host.invite(MINUTES).await);
+    let code = read(&host.create_code(MINUTES).await);
     // A folder where the new roster is to be written first.
     let in_the_way = folder.join("roster.json.new");
     fs::create_dir(&in_the_way).unwrap();
 
-    let refused = phone.pair(&link).await;
+    let refused = phone.pair(&code).await;
     assert!(matches!(refused, Err(PairError::HostFailed)), "{refused:?}");
     assert_eq!(host.devices(), []);
     assert_eq!(phone.hosts(), []);
 
     fs::remove_dir(&in_the_way).unwrap();
-    phone.pair(&link).await.unwrap();
+    phone.pair(&code).await.unwrap();
     assert_eq!(host.devices().len(), 1);
 }
 
@@ -227,10 +228,10 @@ async fn a_pairing_that_isnt_saved_doesnt_count() {
 async fn a_host_that_is_gone_is_unreachable() {
     let (host, _host_folder) = host().await;
     let (phone, _phone_folder) = client("Phone").await;
-    let link = read(&host.invite(MINUTES).await);
+    let code = read(&host.create_code(MINUTES).await);
     host.stop().await;
 
-    let refused = phone.pair(&link).await;
+    let refused = phone.pair(&code).await;
 
     assert!(
         matches!(refused, Err(PairError::Unreachable(_))),
@@ -239,58 +240,43 @@ async fn a_host_that_is_gone_is_unreachable() {
 }
 
 #[tokio::test]
-async fn a_link_reads_however_it_was_copied() {
+async fn a_code_reads_however_it_was_copied() {
     let (host, _host_folder) = host().await;
-    let invitation = host.invite(MINUTES).await;
-    let link = invitation.link();
-    let (_, ticket) = link.split_once('#').unwrap();
-    let (start, end) = link.split_at(60);
+    let (phone, _phone_folder) = client("Phone").await;
+    let shown = host.create_code(MINUTES).await;
+    let (start, end) = shown.text().split_at(60);
 
     for text in [
-        link,
-        ticket,
-        &format!("  {link}\n"),
+        shown.text(),
+        &format!("  {}\n", shown.text()),
         &format!("{start}\r\n  {end}"),
     ] {
-        let read: PairingLink = text.parse().unwrap();
-        assert_eq!(read.host_id(), host.id(), "{text:?}");
-    }
-}
-
-#[test]
-fn other_text_is_no_link() {
-    for text in [
-        "",
-        "hello",
-        "https://app.example/pair",
-        "https://app.example/pair#",
-        "https://app.example/pair#link1",
-        "https://app.example/pair#link1aaaa",
-        "https://app.example/pair#link2aaaa",
-    ] {
-        assert_eq!(text.parse::<PairingLink>().unwrap_err(), InvalidLink);
+        assert_eq!(phone.pair(text).await.unwrap().id, host.id(), "{text:?}");
     }
 }
 
 #[tokio::test]
-async fn a_host_without_a_page_gives_the_ticket_alone() {
-    let (_parent, folder) = state_folder();
-    let mut config = host_config(&folder);
-    config.pairing_page = None;
-    let host = Host::start(config).await.unwrap();
+async fn other_text_is_no_code() {
     let (phone, _phone_folder) = client("Phone").await;
-
-    let invitation = host.invite(MINUTES).await;
-
-    assert!(invitation.link().starts_with("link1"));
-    phone.pair(&read(&invitation)).await.unwrap();
+    for text in [
+        "",
+        "hello",
+        "4821 5932 0718",
+        "https://app.example",
+        "link1",
+        "link1aaaa",
+        "link2aaaa",
+    ] {
+        let refused = phone.pair(text).await;
+        assert!(matches!(refused, Err(PairError::InvalidCode)), "{text:?}");
+    }
 }
 
 #[tokio::test]
 async fn the_protocol_is_as_documented() {
     let (host, _host_folder) = host().await;
-    let invitation = host.invite(MINUTES).await;
-    let (secret, address) = open_ticket(invitation.link());
+    let shown = host.create_code(MINUTES).await;
+    let (secret, address) = open_ticket(shown.text());
     let secret = data_encoding::HEXLOWER.encode(&secret);
     let request = |secret: &str, name: &str, platform: &str| {
         format!(
@@ -312,7 +298,7 @@ async fn the_protocol_is_as_documented() {
     say(address.clone(), "not JSON").await.unwrap_err();
     assert_eq!(host.devices(), []);
 
-    // None of that has used the invitation up.
+    // None of that has used the code up.
     let answer = say(address.clone(), &request(&secret, "Phone", "fridge")).await;
     assert_eq!(answer.unwrap(), r#"{"paired":{"host":"Home computer"}}"#);
     assert_eq!(host.devices()[0].platform, Platform::Unknown);
@@ -324,13 +310,12 @@ async fn the_protocol_is_as_documented() {
 #[tokio::test]
 async fn secrets_stay_out_of_debug_text() {
     let (host, _host_folder) = host().await;
-    let invitation = host.invite(MINUTES).await;
-    let (secret, _) = open_ticket(invitation.link());
-    let (_, ticket) = invitation.link().split_once('#').unwrap();
+    let shown = host.create_code(MINUTES).await;
+    let (secret, _) = open_ticket(shown.text());
 
-    let text = format!("{invitation:?} {:?}", read(&invitation));
+    let text = format!("{shown:?}");
 
-    assert!(!text.contains(ticket));
+    assert!(!text.contains(shown.text()));
     assert!(!text.contains(&data_encoding::HEXLOWER.encode(&secret)));
     assert!(!text.contains(&format!("{secret:?}")));
 }

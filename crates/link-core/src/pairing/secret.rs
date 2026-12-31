@@ -1,4 +1,4 @@
-//! The one-time secret that proves a device holds an invitation.
+//! The one-time secret that proves a device holds a pairing code.
 
 use std::fmt;
 
@@ -6,7 +6,7 @@ use data_encoding::HEXLOWER;
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 use subtle::ConstantTimeEq;
 
-/// 128 random bits: too many to guess in the hour an invitation can last.
+/// 128 random bits: too many to guess in the hour a code can last.
 #[derive(Clone, Copy)]
 pub(crate) struct Secret([u8; Self::LENGTH]);
 

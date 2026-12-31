@@ -1,4 +1,4 @@
-// This computer as a host: whether devices can join it, an invitation for one, and those that have.
+// This computer as a host: whether devices can connect to it, a pairing code for one, and those that have paired.
 
 import { signal, View } from "nsh";
 import { t } from "nsh/i18n";
@@ -8,7 +8,7 @@ import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, Input, S
 import { DeviceList } from "./DeviceList";
 import { inWords } from "./failures";
 import { devices, hosting, isRelay, relay, startHosting, stopHosting } from "./hosting";
-import { Invitation } from "./Invitation";
+import { PairingCode } from "./PairingCode";
 
 export function ThisComputer() {
   const changing = signal(false);
@@ -30,7 +30,7 @@ export function ThisComputer() {
     <View class="gap-3">
       <Field orientation="horizontal">
         <FieldContent>
-          <FieldLabel>{t("host.let_devices_join")}</FieldLabel>
+          <FieldLabel>{t("host.let_devices_connect")}</FieldLabel>
           <FieldDescription>{t("host.while_open")}</FieldDescription>
           <FieldError>{failure() || undefined}</FieldError>
         </FieldContent>
@@ -49,7 +49,7 @@ export function ThisComputer() {
         <FieldDescription>{hosting() ? t("host.relay_while_off") : t("host.relay_for")}</FieldDescription>
       </Field>
       <If when={hosting()}>
-        <Invitation invite={() => LinkHost.invite()} />
+        <PairingCode />
         <DeviceList testID="devices" devices={devices()} onRemove={(device) => LinkHost.revoke(device.id)} />
       </If>
     </View>

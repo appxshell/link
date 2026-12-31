@@ -35,7 +35,7 @@ async fn a_host_with_no_relay_is_found_where_it_was() {
     let (host, config, _host_parent) = host_that_keeps_its_port(RelayMode::Disabled).await;
     let (phone, _phone_parent) = client("Phone").await;
     phone
-        .pair(&read(&host.invite(MINUTES).await))
+        .pair(&read(&host.create_code(MINUTES).await))
         .await
         .unwrap();
     comes_online(&phone, host.id()).await;
@@ -109,8 +109,8 @@ async fn a_host_moves_to_another_relay_and_nobody_pairs_again() {
     let id = host.id();
     let (phone, phone_parent) = phone_without_relay().await;
     let phone_folder = phone_parent.path().join("link");
-    let link = by_relay_only(host.invite(MINUTES).await.link());
-    phone.pair(&link).await.unwrap();
+    let code = by_relay_only(host.create_code(MINUTES).await.text());
+    phone.pair(&code).await.unwrap();
     remembers(&phone_folder, new.as_str()).await;
 
     // Away while the host moves, and only the relay is known.
@@ -121,7 +121,7 @@ async fn a_host_moves_to_another_relay_and_nobody_pairs_again() {
     config.relays = RelayMode::custom([new]);
     config.next_relays = Vec::new();
     let host = Host::start(config).await.unwrap();
-    host.invite(MINUTES).await;
+    host.create_code(MINUTES).await;
 
     let mut config = client_config(&phone_folder, "Phone");
     config.relays = RelayMode::custom([]);
@@ -141,7 +141,7 @@ async fn a_host_without_its_relay_for_now_is_still_known_by_it() {
     let (phone, phone_parent) = phone_without_relay().await;
     let phone_folder = phone_parent.path().join("link");
     phone
-        .pair(&read(&host.invite(MINUTES).await))
+        .pair(&read(&host.create_code(MINUTES).await))
         .await
         .unwrap();
     comes_online(&phone, id).await;

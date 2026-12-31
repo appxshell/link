@@ -15,7 +15,7 @@ pub(crate) const ALPN: &[u8] = b"xshell/link/pair/1";
 const MAX_MESSAGE: usize = 1024;
 
 /// How long each side waits for the other.
-pub(super) const PATIENCE: Duration = Duration::from_secs(10);
+const PATIENCE: Duration = Duration::from_secs(10);
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -41,20 +41,16 @@ pub(crate) enum Answer {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Refusal {
-    /// Another device has used the invitation, or this one has and was revoked since.
+    /// Another device has used the code, or this one has and was revoked since.
     Used,
-    /// The invitation's time was up.
+    /// The code's time was up.
     Expired,
-    /// The host has no such invitation.
+    /// The host has no such code.
     Unknown,
     /// The device's name breaks the rules.
     Name,
     /// The host couldn't save its roster.
     Failed,
-    /// The short code isn't this one.
-    Wrong,
-    /// The short code was tried too often.
-    Void,
     /// A reason that this version doesn't know.
     #[serde(other)]
     Other,

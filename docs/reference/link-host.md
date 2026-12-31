@@ -5,11 +5,10 @@ to.
 
 ## Usage
 
-For an NSH app on a computer that other devices reach: it invites devices to pair, keeps the list of those it trusts,
+For an NSH app on a computer that other devices reach: it makes pairing codes, keeps the list of those it trusts,
 shows which are online, and answers their requests and streams. It does so while the app runs.
 
-Search terms: xshell-link, nshm, server, serve, answer requests, invite, QR code, pairing link, short code, trusted
-devices, device list, online, revoke, unpair, accept streams.
+Search terms: xshell-link, nshm, server, serve, answer requests, pair, QR code, trusted devices, device list, online, revoke, unpair, accept streams.
 
 ## When not to use
 
@@ -27,10 +26,10 @@ devices, device list, online, revoke, unpair, accept streams.
 | Name                            | Type                                | Description                                                                                                                                                                                  |
 | ------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `LinkHost.start(options)`       | `Promise<void>`                     | Starts this app as a host. On the first start it makes the host's key. When it is running, or starting, already, that one goes on and `options` aren't looked at                             |
-| `LinkHost.stop()`               | `Promise<void>`                     | Stops it, and resolves once its devices have been told and `start` can be called again. They stay paired. Invitations end, and `devices` is empty meanwhile                                  |
+| `LinkHost.stop()`               | `Promise<void>`                     | Stops it, and resolves once its devices have been told and `start` can be called again. They stay paired. Pairing codes end, and `devices` is empty meanwhile                                |
 | `LinkHost.id()`                 | `Promise<string>`                   | This host's identity, which is the `id` its devices know it by                                                                                                                               |
 | `LinkHost.serve(handler)`       | `Promise<void>`                     | Answers the devices' [requests](#requests) with `handler`, from now on and in place of the one before. Call it after `start`; until then, and after a `stop`, a request gets status 503      |
-| `LinkHost.invite(options?)`     | `Promise<LinkInvitation>`           | Offers to pair one device. With relays, it waits up to 10 seconds for one, so that the link works from elsewhere                                                                             |
+| `LinkHost.createCode(options?)` | `Promise<PairingCode>`              | Makes a code that lets one device pair. With relays, it waits up to 10 seconds for one, so that the code works from elsewhere                                                                |
 | `LinkHost.devices()`            | `Promise<Accessor<PairedDevice[]>>` | The devices that have paired, the first at the front, each with its presence: an accessor that follows every change. Empty until `start` has resolved. Get it once and share it              |
 | `LinkHost.rename(device, name)` | `Promise<void>`                     | Changes the name a device is shown by: 1 to 64 characters, none a control character                                                                                                          |
 | `LinkHost.revoke(device)`       | `Promise<PairedDevice>`             | Takes a device off the list and closes its connections at once. To come back it has to pair again                                                                                            |
@@ -43,32 +42,27 @@ devices, device list, online, revoke, unpair, accept streams.
 | `name`             | `string`   | required | What devices show this host as, such as "Aning's Mac". 1 to 64 characters, none a control character                                                                                                                                                                  |
 | `relays`           | `string[]` | `[]`     | The relays it can be reached through, as `https` addresses. Without one, only devices that reach this computer directly connect, usually those on the same network                                                                                                   |
 | `nextRelays`       | `string[]` | `[]`     | Relays that `relays` will name later. Devices that connect remember them, so that nobody pairs again after [moving to another relay](host.md#moving-to-another-relay). Which relays a host has is set when it starts: to change them, `stop` it and `start` it again |
-| `discovery`        | `string`   | none     | The web address of the discovery service, for short codes. The devices need the same one                                                                                                                                                                             |
-| `pairingPage`      | `string`   | none     | The page of the app's own site that pairing links lead to: `https`, with no `#`. Without it an invitation is a text to paste                                                                                                                                         |
 | `announceLocally`  | `boolean`  | `true`   | Whether paired devices on the same network [can find this computer](local-network.md) when its address has changed                                                                                                                                                   |
-| `managedByDevices` | `boolean`  | `true`   | Whether paired devices may [manage this host](link.md#functions): list its devices, invite, rename and revoke. A lost phone can then be revoked from any other device, and whoever holds an unlocked one can manage too                                              |
+| `managedByDevices` | `boolean`  | `true`   | Whether paired devices may [manage this host](link.md#functions): list its devices, rename and revoke. A lost phone can then be revoked from any other device, and whoever holds an unlocked one can manage too                                                      |
 | `protocols`        | `string[]` | `[]`     | The app's own protocols, for `accept`, such as `"xshell/my-app/1"`                                                                                                                                                                                                   |
 
-### `InvitationOptions`
+### `CodeOptions`
 
-| Field     | Type      | Default | Description                                                                                                                                                |
-| --------- | --------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `minutes` | `number`  | `5`     | How long it lasts: at most 60, and 10 with a code                                                                                                          |
-| `code`    | `boolean` | `false` | Whether it has a [short code](short-code.md) too. Ask for one only when the person does: each opens a second way in, at which anyone can guess three times |
+| Field     | Type     | Default | Description                         |
+| --------- | -------- | ------- | ----------------------------------- |
+| `minutes` | `number` | `5`     | How long the code lasts, at most 60 |
 
-### `LinkInvitation`
+### `PairingCode`
 
-| Name           | Type                            | Description                                                                                                                                                                                      |
-| -------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `link`         | `string`                        | [The pairing link](pairing.md#the-link), or the ticket alone without a `pairingPage`. Show it as a QR code and as text to copy. Whoever sees it first can use it, so keep it out of logs         |
-| `code`         | `string \| null`                | The short code, as `"4821 5932 0718"`, when it was asked for                                                                                                                                     |
-| `expires`      | `Date`                          | When it stops working                                                                                                                                                                            |
-| `localOnly`    | `boolean`                       | Whether the host was on no relay when it made the link, which then works only for a device that reaches this computer directly. Say so beside the link                                           |
-| `paired()`     | `Promise<PairedDevice \| null>` | Waits until a device has paired with it; `null` when it has ended unused. The device comes online a little later                                                                                 |
-| `codeVoided()` | `Promise<boolean>`              | Waits until the code stops working. `true` when three wrong ones were tried: say so, and that the link still works. `false` when the whole invitation has ended, and at once when it has no code |
-| `cancel()`     | `void`                          | Ends it now. A device whose pairing has already begun still gets in                                                                                                                              |
+| Name        | Type                            | Description                                                                                                                                      |
+| ----------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `text`      | `string`                        | [The code](pairing.md#the-code). Show it as a QR code and as text to copy. Whoever sees it first can use it, so keep it out of logs              |
+| `expires`   | `Date`                          | When it stops working                                                                                                                            |
+| `localOnly` | `boolean`                       | Whether the host was on no relay when it made the code, which then works only for a device that reaches this computer directly. Say so beside it |
+| `paired()`  | `Promise<PairedDevice \| null>` | Waits until a device has paired with it; `null` when it has ended unused. The device comes online a little later                                 |
+| `cancel()`  | `void`                          | Ends it now. A device whose pairing has already begun still gets in                                                                              |
 
-Letting go of an invitation changes nothing: it stays good until it is used, expires, is cancelled or the host stops.
+Letting go of a code changes nothing: it stays good until it is used, expires, is cancelled or the host stops.
 
 ### `PairedDevice`
 
@@ -111,10 +105,6 @@ Every failure is an `Error` with a `code`, as [with `Link`](link.md#errors).
 | --------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `ERR_LINK_START`                                                | `start`                            | The host can't start: a [`StartError`](host.md#starterror), a relay that is no address, or an NSH app with no data folder |
 | `ERR_LINK_NOT_STARTED`                                          | all but `start`, `stop`, `devices` | No host runs                                                                                                              |
-| `ERR_LINK_NO_DISCOVERY`                                         | `invite`                           | A code was asked for, and `start` was given no `discovery`                                                                |
-| `ERR_LINK_NO_RELAY`                                             | `invite`                           | A code was asked for, and the host is on no relay                                                                         |
-| `ERR_LINK_NO_FREE_CODE`                                         | `invite`                           | Every place that was tried in the discovery service is taken. All are free again at the next full hour                    |
-| `ERR_LINK_DISCOVERY_UNREACHABLE`                                | `invite`                           | A code was asked for, and the discovery service didn't take it                                                            |
 | `ERR_LINK_UNKNOWN_DEVICE`                                       | `rename`, `revoke`                 | No paired device has this identity                                                                                        |
 | `ERR_LINK_INVALID_NAME`                                         | `rename`                           | The name is empty, too long, or has a control character                                                                   |
 | `ERR_LINK_NOT_SAVED`                                            | `rename`, `revoke`                 | The list of devices couldn't be written, and nothing has changed                                                          |
@@ -124,7 +114,8 @@ Every failure is an `Error` with a `code`, as [with `Link`](link.md#errors).
 
 The package shows nothing, so these are the app's:
 
-- **Say who can use an invitation**: whoever sees it, until it ends. Show `link` only when the person asks for it.
+- **Show the code** as a QR code and as text to copy, only when the person asks for it, and say who can use it: whoever
+  sees it, until it ends. The [sample client](../../examples/client/README.md) draws it with `nsh-qr-code`.
 - **List the devices with their presence**, and let the person revoke one, after a question.
 - **Let the person choose the relay**, so that they can host their own. The package names none.
 - **Say that it ends with the app**, or keep the app open: devices reach it only while it runs.
@@ -160,16 +151,16 @@ mount(() => (
 ));
 ```
 
-Invite a device, and hear when it has joined:
+Make a pairing code, and hear when a device has used it:
 
 ```ts
 import { LinkHost } from "xshell-link";
 
-export async function invite(show: (link: string) => void) {
-  const invitation = await LinkHost.invite({ minutes: 5 });
-  show(invitation.link);
-  const device = await invitation.paired();
-  return device ? `${device.name} has joined` : "Nobody has used the link";
+export async function pairDevice(show: (code: string) => void) {
+  const code = await LinkHost.createCode({ minutes: 5 });
+  show(code.text);
+  const device = await code.paired();
+  return device ? `${device.name} has paired` : "Nobody has used the code";
 }
 ```
 

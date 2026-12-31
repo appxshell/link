@@ -1,20 +1,5 @@
 _version: 2
 
-join:
-  en: Join a computer
-  zh-CN: 加入电脑
-  zh-TW: 加入電腦
-
-joined:
-  en: Joined computers
-  zh-CN: 已加入的电脑
-  zh-TW: 已加入的電腦
-
-this_computer:
-  en: "This computer"
-  zh-CN: "这台电脑"
-  zh-TW: "這部電腦"
-
 message:
   en: Message
   zh-CN: 消息
@@ -35,70 +20,50 @@ stop_counting:
   zh-CN: 停止数数
   zh-TW: 停止數數
 
-pair.label:
-  en: "Pairing link or code"
-  zh-CN: "配对链接或短码"
-  zh-TW: "配對連結或短碼"
+pair.title:
+  en: "Pair with a computer"
+  zh-CN: "配对电脑"
+  zh-TW: "配對電腦"
 
-pair.enter:
-  en: "Paste the link that the computer shows, or type its 12 digits"
-  zh-CN: "粘贴电脑上显示的链接，或输入那 12 位数字"
-  zh-TW: "貼上電腦上顯示的連結，或輸入那 12 位數字"
+pair.scan:
+  en: "Scan its pairing code"
+  zh-CN: "扫描配对码"
+  zh-TW: "掃描配對碼"
 
-pair.scan_or_enter:
-  en: "Scan the QR code that the computer shows with this device's camera, or enter its link or its 12 digits here"
-  zh-CN: "用这台设备的相机扫描电脑上显示的二维码，或在这里粘贴链接、输入那 12 位数字"
-  zh-TW: "用這部裝置的相機掃描電腦上顯示的 QR 碼，或在這裡貼上連結、輸入那 12 位數字"
+pair.code:
+  en: "Pairing code"
+  zh-CN: "配对码"
+  zh-TW: "配對碼"
 
-pair.join:
-  en: "Join"
-  zh-CN: "加入"
-  zh-TW: "加入"
+pair.paste:
+  en: "Without a camera, copy the code on the computer and paste it here"
+  zh-CN: "没有相机时，在电脑上复制配对码，粘贴到这里"
+  zh-TW: "沒有相機時，在電腦上複製配對碼，貼到這裡"
 
-pair.join_this:
-  en: "Join this computer?"
-  zh-CN: "加入这台电脑？"
-  zh-TW: "加入這部電腦？"
+pair.pair:
+  en: "Pair"
+  zh-CN: "配对"
+  zh-TW: "配對"
 
-pair.join_again:
-  en: "Join %{host} again?"
-  zh-CN: "重新加入“%{host}”？"
-  zh-TW: "重新加入「%{host}」？"
+scan.aim:
+  en: "Point the camera at the QR code on the computer"
+  zh-CN: "将相机对准电脑上的二维码"
+  zh-TW: "將相機對準電腦上的 QR 碼"
 
-pair.join_found:
-  en: "Join %{host}?"
-  zh-CN: "加入“%{host}”？"
-  zh-TW: "加入「%{host}」？"
+scan.none:
+  en: "This device has no camera. Paste the code instead."
+  zh-CN: "这台设备没有相机。请改为粘贴配对码。"
+  zh-TW: "這部裝置沒有相機。請改為貼上配對碼。"
 
-pair.shows_this_code:
-  en: "This is the computer that shows the code you typed."
-  zh-CN: "你输入的短码就是这台电脑显示的。"
-  zh-TW: "你輸入的短碼就是這部電腦顯示的。"
+scan.denied:
+  en: "This app may not use the camera. Allow it in the system's settings, or paste the code instead."
+  zh-CN: "这个应用不能使用相机。请在系统设置里允许，或改为粘贴配对码。"
+  zh-TW: "這個應用程式不能使用相機。請在系統設定裡允許，或改為貼上配對碼。"
 
-pair.join_only_if_trusted:
-  en: "A link leads to whoever made it. Join only if you made it yourself, or trust the person who did."
-  zh-CN: "链接通向生成它的那台电脑。只有链接是你自己生成的，或者你信任给你链接的人，才加入。"
-  zh-TW: "連結通往產生它的那部電腦。只有連結是你自己產生的，或者你信任給你連結的人，才加入。"
-
-pair.not_now:
-  en: "Not now"
-  zh-CN: "暂不加入"
-  zh-TW: "暫不加入"
-
-pair.close:
-  en: "Close"
-  zh-CN: "关闭"
-  zh-TW: "關閉"
-
-pair.try_again:
-  en: "Try again"
-  zh-CN: "重试"
-  zh-TW: "重試"
-
-hosts.none:
-  en: "No computers joined yet"
-  zh-CN: "还没有加入任何电脑"
-  zh-TW: "還沒有加入任何電腦"
+scan.failed:
+  en: "The camera stopped working. Try again, or paste the code instead."
+  zh-CN: "相机停止工作了。请重试，或改为粘贴配对码。"
+  zh-TW: "相機停止運作了。請重試，或改為貼上配對碼。"
 
 hosts.forget:
   en: "Forget"
@@ -110,30 +75,30 @@ hosts.forget_host:
   zh-CN: "移除“%{host}”？"
   zh-TW: "移除「%{host}」？"
 
-hosts.forget_means:
-  en: "To join it again you need a new link. The computer keeps this device on its list until you remove it there."
-  zh-CN: "再次加入需要新的链接。那台电脑仍会保留这台设备，直到你在那边移除它。"
-  zh-TW: "再次加入需要新的連結。那部電腦仍會保留這部裝置，直到你在那邊移除它。"
-
 hosts.cancel:
   en: "Cancel"
   zh-CN: "取消"
   zh-TW: "取消"
 
-hosts.join_with_new_link:
-  en: "Join it again with a new link"
-  zh-CN: "请用新链接重新加入"
-  zh-TW: "請用新連結重新加入"
+hosts.title:
+  en: "Paired computers"
+  zh-CN: "已配对的电脑"
+  zh-TW: "已配對的電腦"
 
-host.let_devices_join:
-  en: "Let devices join this computer"
-  zh-CN: "让设备加入这台电脑"
-  zh-TW: "讓裝置加入這部電腦"
+hosts.none:
+  en: "No computers paired yet"
+  zh-CN: "还没有配对任何电脑"
+  zh-TW: "還沒有配對任何電腦"
 
-host.while_open:
-  en: "Devices reach it while this app is open"
-  zh-CN: "这个应用开着时，设备可以连到它"
-  zh-TW: "這個應用程式開著時，裝置可以連到它"
+hosts.forget_means:
+  en: "To pair again you need a new code. The computer keeps this device on its list until you remove it there."
+  zh-CN: "再次配对需要新的配对码。那台电脑仍会保留这台设备，直到你在那边移除它。"
+  zh-TW: "再次配對需要新的配對碼。那部電腦仍會保留這部裝置，直到你在那邊移除它。"
+
+hosts.pair_again:
+  en: "Pair again with a new code"
+  zh-CN: "请用新的配对码重新配对"
+  zh-TW: "請用新的配對碼重新配對"
 
 host.relay:
   en: "Relay"
@@ -146,7 +111,7 @@ host.relay_for:
   zh-TW: "供其他網路裡的裝置使用。不填時，只有同一網路裡的裝置能連到這部電腦。"
 
 host.relay_while_off:
-  en: "To change it, stop letting devices join first. Devices elsewhere then have to connect once on this network."
+  en: "To change it, turn off the switch above first. Devices elsewhere then have to connect once on this network."
   zh-CN: "要更改，请先关闭上面的开关。更改后，其他网络里的设备要先在这个网络里连接一次。"
   zh-TW: "要更改，請先關閉上面的開關。更改後，其他網路裡的裝置要先在這個網路裡連線一次。"
 
@@ -155,25 +120,40 @@ host.no_relay_address:
   zh-CN: "中继必须是网址，例如 https://relay.example.com"
   zh-TW: "中繼必須是網址，例如 https://relay.example.com"
 
-host.invite:
-  en: "Invite a device"
-  zh-CN: "邀请设备"
-  zh-TW: "邀請裝置"
+host.title:
+  en: "This computer"
+  zh-CN: "这台电脑"
+  zh-TW: "這部電腦"
 
-host.keep_to_yourself:
-  en: "Enter this link on the device. Whoever has it can join within 5 minutes, so show it to nobody else."
-  zh-CN: "在那台设备上输入这个链接。5 分钟内拿到它的人都能加入，不要给别人看。"
-  zh-TW: "在那部裝置上輸入這個連結。5 分鐘內拿到它的人都能加入，不要給別人看。"
+host.let_devices_connect:
+  en: "Let devices connect to this computer"
+  zh-CN: "让设备连接这台电脑"
+  zh-TW: "讓裝置連線到這部電腦"
 
-host.copy:
-  en: "Copy link"
-  zh-CN: "复制链接"
-  zh-TW: "複製連結"
+host.while_open:
+  en: "They reach it while this app is open"
+  zh-CN: "这个应用开着时，它们可以连到这台电脑"
+  zh-TW: "這個應用程式開著時，它們可以連到這部電腦"
 
-devices.none:
-  en: "No devices have joined yet"
-  zh-CN: "还没有设备加入"
-  zh-TW: "還沒有裝置加入"
+code.create:
+  en: "Show a pairing code"
+  zh-CN: "显示配对码"
+  zh-TW: "顯示配對碼"
+
+code.qr:
+  en: "QR code of the pairing code"
+  zh-CN: "配对码的二维码"
+  zh-TW: "配對碼的 QR 碼"
+
+code.keep_to_yourself:
+  en: "Scan this on the other device. Whoever sees it can pair within 5 minutes, so show it to nobody else."
+  zh-CN: "用另一台设备扫描它。5 分钟内看到它的人都能配对，不要给别人看。"
+  zh-TW: "用另一部裝置掃描它。5 分鐘內看到它的人都能配對，不要給別人看。"
+
+code.copy:
+  en: "Copy code"
+  zh-CN: "复制配对码"
+  zh-TW: "複製配對碼"
 
 devices.show:
   en: "Show its devices"
@@ -200,10 +180,15 @@ devices.remove_device:
   zh-CN: "移除“%{device}”？"
   zh-TW: "移除「%{device}」？"
 
+devices.none:
+  en: "No devices paired yet"
+  zh-CN: "还没有配对任何设备"
+  zh-TW: "還沒有配對任何裝置"
+
 devices.remove_means:
-  en: "It is disconnected at once. To come back it needs a new invitation."
-  zh-CN: "它会立刻断开。要再加入，需要新的邀请。"
-  zh-TW: "它會立刻中斷連線。要再加入，需要新的邀請。"
+  en: "It is disconnected at once. To come back it needs a new pairing code."
+  zh-CN: "它会立刻断开。要再连接，需要新的配对码。"
+  zh-TW: "它會立刻中斷連線。要再連線，需要新的配對碼。"
 
 presence.connecting:
   en: "Connecting…"
@@ -231,26 +216,6 @@ presence.not_paired:
   zh-TW: "已移除這部裝置"
 
 # By the codes in docs/reference/link.md.
-failures.ERR_LINK_INVALID_LINK:
-  en: "This is not a pairing link, or it comes from a newer version"
-  zh-CN: "这不是配对链接，或者来自更新的版本"
-  zh-TW: "這不是配對連結，或者來自更新的版本"
-
-failures.ERR_LINK_USED:
-  en: "This link has already been used. Make a new one on the computer."
-  zh-CN: "这个链接已经用过。请在电脑上重新生成一个。"
-  zh-TW: "這個連結已經用過。請在電腦上重新產生一個。"
-
-failures.ERR_LINK_EXPIRED:
-  en: "This link has expired. Make a new one on the computer."
-  zh-CN: "这个链接已过期。请在电脑上重新生成一个。"
-  zh-TW: "這個連結已過期。請在電腦上重新產生一個。"
-
-failures.ERR_LINK_UNKNOWN_INVITATION:
-  en: "The computer doesn't know this link any more. Make a new one there."
-  zh-CN: "电脑已不认识这个链接。请在电脑上重新生成一个。"
-  zh-TW: "電腦已不認得這個連結。請在電腦上重新產生一個。"
-
 failures.ERR_LINK_UNREACHABLE:
   en: "The computer can't be reached. Check that it is running and that both devices are online."
   zh-CN: "连不上这台电脑。请确认它正在运行，并且两台设备都已联网。"
@@ -271,11 +236,6 @@ failures.ERR_LINK_NOT_SAVED:
   zh-CN: "这台设备没能保存更改。请腾出一些空间，然后重试。"
   zh-TW: "這部裝置沒能儲存變更。請騰出一些空間，然後重試。"
 
-failures.ERR_LINK_NOT_PAIRED:
-  en: The computer has removed this device. Join it again with a new link.
-  zh-CN: 这台电脑已移除这台设备。请用新链接重新加入。
-  zh-TW: 這部電腦已移除這部裝置。請用新連結重新加入。
-
 failures.ERR_LINK_NOT_ALLOWED:
   en: "The computer doesn't let devices manage it."
   zh-CN: "这台电脑不允许设备管理它。"
@@ -291,48 +251,27 @@ failures.ERR_LINK_INTERRUPTED:
   zh-CN: 还没收到回答，连接就断了。电脑可能已经收到消息。
   zh-TW: 還沒收到回答，連線就斷了。電腦可能已經收到訊息。
 
-# The same after a short code, where it has to be said otherwise.
-code_failures.ERR_LINK_INVALID_CODE:
-  en: "A code has 12 digits."
-  zh-CN: "短码是 12 位数字。"
-  zh-TW: "短碼是 12 位數字。"
+failures.ERR_LINK_INVALID_CODE:
+  en: "This is not a pairing code, or it comes from a newer version"
+  zh-CN: "这不是配对码，或者来自更新的版本"
+  zh-TW: "這不是配對碼，或者來自更新的版本"
 
-code_failures.ERR_LINK_NO_DISCOVERY:
-  en: "This app can't look up codes. Use the link instead."
-  zh-CN: "这个应用查不了短码，请改用链接。"
-  zh-TW: "這個應用程式查不了短碼，請改用連結。"
-
-code_failures.ERR_LINK_DISCOVERY_UNREACHABLE:
-  en: "The code can't be looked up. Check that this device is online, or use the link."
-  zh-CN: "现在查不了短码。请确认这台设备已联网，或改用链接。"
-  zh-TW: "現在查不了短碼。請確認這部裝置已連網，或改用連結。"
-
-code_failures.ERR_LINK_CODE_NOT_FOUND:
-  en: "This code isn't valid. Check it, or make a new one on the computer. The clock of this device has to be right too."
-  zh-CN: "这个短码无效。请核对，或在电脑上重新生成一个。这台设备的时间也要准确。"
-  zh-TW: "這個短碼無效。請核對，或在電腦上重新產生一個。這部裝置的時間也要準確。"
-
-code_failures.ERR_LINK_WRONG_CODE:
-  en: "The computer shows another code. Check it, or make a new one there if it is the same."
-  zh-CN: "电脑上显示的是另一个短码。请核对；如果一样，就在电脑上重新生成一个。"
-  zh-TW: "電腦上顯示的是另一個短碼。請核對；如果一樣，就在電腦上重新產生一個。"
-
-code_failures.ERR_LINK_CODE_VOID:
-  en: "This code was tried too often. Make a new one on the computer, or use its link."
-  zh-CN: "这个短码试错的次数太多。请在电脑上重新生成一个，或改用链接。"
-  zh-TW: "這個短碼試錯的次數太多。請在電腦上重新產生一個，或改用連結。"
-
-code_failures.ERR_LINK_USED:
+failures.ERR_LINK_USED:
   en: "This code has already been used. Make a new one on the computer."
-  zh-CN: "这个短码已经用过。请在电脑上重新生成一个。"
-  zh-TW: "這個短碼已經用過。請在電腦上重新產生一個。"
+  zh-CN: "这个配对码已经用过。请在电脑上重新生成一个。"
+  zh-TW: "這個配對碼已經用過。請在電腦上重新產生一個。"
 
-code_failures.ERR_LINK_EXPIRED:
+failures.ERR_LINK_EXPIRED:
   en: "This code has expired. Make a new one on the computer."
-  zh-CN: "这个短码已过期。请在电脑上重新生成一个。"
-  zh-TW: "這個短碼已過期。請在電腦上重新產生一個。"
+  zh-CN: "这个配对码已过期。请在电脑上重新生成一个。"
+  zh-TW: "這個配對碼已過期。請在電腦上重新產生一個。"
 
-code_failures.ERR_LINK_UNREACHABLE:
-  en: "The computer can't be reached. Make a new code there, and check that both devices are online."
-  zh-CN: "连不上这台电脑。请在电脑上重新生成一个短码，并确认两台设备都已联网。"
-  zh-TW: "連不上這部電腦。請在電腦上重新產生一個短碼，並確認兩部裝置都已連網。"
+failures.ERR_LINK_UNKNOWN_CODE:
+  en: "The computer doesn't know this code any more. Make a new one there."
+  zh-CN: "电脑已不认识这个配对码。请在电脑上重新生成一个。"
+  zh-TW: "電腦已不認得這個配對碼。請在電腦上重新產生一個。"
+
+failures.ERR_LINK_NOT_PAIRED:
+  en: "The computer has removed this device. Pair again with a new code."
+  zh-CN: "这台电脑已移除这台设备。请用新的配对码重新配对。"
+  zh-TW: "這部電腦已移除這部裝置。請用新的配對碼重新配對。"

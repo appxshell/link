@@ -8,9 +8,11 @@ use std::{
     time::Duration,
 };
 
+use axum::{Router, routing::get};
 use link_core::{
-    ChangeError, Client, CodeError, DevicePresence, Host, ManageError, Management,
-    ManagementRequest, Presence, StreamError,
+    ChangeError, Client, DevicePresence, Host, ManageError, Management, ManagementRequest,
+    Presence, StreamError,
+    http::Request,
     iroh::{EndpointId, endpoint::ConnectionError},
 };
 use serde_json::{Value, json};
@@ -29,8 +31,8 @@ const SOON: Duration = Duration::from_secs(5);
 /// One more device that has paired with `host`.
 async fn another(host: &Host, name: &str) -> (Client, TempDir) {
     let (device, folder) = client(name).await;
-    let invitation = host.invite(MINUTES).await;
-    device.pair(&read(&invitation)).await.unwrap();
+    let shown = host.create_code(MINUTES).await;
+    device.pair(&read(&shown)).await.unwrap();
     (device, folder)
 }
 
@@ -94,69 +96,6 @@ async fn a_long_list_arrives_whole() {
 }
 
 #[tokio::test]
-async fn a_device_invites_another_without_going_to_the_host() {
-    let (host, phone, _folders) = paired().await;
-
-    let invitation = phone.invite_to(host.id(), MINUTES, false).await.unwrap();
-    assert!(invitation.local_only());
-    assert_eq!(invitation.code(), None);
-    let (laptop, _folder) = client("Laptop").await;
-    laptop.pair(&read(&invitation)).await.unwrap();
-
-    let joined = timeout(SOON, invitation.paired()).await.unwrap().unwrap();
-    assert_eq!((joined.id, joined.name.as_str()), (laptop.id(), "Laptop"));
-    assert_eq!(names(&host), ["Aning's phone", "Laptop"]);
-}
-
-#[tokio::test]
-async fn an_invitation_outlasts_the_device_that_asked_for_it() {
-    let (host, phone, _folders) = paired().await;
-    let dropped = phone.invite_to(host.id(), MINUTES, false).await.unwrap();
-    let link = read(&dropped);
-    drop(dropped);
-    let left = phone.invite_to(host.id(), MINUTES, false).await.unwrap();
-    phone.stop().await;
-
-    // Nobody tells this device any more what becomes of it.
-    assert_eq!(timeout(SOON, left.paired()).await.unwrap(), None);
-    let (laptop, _laptop_folder) = client("Laptop").await;
-    laptop.pair(&link).await.unwrap();
-    let (tablet, _tablet_folder) = client("Tablet").await;
-    tablet.pair(&read(&left)).await.unwrap();
-}
-
-#[tokio::test]
-async fn a_device_cancels_its_invitation() {
-    let (host, phone, _folders) = paired().await;
-    let invitation = phone.invite_to(host.id(), MINUTES, false).await.unwrap();
-
-    invitation.cancel();
-
-    assert_eq!(timeout(SOON, invitation.paired()).await.unwrap(), None);
-    let (laptop, _folder) = client("Laptop").await;
-    laptop.pair(&read(&invitation)).await.unwrap_err();
-    // Dropped at once, the host hears of it all the same.
-    let dropped = phone.invite_to(host.id(), MINUTES, false).await.unwrap();
-    let link = read(&dropped);
-    dropped.cancel();
-    drop(dropped);
-    phone.devices_of(host.id()).await.unwrap();
-    laptop.pair(&link).await.unwrap_err();
-}
-
-#[tokio::test]
-async fn a_host_without_a_discovery_service_has_no_code_for_a_device_either() {
-    let (host, phone, _folders) = paired().await;
-
-    let answer = phone.invite_to(host.id(), MINUTES, true).await;
-
-    assert!(
-        matches!(answer, Err(ManageError::NoCode(CodeError::NoDiscovery))),
-        "{answer:?}"
-    );
-}
-
-#[tokio::test]
 async fn a_device_renames_another() {
     let (host, [phone, laptop], _folders) = managed_by(Management::Everyone).await;
     let too_long = "n".repeat(5000);
@@ -216,7 +155,6 @@ async fn a_host_that_nobody_may_manage_refuses_and_nothing_changes() {
     let before = names(&host);
 
     not_allowed(phone.devices_of(host.id()).await);
-    not_allowed(phone.invite_to(host.id(), MINUTES, false).await);
     not_allowed(phone.rename_on(host.id(), laptop.id(), "Mine").await);
     not_allowed(phone.revoke_on(host.id(), laptop.id()).await);
     not_allowed(phone.revoke_on(host.id(), phone.id()).await);
@@ -277,10 +215,6 @@ async fn the_messages_are_as_the_reference_has_them() {
     assert_eq!(devices[0]["device"]["name"], "Aning's phone");
     let rename = json!({ "rename": { "device": id, "name": "Phone" } });
     assert_eq!(say(rename).await, [json!("renamed")]);
-    let invited = say(json!({ "invite": { "seconds": 300, "code": false } })).await;
-    assert!(invited[0]["invited"]["link"].is_string());
-    assert_eq!(invited[0]["invited"]["code"], Value::Null);
-    assert_eq!(invited[0]["invited"]["local_only"], true);
     let unknown = json!({ "revoke": { "device": host.id().to_string() } });
     let refused = [json!({ "refused": "unknown_device" })];
     assert_eq!(say(unknown).await, refused);
@@ -300,6 +234,38 @@ async fn the_messages_are_as_the_reference_has_them() {
     send.finish().unwrap();
     let closed = timeout(Duration::from_secs(1), connection.closed()).await;
     assert!(matches!(closed, Ok(ConnectionError::ApplicationClosed(_))));
+}
+
+#[tokio::test]
+async fn a_device_that_has_just_revoked_itself_is_told_that_it_isnt_paired() {
+    let (host, phone, _folders) = paired().await;
+    host.serve(Router::new().route("/", get(async || "here")));
+    let fetch = || phone.fetch(host.id(), Request::get("/").body(String::new()).unwrap());
+    fetch().await.unwrap();
+    let connection = phone
+        .connect(host.id(), b"xshell/link/manage/1")
+        .await
+        .unwrap();
+    // Has read the answer and doesn't end its side, so the host still waits with closing the connections.
+    let (mut send, receive) = connection.open_bi().await.unwrap();
+    let revoke = json!({ "revoke": { "device": phone.id().to_string() } });
+    send.write_all(format!("{revoke}\n").as_bytes())
+        .await
+        .unwrap();
+    let mut answer = BufReader::new(receive).lines();
+    answer.next_line().await.unwrap().unwrap();
+
+    let answer = fetch().await;
+    assert!(matches!(answer, Err(StreamError::NotPaired)), "{answer:?}");
+    let (mut next, mut receive) = connection.open_bi().await.unwrap();
+    next.write_all(b"\"devices\"\n").await.unwrap();
+
+    let answer = timeout(SOON, receive.read_to_end(1000)).await.unwrap();
+    assert!(answer.is_err(), "{answer:?}");
+    let Some(ConnectionError::ApplicationClosed(closed)) = connection.close_reason() else {
+        panic!("{:?}", connection.close_reason());
+    };
+    assert_eq!(closed.error_code, link_core::NOT_PAIRED);
 }
 
 #[tokio::test]

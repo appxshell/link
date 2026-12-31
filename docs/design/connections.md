@@ -31,7 +31,7 @@ link writes nothing for what iroh does, and looks there first:
 | Many streams on a connection, priorities, flow control                                                | HTTP on them                                    |
 | Noticing that the other side is gone, for each connection as long as it says                          | How long, and showing it                        |
 | The path in use, its round trip, whether the relay is connected                                       | Showing it                                      |
-| `iroh-relay`, `iroh-dns-server`                                                                       | Their configuration                             |
+| `iroh-relay`                                                                                          | Their configuration                             |
 | Tickets                                                                                               | The one-time secret in them                     |
 | Publishing where a host is, and looking it up (`PkarrPublisher`, `DnsAddressLookup`)                  | The service's address, once ours runs           |
 | `network_change()`, for systems that don't tell native code                                           | Calling it when a phone's app returns (planned) |
@@ -89,7 +89,7 @@ How streams share a connection. The numbers are defaults read in the source of i
 
 ## Finding a host again
 
-link uses no discovery service yet. The pairing link's ticket carries the host's relay URL. From then on the
+link needs no server for this but the relay. The pairing code carries the host's relay URL. From then on the
 host tells each device that connects where it is found, over the control protocol, and the device keeps it in its joined
 hosts:
 
@@ -113,10 +113,9 @@ begins to connect looks for it there ([what exactly](../reference/local-network.
   entitlement from Apple, nor surely on Android ([0018](../decisions/0018-local-network-by-mdns.md)).
 - **It asks only while it looks.** A device that is connected sends nothing, to spare the network and the battery.
 
-This misses one case: a device elsewhere that hasn't connected since before the host moved. Until M1 it pairs again. M1
-closes it with our own `iroh-dns-server` (at `dns.link.xshell.app`), which a self-hoster can also run. See
-[Relay](relay.md#discovery). The same service lets a device [find a host by short
-code](identity-and-pairing.md#pairing).
+This misses one case: a device elsewhere that hasn't connected since before the host moved. It pairs again. A discovery
+service of our own would close it, at the price of one more server that sees when devices look for each other; link has
+none until the case proves common ([0023](../decisions/0023-one-pairing-code.md)).
 
 The relay list ships with ours and can be replaced. iroh measures the relays and settles on the nearest, so adding a
 region needs no change in link's code, only in the list.

@@ -1,4 +1,4 @@
-// The one screen: joining, the joined hosts, messages to the one picked, and this computer as a host.
+// The one screen: pairing, the joined hosts, messages to the one picked, and this computer as a host.
 
 import { platform, Scroll, View } from "nsh";
 import { t } from "nsh/i18n";
@@ -8,7 +8,6 @@ import { current, hosts, pick, startFailure } from "./connection";
 import { HostList } from "./HostList";
 import { Messages } from "./Messages";
 import { PairDevice } from "./PairDevice";
-import { PairingLinks } from "./PairingLinks";
 import { ThisComputer } from "./ThisComputer";
 
 export function Home() {
@@ -17,16 +16,15 @@ export function Home() {
   return (
     <Scroll class="bg-layer-base-bg flex-1">
       <View class="w-full max-w-xl gap-6 self-center p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
-        <PairingLinks onJoined={pick} />
         <Text role="headline" headingLevel={1}>
-          {t("join")}
+          {t("pair.title")}
         </Text>
         <If when={startFailure() === ""} else={<Text tone="destructive">{startFailure()}</Text>}>
-          <PairDevice onJoined={pick} />
+          <PairDevice onPaired={pick} />
         </If>
         <View class="gap-2">
           <Text role="title" headingLevel={2}>
-            {t("joined")}
+            {t("hosts.title")}
           </Text>
           <HostList hosts={hosts()} selected={current()?.id} onSelect={pick} />
         </View>
@@ -36,7 +34,7 @@ export function Home() {
         <If when={!onPhone}>
           <View class="gap-2">
             <Text role="title" headingLevel={2}>
-              {t("this_computer")}
+              {t("host.title")}
             </Text>
             <ThisComputer />
           </View>

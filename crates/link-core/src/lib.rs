@@ -25,8 +25,8 @@ mod start;
 
 pub use changes::Changes;
 pub use client::{
-    Client, ClientConfig, ConnectError, FindError, ForgetError, FoundHost, HostDevice, JoinedHost,
-    ManageError, PairError, Presence,
+    Client, ClientConfig, ConnectError, ForgetError, HostDevice, JoinedHost, ManageError,
+    PairError, Presence,
 };
 pub use connection::{NOT_PAIRED, Path, StreamError};
 pub use control::DevicePresence;
@@ -39,6 +39,6 @@ pub use identity::KeyStore;
 /// version's types would not match.
 pub use iroh;
 pub use manage::{Management, ManagementRequest};
-pub use pairing::{CodeError, InvalidCode, InvalidLink, Invitation, PairingLink, ShortCode};
+pub use pairing::PairingCode;
 pub use roster::{ChangeError, Device, Platform};
 pub use start::StartError;

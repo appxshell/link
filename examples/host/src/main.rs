@@ -1,7 +1,7 @@
 //! The sample host: the smallest headless program that embeds xshell-link-sdk. It pairs devices from the terminal it runs in
 //! and answers what they send. `examples/host/README.md` says how to run it.
 
-mod invitation;
+mod pairing_code;
 
 use std::{
     collections::HashMap,
@@ -57,33 +57,15 @@ struct Options {
     #[arg(long)]
     unannounced: bool,
 
-    /// The web address of the discovery service, by which a device finds this host with a short code. The device needs the
-    /// same one
-    #[arg(long, value_name = "URL")]
-    discovery: Option<String>,
-
-    /// The page that pairing links lead to. The app must have claimed it for a link to open the app
-    #[arg(
-        long,
-        value_name = "URL",
-        default_value = "https://link.xshell.app/pair"
-    )]
-    pairing_page: String,
-
-    /// Show a pairing link at start even if a device has already paired
+    /// Show a pairing code at start even if a device has already paired
     #[arg(long)]
-    invite: bool,
-
-    /// Like --invite, and give each link a short code too, for a device where it can be neither scanned nor pasted
-    #[arg(long, requires = "discovery", requires = "relay")]
-    code: bool,
+    pair: bool,
 }
 
 #[tokio::main]
 async fn main() -> ExitCode {
     let options = Options::parse();
-    let with_code = options.code;
-    let invite = options.invite || with_code;
+    let pair = options.pair;
     // Before the host starts, so that no signal ends the program without a goodbye.
     let mut stop = match StopSignal::listen() {
         Ok(stop) => stop,
@@ -100,8 +82,8 @@ async fn main() -> ExitCode {
     for device in &devices {
         println!("Paired with {}", device.name);
     }
-    if invite || devices.is_empty() {
-        tokio::spawn(invitation::offer(Arc::clone(&host), with_code));
+    if pair || devices.is_empty() {
+        tokio::spawn(pairing_code::show(Arc::clone(&host)));
     }
     host.serve(app(name.clone()));
     tokio::spawn(tell_who_is_there(Arc::clone(&host)));
@@ -109,7 +91,7 @@ async fn main() -> ExitCode {
     loop {
         select! {
             Some(()) = enter.recv() => {
-                tokio::spawn(invitation::offer(Arc::clone(&host), with_code));
+                tokio::spawn(pairing_code::show(Arc::clone(&host)));
             }
             () = stop.received() => break,
         }
@@ -132,8 +114,6 @@ async fn start(options: Options) -> Result<Host, StartError> {
         relays,
         next_relays: options.next_relay,
         announce_locally: !options.unannounced,
-        discovery: options.discovery,
-        pairing_page: Some(options.pairing_page),
         management: Management::Everyone,
         alpns: Vec::new(),
     })

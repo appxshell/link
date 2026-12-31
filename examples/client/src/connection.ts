@@ -1,13 +1,10 @@
-// The app's state, and what it does with link besides joining: starting, and what it asks of a host.
+// The app's state, and what it does with link besides pairing: starting, and what it asks of a host.
 
 import { signal } from "nsh";
 import { type JoinedHost, Link } from "xshell-link";
 
 import { DEVICE_NAME } from "./deviceName";
 import { inWords } from "./failures";
-
-/** Where the sample host leaves word of its short codes, when it is started with the same `--discovery`. */
-const DISCOVERY = "https://dns.link.xshell.app";
 
 const joined = await Link.hosts();
 const failure = signal("");
@@ -28,10 +25,7 @@ export const pick = (host: JoinedHost) => picked.set(host.id);
 /** Starts this device. */
 export async function start() {
   try {
-    await Link.start({
-      name: DEVICE_NAME,
-      discovery: DISCOVERY,
-    });
+    await Link.start({ name: DEVICE_NAME });
   } catch (error) {
     failure.set(inWords(error));
   }

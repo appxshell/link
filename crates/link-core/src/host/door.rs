@@ -7,25 +7,22 @@ use iroh::{
     Endpoint, EndpointId, RelayUrl,
     endpoint::{Connection, Incoming},
 };
-use tokio::{select, sync::mpsc, task::JoinSet, time::timeout};
+use tokio::{select, task::JoinSet, time::timeout};
 use tracing::{debug, warn};
 
-use super::{
-    DeviceConnection, code_door::CodeDoor, inviter::Inviter, open_connections::OpenConnections,
-    presence::Presences,
-};
+use super::{DeviceConnection, open_connections::OpenConnections, presence::Presences};
 use crate::{
     changes::Changed,
     connection::NOT_PAIRED,
     control,
     exchange::{self, Services},
     manage::{self, Management},
-    pairing::{self, Answer, Claimed, Invitations, Refusal, Request},
+    pairing::{self, Answer, Claimed, Codes, Refusal, Request},
     roster::{ChangeError, Roster},
 };
 
 /// How long a connection may take to be made. Anyone can start one.
-pub(super) const HANDSHAKE: Duration = Duration::from_secs(30);
+const HANDSHAKE: Duration = Duration::from_secs(30);
 
 /// What a host's door knows. The host shares it.
 #[derive(Debug)]
@@ -33,8 +30,7 @@ pub(super) struct Door {
     /// The host's name, which it tells a device that pairs.
     pub(super) name: String,
     pub(super) roster: Roster,
-    pub(super) invitations: Arc<Invitations>,
-    pub(super) inviter: Inviter,
+    pub(super) codes: Arc<Codes>,
     /// Which devices may manage the host.
     pub(super) management: Management,
     pub(super) open: OpenConnections,
@@ -49,13 +45,8 @@ pub(super) struct Door {
 }
 
 impl Door {
-    /// Answers all who come until the endpoint closes and the last of them has left. Devices on the roster go to `app`. Keeps
-    /// the doors that `codes` brings open too, each for as long as its code lasts.
-    pub(super) async fn keep(
-        self: Arc<Self>,
-        app: Sender<DeviceConnection>,
-        mut codes: mpsc::Receiver<CodeDoor>,
-    ) {
+    /// Answers all who come until the endpoint closes and the last of them has left. Devices on the roster go to `app`.
+    pub(super) async fn keep(self: Arc<Self>, app: Sender<DeviceConnection>) {
         let mut visitors = JoinSet::new();
         loop {
             select! {
@@ -66,9 +57,6 @@ impl Door {
                     }
                     None => break,
                 },
-                Some(code) = codes.recv() => {
-                    visitors.spawn(code.keep(Arc::clone(&self)));
-                }
                 // Lets go of those that have left.
                 Some(_) = visitors.join_next() => {}
             }
@@ -167,15 +155,15 @@ impl Door {
         }
     }
 
-    /// Adds the device to the roster if it holds an invitation.
-    pub(super) async fn decide(&self, id: EndpointId, request: &Request) -> Answer {
+    /// Adds the device to the roster if it holds a code.
+    async fn decide(&self, id: EndpointId, request: &Request) -> Answer {
         let paired = || Answer::Paired {
             host: self.name.clone(),
         };
-        let claim = match self.invitations.claim(&request.secret, id) {
+        let claim = match self.codes.claim(&request.secret, id) {
             Ok(Claimed::Now(claim)) => claim,
             Ok(Claimed::Before) if self.roster.device(id).is_some() => return paired(),
-            // Revoked since, and an old link doesn't bring it back.
+            // Revoked since, and an old code doesn't bring it back.
             Ok(Claimed::Before) => return Answer::Refused(Refusal::Used),
             Err(refusal) => return Answer::Refused(refusal),
         };

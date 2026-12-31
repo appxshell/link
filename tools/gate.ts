@@ -43,7 +43,7 @@ export function checkAppNames(files: Map<string, string>): Finding[] {
   );
 }
 
-/** The relay and the discovery service in `deploy/` that aren't at the iroh minor version link is built with. */
+/** What `deploy/` runs that isn't at the iroh minor version link is built with. */
 export function checkDeployedIroh(iroh: string, compose: string): Finding[] {
   const minor = (version: string) => version.split(".").slice(0, 2).join(".");
   const images = [...compose.matchAll(/^\s*image: (n0computer\/[\w-]+):v([\d.]+)$/gm)];

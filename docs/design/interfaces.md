@@ -24,7 +24,7 @@ Two rules hold for all of it:
 | What it does                            | Rust                                                            | TSX                                                      |
 | --------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------- |
 | Start, stop, identity                   | `Host::start(config)`, `stop()`, `id()`                         | `start(options)`, `stop()`, `id()`                       |
-| Invite a device                         | `invite(lifetime)`, `invite_with_code(lifetime)`                | `invite({ minutes?, code? })`                            |
+| Make a pairing code                     | `create_code(lifetime)`                                         | `createCode({ minutes? })`                               |
 | Devices on the roster                   | `devices()`; `presence(id)`                                     | `devices()`, an accessor, each device with its presence  |
 | Hear that these changed                 | `changes()`                                                     | The accessor does it                                     |
 | Rename, revoke                          | `rename(id, name)`, `revoke(id)`                                | `rename(id, name)`, `revoke(id)`                         |
@@ -39,20 +39,16 @@ await LinkHost.start({
   name: "Aning's Mac",
   relays: ["https://relay.example.com"], // none: only devices that reach this computer directly
   nextRelays: [], // relays it will move to, which devices learn beforehand
-  discovery: "https://dns.example.com", // none: no short codes
-  pairingPage: "https://my-app.example.com/pair", // none: an invitation is text to paste
   announceLocally: true, // the default
   managedByDevices: true, // the default
 });
 
-const invitation = await LinkHost.invite({ minutes: 5, code: true });
-invitation.link; // for the QR code and to copy
-invitation.code; // "4821 5932 0718", or null
-invitation.expires;
-invitation.localOnly; // no relay was reached
-const device = await invitation.paired(); // null when it ended unused
-await invitation.codeVoided(); // true after three wrong codes; the link still works
-invitation.cancel();
+const code = await LinkHost.createCode({ minutes: 5 });
+code.text; // for the QR code and to copy
+code.expires;
+code.localOnly; // no relay was reached
+const device = await code.paired(); // null when it ended unused
+code.cancel();
 
 await LinkHost.serve(async (request, device) => {
   const { pathname } = new URL(request.url);
@@ -77,51 +73,50 @@ await LinkHost.serve(async (request, device) => {
 
 ## Client
 
-| What it does                      | Rust                                                                                 | TSX                                                                              |
-| --------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| Start, stop, identity             | `Client::start(config)`, `stop()`, `id()`                                            | `start(options)`, `stop()`, `id()`                                               |
-| Join a host                       | `pair(link)`, `find(code)` then `join()`                                             | `pair(link)`, `find(code)` then `join()`                                         |
-| Joined hosts, and changes         | `hosts()`, `presence(host)`, `changes()`                                             | `hosts()`, an accessor, each host with its presence                              |
-| Send a request                    | `fetch(host, request)`                                                               | `fetch(host, path, init)`                                                        |
-| Speak a protocol of the app's own | `open`, `connect`                                                                    | `open`                                                                           |
-| Leave a host                      | `forget(host)`                                                                       | `forget(host)`                                                                   |
-| Manage a host's devices           | `devices_of(host)`, `invite_to(host, …)`, `rename_on(host, …)`, `revoke_on(host, …)` | `devicesOf(host)`, `inviteTo(host, …)`, `renameOn(host, …)`, `revokeOn(host, …)` |
+| What it does                      | Rust                                                           | TSX                                                         |
+| --------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------- |
+| Start, stop, identity             | `Client::start(config)`, `stop()`, `id()`                      | `start(options)`, `stop()`, `id()`                          |
+| Pair with a host                  | `pair(code)`                                                   | `pair(code)`                                                |
+| Joined hosts, and changes         | `hosts()`, `presence(host)`, `changes()`                       | `hosts()`, an accessor, each host with its presence         |
+| Send a request                    | `fetch(host, request)`                                         | `fetch(host, path, init)`                                   |
+| Speak a protocol of the app's own | `open`, `connect`                                              | `open`                                                      |
+| Leave a host                      | `forget(host)`                                                 | `forget(host)`                                              |
+| Manage a host's devices           | `devices_of(host)`, `rename_on(host, …)`, `revoke_on(host, …)` | `devicesOf(host)`, `renameOn(host, …)`, `revokeOn(host, …)` |
 
 - `Link.fetch` takes what `fetch` takes, with a joined host and a path in place of the address, and resolves with a
   `Response`. It throws an error with an `ERR_LINK_*` code when the host can't be reached or doesn't trust this device; what
   the app's host says, a refusal included, is a status.
 - `devicesOf` reads the list once; a screen that shows it reads again after a change of its own or when it opens.
-- `inviteTo` gives the same `Invitation` as a host's own `invite`. The host holds it, so it stays good when the device that
-  asked for it goes offline, which then hears no more of it.
 - A device may revoke itself, which is how it leaves a host's roster before it forgets the host. `id()` tells a screen
   which of the devices is this one.
 - A host that doesn't let devices manage it refuses with an error of its own, `ERR_LINK_NOT_ALLOWED`.
 
 ## Not planned
 
+- **Scanning or drawing a QR code.** Which camera and which look an app has is its own; link gives and takes text.
+- **Making a code for a host from another device.** The code is shown where the host is.
 - **An iroh connection, or a stream's priority, in TSX.** `open` and `fetch` do without.
 - **Streams that a host opens to an NSH app.** The app sends a request, and the host goes on writing the answer's body. Rust has
   them, through iroh's connection.
 - **Reaching a device that isn't connected.** That is push, which is the app's own.
 - **A callback in TSX that decides who may manage.** Rust has it; TSX gets it when an app has rules of its own.
 
-A pairing link reaches an app through NSH's `UrlScheme.on("open")`, from the site and path its `nsh.json` lists under
-`"links"`. NSH makes the TypeScript declarations from the Rust signatures.
+NSH makes the TypeScript declarations from the Rust signatures.
 
 ## What an app shows
 
 Neither package has screens ([0020](../decisions/0020-two-packages-no-screens.md)): each app writes its own, in its own
 look and words. What every one of them has to do, whatever it looks like:
 
-| Screen         | What it has to do                                                                                                                                                                   |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Joining a host | Ask before joining, by link as by code, and whether the link was pasted or opened the app. The answer that declines is the one a stray key gives. A second link waits for the first |
-| Joined hosts   | Show each as "App · Computer name" where a person could mix up apps, with its presence, and let the person forget it                                                                |
-| Status         | Say online or offline, and direct or relayed                                                                                                                                        |
-| Inviting       | On a host with a screen: the QR code, the link to copy, and a short code when the person asks for one                                                                               |
-| Devices        | On a host, and on a device that manages one: list with presence, rename, revoke. Say which device is this one, and ask before revoking                                              |
+| Screen              | What it has to do                                                                                                                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pairing with a host | Scan the code in the app, and take it as pasted text where there is no camera. Pair only with what the person has just scanned or pasted. Say what went wrong, and keep the code for another try where one helps |
+| Joined hosts        | Show each as "App · Computer name" where a person could mix up apps, with its presence, and let the person forget it                                                                                             |
+| Status              | Say online or offline, and direct or relayed                                                                                                                                                                     |
+| Pairing code        | On a host with a screen: the QR code and the text to copy, only when the person asks, until it is used, cancelled or expired. Say that whoever sees it can pair                                                  |
+| Devices             | On a host, and on a device that manages one: list with presence, rename, revoke. Say which device is this one, and ask before revoking                                                                           |
 
-The [sample client](../../examples/client/README.md) does both parts, but for the QR code and the short code, to copy from.
+The [sample client](../../examples/client/README.md) does all of it, to copy from.
 
 ## Installing
 

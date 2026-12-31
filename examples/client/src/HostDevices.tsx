@@ -1,4 +1,4 @@
-// The devices of a joined host, managed from this one: the list, an invitation for another, and a way to remove each.
+// The devices of a joined host, managed from this one: the list, and a way to remove each.
 
 import { signal, View } from "nsh";
 import { t } from "nsh/i18n";
@@ -7,7 +7,6 @@ import { Button, Text } from "xshell-ui";
 
 import { DeviceList } from "./DeviceList";
 import { inWords } from "./failures";
-import { Invitation } from "./Invitation";
 
 export function HostDevices(props: { host: JoinedHost }) {
   const devices = signal<PairedDevice[] | null>(null);
@@ -42,7 +41,6 @@ export function HostDevices(props: { host: JoinedHost }) {
       </If>
       <If when={devices() !== null}>
         <DeviceList testID="host-devices" devices={devices() ?? []} self={self()} onRemove={remove} />
-        <Invitation invite={() => Link.inviteTo(props.host.id)} onPaired={() => void load()} />
       </If>
     </View>
   );

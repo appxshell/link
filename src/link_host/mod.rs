@@ -1,6 +1,6 @@
-//! `LinkHost`, as TSX sees it: starting as a host, invitations, the devices with their presence, and what they send.
+//! `LinkHost`, as TSX sees it: starting as a host, pairing codes, the devices with their presence, and what they send.
 
-mod invitation;
+mod pairing_code;
 mod requests;
 mod streams;
 
@@ -20,7 +20,7 @@ use link_core::{
 use nsh_core::prelude::*;
 use tokio::{sync::Mutex, task::JoinHandle};
 
-pub use self::{invitation::LinkInvitation, requests::IncomingRequest, streams::IncomingStream};
+pub use self::{pairing_code::PairingCode, requests::IncomingRequest, streams::IncomingStream};
 use self::{
     requests::{Asked, Requests},
     streams::Arrival,
@@ -34,8 +34,8 @@ use crate::{
 /// The folder in the app's data folder that is the host's. The client has another, since the two are two devices.
 const STATE_FOLDER: &str = "link-host";
 
-/// How long an invitation lasts when the app doesn't say.
-const INVITATION: f64 = 5.0;
+/// How long a code lasts when the app doesn't say, in minutes.
+const LIFETIME: f64 = 5.0;
 
 /// Lets a person's other devices connect to this app, as their host.
 #[module]
@@ -52,39 +52,20 @@ pub struct HostOptions {
     /// Relays that `relays` will name later, which devices remember as they connect, so that they still find this host
     /// after the move (default: none).
     pub next_relays: Option<Vec<String>>,
-    /// The web address of the discovery service, for short codes (default: none). The devices need the same one.
-    pub discovery: Option<String>,
-    /// The page of the app's own site that pairing links lead to: `https`, with no `#` (default: none, and an invitation
-    /// is a text to paste).
-    pub pairing_page: Option<String>,
     /// Whether paired devices on the same network can find this computer when its address has changed (default: true).
     pub announce_locally: Option<bool>,
-    /// Whether paired devices may list this host's devices, invite others, rename and revoke, from where they are (default:
+    /// Whether paired devices may list this host's devices, rename and revoke, from where they are (default:
     /// true).
     pub managed_by_devices: Option<bool>,
     /// The app's own protocols, for `accept`, such as `"xshell/my-app/1"` (default: none).
     pub protocols: Option<Vec<String>>,
 }
 
-/// How `LinkHost.invite` and `Link.inviteTo` make an invitation.
+/// How `LinkHost.createCode` makes a code.
 #[derive(Debug, Clone, Default, PartialEq, JsObject)]
-pub struct InvitationOptions {
-    /// How long it lasts (default: 5), at most 60, and 10 with a code.
+pub struct CodeOptions {
+    /// How long it lasts (default: 5), at most 60.
     pub minutes: Option<f64>,
-    /// Whether it has a short code too, to type where the link can be neither scanned nor pasted (default: false). It
-    /// needs a relay and `discovery`.
-    pub code: Option<bool>,
-}
-
-impl InvitationOptions {
-    pub(crate) fn lifetime(&self) -> Result<Duration, JsError> {
-        Duration::try_from_secs_f64(self.minutes.unwrap_or(INVITATION) * 60.0)
-            .map_err(|error| JsError::Range(format!("minutes: {error}")))
-    }
-
-    pub(crate) fn with_code(&self) -> bool {
-        self.code.unwrap_or(false)
-    }
 }
 
 /// The system a device runs.
@@ -239,8 +220,6 @@ impl LinkHost {
             },
             next_relays,
             announce_locally: options.announce_locally.unwrap_or(true),
-            discovery: options.discovery,
-            pairing_page: options.pairing_page,
             management: if options.managed_by_devices.unwrap_or(true) {
                 Management::Everyone
             } else {
@@ -259,7 +238,7 @@ impl LinkHost {
     }
 
     /// Stops this host, and resolves once its devices have been told and `start` can be called again. They stay paired, and
-    /// `devices` is empty meanwhile. Invitations end.
+    /// `devices` is empty meanwhile. Pairing codes end.
     pub async fn stop() {
         role().stop().await;
         global::<Vec<Device>>().set(Vec::new());
@@ -270,22 +249,15 @@ impl LinkHost {
         Ok(hosting()?.host.id().to_string())
     }
 
-    /// Offers to pair one device. When the host has relays, it waits up to 10 seconds for one, so that the link works from
-    /// elsewhere.
-    pub async fn invite(options: Option<InvitationOptions>) -> Result<LinkInvitation, JsError> {
-        let options = options.unwrap_or_default();
-        let lifetime = options.lifetime()?;
+    /// Makes a code that lets one device pair. When the host has relays, it waits up to 10 seconds for one, so that the code
+    /// works from elsewhere.
+    pub async fn create_code(options: Option<CodeOptions>) -> Result<PairingCode, JsError> {
+        let minutes = options.unwrap_or_default().minutes.unwrap_or(LIFETIME);
+        let lifetime = Duration::try_from_secs_f64(minutes * 60.0)
+            .map_err(|error| JsError::Range(format!("minutes: {error}")))?;
         let host = Arc::clone(&hosting()?.host);
-        off_engine(async move {
-            if options.with_code() {
-                host.invite_with_code(lifetime).await
-            } else {
-                Ok(host.invite(lifetime).await)
-            }
-        })
-        .await
-        .map(LinkInvitation::new)
-        .map_err(failed)
+        let code = off_engine(async move { host.create_code(lifetime).await }).await;
+        Ok(PairingCode::new(code))
     }
 
     /// The devices that have paired with this host, the first at the front, each with whether it is there now, as an

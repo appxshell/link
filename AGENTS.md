@@ -2,7 +2,7 @@
 
 link.xshell: App X Shell's device-to-device connections, built on iroh (link.xshell.app): direct connections first, a
 relay as fallback, self-hostable. It is a platform-layer package that apps embed, not an app. The design is settled and
-in `docs/`; in code there is so far pairing by link and by short code, connecting, finding a host on the local network, presence, HTTP requests and streams, managing a host from its devices, in
+in `docs/`; in code there is so far pairing by a code that is scanned or pasted, connecting, finding a host on the local network, presence, HTTP requests and streams, managing a host from its devices, in
 `link-core`, which programs use through `xshell-link-sdk` (Rust) and `xshell-link` (NSH apps), both with both roles,
 with a sample host and a sample client.
 
@@ -56,8 +56,7 @@ version in `package.json` under `engines.nsh`.
 | Change                                                   | Read first                                                                             |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | What link is for, its principles, the whole system       | [docs/design/README.md](docs/design/README.md)                                         |
-| Keys, the roster, invitations, revocation                | [docs/design/identity-and-pairing.md](docs/design/identity-and-pairing.md)             |
-| The short code, its proof, places                        | [docs/design/short-code.md](docs/design/short-code.md)                                 |
+| Keys, the roster, pairing codes, revocation              | [docs/design/identity-and-pairing.md](docs/design/identity-and-pairing.md)             |
 | ALPNs, streams, presence, discovery, platforms           | [docs/design/connections.md](docs/design/connections.md)                               |
 | What an app can call today, link's files and formats     | [docs/reference/README.md](docs/reference/README.md)                                   |
 | Anything an app calls, or has to show                    | [docs/design/interfaces.md](docs/design/interfaces.md)                                 |

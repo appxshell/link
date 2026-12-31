@@ -32,7 +32,7 @@ In priority order; an earlier goal wins over a later one.
 
 ## The whole system
 
-There are two kinds of thing: link inside each app, and a relay, with an optional discovery service beside it.
+There are two kinds of thing: link inside each app, and a relay.
 
 ```mermaid
 flowchart LR
@@ -67,17 +67,16 @@ What follows from living inside apps:
 
 ## Pages
 
-| Page                                            | What it settles                                                                   |
-| ----------------------------------------------- | --------------------------------------------------------------------------------- |
-| [Identity and pairing](identity-and-pairing.md) | Keys and where they are kept, the roster, invitations, revocation, who may manage |
-| [Short code](short-code.md)                     | Pairing by typing twelve digits: what it withstands, and what it can't stop       |
-| [Connections](connections.md)                   | ALPNs, streams, priority and limits, presence, finding a host again, platforms    |
-| [Interfaces](interfaces.md)                     | What Rust hosts, clients and TSX apps call, and what an app shows                 |
-| [Security](security.md)                         | What link protects against, who handles what, what a relay can see                |
-| [Relay](relay.md)                               | Running Link Relay, hosting your own, discovery, cost                             |
-| [Evidence](evidence.md)                         | What is verified, what waits for M0a, what is still open                          |
+| Page                                            | What it settles                                                                     |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [Identity and pairing](identity-and-pairing.md) | Keys and where they are kept, the roster, pairing codes, revocation, who may manage |
+| [Connections](connections.md)                   | ALPNs, streams, priority and limits, presence, finding a host again, platforms      |
+| [Interfaces](interfaces.md)                     | What Rust hosts, clients and TSX apps call, and what an app shows                   |
+| [Security](security.md)                         | What link protects against, who handles what, what a relay can see                  |
+| [Relay](relay.md)                               | Running Link Relay, hosting your own, cost                                          |
+| [Evidence](evidence.md)                         | What is verified, what waits for M0a, what is still open                            |
 
 When a unit gets its first code, its interface moves to `docs/reference/`, which is then its one source, along with the
-exact formats these pages leave out. The [host](../reference/host.md), the [client](../reference/client.md) and the
-[pairing link and protocol](../reference/pairing.md), the [short code](../reference/short-code.md) and the [control
-protocol](../reference/control.md) are there already. The page here keeps the reasons and the behaviour.
+exact formats these pages leave out. The [host](../reference/host.md), the [client](../reference/client.md), the
+[pairing code and protocol](../reference/pairing.md) and the [control protocol](../reference/control.md) are there
+already. The page here keeps the reasons and the behaviour.

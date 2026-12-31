@@ -11,8 +11,8 @@ use std::{
 use iroh_relay::server::{RelayConfig, Server, ServerConfig};
 use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
-    Client, ClientConfig, DeviceConnection, Host, HostConfig, Invitation, KeyStore, Management,
-    PairingLink, Presence, StreamError,
+    Client, ClientConfig, DeviceConnection, Host, HostConfig, KeyStore, Management, PairingCode,
+    Presence, StreamError,
     iroh::{
         Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, TransportAddr,
         endpoint::{Connection, ReadToEndError, presets},
@@ -46,9 +46,7 @@ pub fn host_config(folder: &Path) -> HostConfig {
         relays: RelayMode::Disabled,
         next_relays: Vec::new(),
         announce_locally: false,
-        discovery: None,
         management: Management::Everyone,
-        pairing_page: Some("https://app.example/pair".to_owned()),
         alpns: vec![APP.to_vec()],
     }
 }
@@ -59,7 +57,6 @@ pub fn client_config(folder: &Path, name: &str) -> ClientConfig {
         key_store: KeyStore::File,
         name: name.to_owned(),
         relays: RelayMode::Disabled,
-        discovery: None,
     }
 }
 
@@ -76,16 +73,16 @@ pub async fn client(name: &str) -> (Client, TempDir) {
     (client, parent)
 }
 
-pub fn read(invitation: &Invitation) -> PairingLink {
-    invitation.link().parse().unwrap()
+pub fn read(shown: &PairingCode) -> String {
+    shown.text().parse().unwrap()
 }
 
 /// A host and a client that has just paired with it.
 pub async fn paired() -> (Host, Client, [TempDir; 2]) {
     let (host, host_folder) = host().await;
     let (client, client_folder) = client("Aning's phone").await;
-    let invitation = host.invite(MINUTES).await;
-    client.pair(&read(&invitation)).await.unwrap();
+    let shown = host.create_code(MINUTES).await;
+    client.pair(&read(&shown)).await.unwrap();
     (host, client, [host_folder, client_folder])
 }
 
@@ -148,10 +145,9 @@ pub async fn relay() -> (Server, RelayUrl) {
     (server, url.parse().unwrap())
 }
 
-/// The secret in a pairing link, and where it says the host is.
-fn ticket(link: &str) -> ([u8; 16], EndpointAddr) {
-    let (_, ticket) = link.split_once('#').unwrap();
-    let digits = ticket.strip_prefix("link1").unwrap().to_ascii_uppercase();
+/// The secret in a pairing code, and where it says the host is.
+fn ticket(code: &str) -> ([u8; 16], EndpointAddr) {
+    let digits = code.strip_prefix("link1").unwrap().to_ascii_uppercase();
     let bytes = data_encoding::BASE32_NOPAD
         .decode(digits.as_bytes())
         .unwrap();
@@ -160,18 +156,18 @@ fn ticket(link: &str) -> ([u8; 16], EndpointAddr) {
     (*secret, host.endpoint_addr().clone())
 }
 
-/// A pairing link that says `host` is there.
-fn link_to(secret: [u8; 16], host: EndpointAddr) -> PairingLink {
+/// A pairing code that says `host` is there.
+fn code_to(secret: [u8; 16], host: EndpointAddr) -> String {
     let bytes = [&secret[..], &EndpointTicket::new(host).encode_bytes()].concat();
     let ticket = data_encoding::BASE32_NOPAD.encode(&bytes);
     let ticket = ticket.to_ascii_lowercase();
-    format!("link1{ticket}").parse().unwrap()
+    format!("link1{ticket}")
 }
 
-/// The port that an invitation of the host leads to.
+/// The port that an shown of the host leads to.
 pub async fn port_of(host: &Host) -> u16 {
-    let invitation = host.invite(MINUTES).await;
-    let (_, address) = ticket(invitation.link());
+    let shown = host.create_code(MINUTES).await;
+    let (_, address) = ticket(shown.text());
     let mut on_this_computer = address.ip_addrs().filter(|address| address.is_ipv4());
     on_this_computer.next().unwrap().port()
 }
@@ -219,12 +215,12 @@ pub async fn stop_and_take_its_ports(host: Host, config: &HostConfig) -> [UdpSoc
     [first, stop_and_take_its_port(host).await]
 }
 
-/// `link` with only the relay in it, so that a device has no other way to begin with.
-pub fn by_relay_only(link: &str) -> PairingLink {
-    let (secret, mut host) = ticket(link);
+/// `code` with only the relay in it, so that a device has no other way to begin with.
+pub fn by_relay_only(code: &str) -> String {
+    let (secret, mut host) = ticket(code);
     host.addrs.retain(TransportAddr::is_relay);
-    assert!(!host.addrs.is_empty(), "the link holds a relay");
-    link_to(secret, host)
+    assert!(!host.addrs.is_empty(), "the code holds a relay");
+    code_to(secret, host)
 }
 
 /// A client that knows of no relay but those of its hosts.
@@ -291,7 +287,7 @@ impl HandMadeHost {
         self.endpoint.id()
     }
 
-    pub fn link(&self) -> PairingLink {
-        link_to([7; 16], self.endpoint.addr())
+    pub fn code(&self) -> String {
+        code_to([7; 16], self.endpoint.addr())
     }
 }

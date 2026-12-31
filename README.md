@@ -8,7 +8,7 @@ Device-to-device connections for App X Shell apps, built on [iroh](https://githu
 connections first, a relay as fallback, and you can host the relay yourself. link is not an app: it is a package that
 apps embed. Website: link.xshell.app.
 
-The code has only begun: a device pairs with a host by a one-time link and sends it requests, directly or through a
+The code has only begun: a device pairs with a host by a one-time code and sends it requests, directly or through a
 relay. Rust programs and NSH apps can play both roles ([reference](docs/reference/README.md)). A
 [sample host](examples/host/README.md) for the terminal and a [sample client](examples/client/README.md) show it. It has
 been tried on computers, also through a relay on a public server, but not yet on phones. The design is settled and
@@ -22,11 +22,10 @@ written down in [Design docs](#design-docs).
   to the app.
 - **No accounts.** Each app that embeds link has its own key pair, kept in the system keychain, or on a server without
   one, in a file only its user can read. Its public key is its identity, so two apps on one computer are two identities.
-- **Pairing.** The host shows a QR code, and scanning it with the phone's camera opens the app to join. A host without a
-  screen prints it in the terminal, with the same link as text to paste on a computer. Where neither works, it can show
-  a short code of twelve digits to type; that needs a discovery service, and ours isn't up yet. Pairing is per app: with
-  DSH and another shell on one computer, your phone pairs with each.
-- **Managing devices.** Paired devices can invite, rename and revoke devices. Revoking one ends its connections at once.
+- **Pairing.** The host shows a QR code, and the other device scans it inside the app. A host without a screen prints it in
+  the terminal. The same code is there as text, to paste where there is no camera. It works once and for a few minutes.
+  Pairing is per app: with DSH and another shell on one computer, your phone pairs with each.
+- **Managing devices.** Paired devices can list, rename and revoke devices. Revoking one ends its connections at once.
 - **Your app's own protocol.** Apps exchange HTTP requests, with bodies that can stream, or run a
   protocol of their own on two-way streams. Each carries the identity of the device on the other end, and the host decides
   what that device may do. link proxies nothing: the app itself answers.
@@ -51,7 +50,7 @@ What each part is for, and how far it is, is in [the architecture](docs/ARCHITEC
 - `link-core` (`crates/link-core`): what both are built on. It is link's own; programs don't use it.
 - `examples/`: a headless sample host and a minimal client app with its own screens, to verify the first stage and as a reference for each
   shell.
-- `deploy/`: the configuration of Link Relay, the relay we will run, and of its discovery service, with the
+- `deploy/`: the configuration of Link Relay, the relay we will run, with the
   [guide to hosting your own](deploy/README.md).
 
 ## Design docs

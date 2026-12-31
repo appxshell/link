@@ -7,18 +7,17 @@ import { fetch, serve } from "./http";
 export type { LinkHandler } from "./http";
 export type {
   ClientOptions,
+  CodeOptions,
   DevicePlatform,
   DevicePresence,
-  FoundHost,
   HostOptions,
   HostPresence,
   IncomingStream,
-  InvitationOptions,
   JoinedHost,
-  LinkInvitation,
   LinkPath,
   LinkStream,
   PairedDevice,
+  PairingCode,
 } from "xshell-link/native";
 
 /** Connects this app to a person's other devices, as a client of their hosts. */

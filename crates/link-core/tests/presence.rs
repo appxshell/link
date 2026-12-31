@@ -95,9 +95,9 @@ async fn a_path_that_becomes_direct_shows_so() {
     let host = Host::start(config).await.unwrap();
     let (phone, _phone_parent) = phone_without_relay().await;
 
-    let invitation = host.invite(MINUTES).await;
-    // The link leads over the relay alone, but both are on this computer.
-    phone.pair(&by_relay_only(invitation.link())).await.unwrap();
+    let shown = host.create_code(MINUTES).await;
+    // The code leads over the relay alone, but both are on this computer.
+    phone.pair(&by_relay_only(shown.text())).await.unwrap();
 
     sees(
         &phone,
@@ -113,7 +113,7 @@ async fn a_host_reached_by_its_relay_alone_shows_as_relayed() {
     let (phone, _phone_parent) = phone_without_relay().await;
     let host = HandMadeHost::start(url, MINUTES).await;
 
-    phone.pair(&host.link()).await.unwrap();
+    phone.pair(&host.code()).await.unwrap();
 
     sees(
         &phone,
@@ -128,7 +128,7 @@ async fn a_host_whose_relay_is_gone_is_offline_within_15_seconds() {
     let (relay, url) = relay().await;
     let (phone, _phone_parent) = phone_without_relay().await;
     let host = HandMadeHost::start(url, MINUTES).await;
-    phone.pair(&host.link()).await.unwrap();
+    phone.pair(&host.code()).await.unwrap();
     sees(&phone, host.id(), online).await;
 
     // Nobody says goodbye.
@@ -240,8 +240,8 @@ async fn a_host_that_comes_back_is_online_again() {
     config.relays = RelayMode::custom([url]);
     let host = Host::start(config.clone()).await.unwrap();
     let (phone, _phone_parent) = phone_without_relay().await;
-    let invitation = host.invite(MINUTES).await;
-    phone.pair(&read(&invitation)).await.unwrap();
+    let shown = host.create_code(MINUTES).await;
+    phone.pair(&read(&shown)).await.unwrap();
     sees(&phone, host.id(), online).await;
 
     tokio::join!(
@@ -262,8 +262,8 @@ async fn a_revoked_device_is_told_and_is_online_again_once_it_has_paired_again()
     host.revoke(phone.id()).await.unwrap();
     sees(&phone, host.id(), |now| now == Presence::NotPaired).await;
 
-    let invitation = host.invite(MINUTES).await;
-    phone.pair(&read(&invitation)).await.unwrap();
+    let shown = host.create_code(MINUTES).await;
+    phone.pair(&read(&shown)).await.unwrap();
     sees(&phone, host.id(), online).await;
 }
 

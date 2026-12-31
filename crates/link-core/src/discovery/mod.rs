@@ -1,25 +1,14 @@
-//! Finding a host whose address isn't known.
-//!
-//! - One that this device has paired with, on the same network, by mDNS. The host announces itself under a name that only
-//!   who knows its identity can tell. What it says exactly is in `docs/reference/local-network.md`.
-//! - One that shows a short code, anywhere, by the discovery service. The host leaves word at a place that the code's first
-//!   digits name, as `docs/reference/short-code.md` says.
+//! Finding a paired host on the same network when its address isn't known, by mDNS. The host announces itself under a name
+//! that only who knows its identity can tell. What it says exactly is in `docs/reference/local-network.md`.
 
 mod announcement;
-mod place;
 mod search;
-mod service;
 
 use data_encoding::BASE32_NOPAD;
 use iroh::EndpointId;
 use mdns_sd::ServiceDaemon;
 
-pub(crate) use self::{
-    announcement::Announcement,
-    place::{Place, Word},
-    search::LocalSearch,
-    service::{Service, ServiceError},
-};
+pub(crate) use self::{announcement::Announcement, search::LocalSearch};
 
 /// What hosts are announced as, all of them alike.
 const SERVICE: &str = "_xshell-link._udp.local.";

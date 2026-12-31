@@ -1,21 +1,18 @@
 //! The device's side of the management protocol: what a client asks of the hosts it has joined.
 
-use std::{error::Error, time::Duration};
+use std::error::Error;
 
 use iroh::{
     EndpointId,
     endpoint::{Connection, SendStream},
 };
-use tokio::select;
-use tokio_util::sync::CancellationToken;
 
 use super::Client;
 use crate::{
     connection::{Lines, StreamError, say},
     control::DevicePresence,
-    manage::{self, Answer, Ask, Later, Refusal},
+    manage::{self, Answer, Ask, Refusal},
     name,
-    pairing::{CodeError, Invitation, News},
     roster::Device,
 };
 
@@ -39,9 +36,6 @@ pub enum ManageError {
         name::MAX
     )]
     InvalidName,
-    /// The host has no short code to give.
-    #[error("the host has no short code to give: {0}")]
-    NoCode(#[source] CodeError),
     /// The host couldn't do it, and its log says why.
     #[error("the host couldn't do it")]
     HostFailed,
@@ -63,7 +57,8 @@ pub struct HostDevice {
 /// A request that a host has been sent.
 struct Asked {
     connection: Connection,
-    send: SendStream,
+    /// Open until the answer has been read: its end tells a host so that this device takes itself off.
+    _send: SendStream,
     lines: Lines,
 }
 
@@ -84,33 +79,6 @@ impl Client {
             });
         }
         Ok(devices)
-    }
-
-    /// Has a joined host offer to pair one more device within `lifetime`, at most an hour; `with_code` gives the
-    /// invitation a [short code](Invitation::code) too, and it then lasts 10 minutes at most.
-    ///
-    /// The host holds the invitation, so it stays good when this device goes offline or drops it. What
-    /// [`paired`](Invitation::paired) and [`code_voided`](Invitation::code_voided) wait for is then no longer heard: they
-    /// end as if it had ended unused, and [`devices_of`](Self::devices_of) tells more.
-    pub async fn invite_to(
-        &self,
-        host: EndpointId,
-        lifetime: Duration,
-        with_code: bool,
-    ) -> Result<Invitation, ManageError> {
-        let ask = Ask::Invite {
-            seconds: lifetime.as_secs(),
-            code: with_code,
-        };
-        let mut asked = self.ask(host, &ask).await?;
-        let Some(Answer::Invited(offered)) = asked.next().await? else {
-            return Err(ManageError::NotUnderstood);
-        };
-        let cancelled = CancellationToken::new();
-        let end = cancelled.clone();
-        let (invitation, news) = Invitation::elsewhere(offered, move || end.cancel());
-        tokio::spawn(asked.follow(news, cancelled));
-        Ok(invitation)
     }
 
     /// Changes the name that a joined host shows a device by. Spaces around it are dropped.
@@ -154,7 +122,7 @@ impl Client {
         }
         Ok(Asked {
             connection,
-            send,
+            _send: send,
             lines: Lines::new(receive),
         })
     }
@@ -167,44 +135,6 @@ impl Asked {
             Ok(Some(Answer::Refused(refusal))) => Err(refusal.into()),
             Ok(answer) => Ok(answer),
             Err(error) => Err(broken(&self.connection, error)),
-        }
-    }
-
-    /// Hands on what the host says of an invitation, until it is over or the program has let go of it.
-    async fn follow(self, news: News, cancelled: CancellationToken) {
-        let Self {
-            connection: _connection,
-            mut send,
-            mut lines,
-        } = self;
-        let hear = async {
-            loop {
-                match lines.next().await {
-                    Ok(Some(Answer::CodeVoided)) => news.code_voided(),
-                    Ok(Some(Answer::Paired(device))) => {
-                        // One whose name can't be shown is on the list all the same.
-                        if let Ok(device) = showable(device) {
-                            news.paired(device);
-                        }
-                    }
-                    _ => return,
-                }
-            }
-        };
-        let talk = async {
-            select! {
-                biased;
-                () = cancelled.cancelled() => {
-                    // Fails only when the host is gone, and then `hear` ends too.
-                    let _ = say(&mut send, &Later::Cancel).await;
-                    news.unheard().await;
-                }
-                () = news.unheard() => {}
-            }
-        };
-        select! {
-            () = hear => {}
-            () = talk => {}
         }
     }
 }
@@ -232,12 +162,6 @@ impl From<Refusal> for ManageError {
             Refusal::NotAllowed => Self::NotAllowed,
             Refusal::UnknownDevice => Self::UnknownDevice,
             Refusal::InvalidName => Self::InvalidName,
-            Refusal::NoDiscovery => Self::NoCode(CodeError::NoDiscovery),
-            Refusal::NoRelay => Self::NoCode(CodeError::NoRelay),
-            Refusal::DiscoveryUnreachable => Self::NoCode(CodeError::DiscoveryUnreachable(
-                "the host's log says why".into(),
-            )),
-            Refusal::NoFreePlace => Self::NoCode(CodeError::NoFreePlace),
             Refusal::Failed => Self::HostFailed,
             Refusal::NotUnderstood => Self::NotUnderstood,
         }

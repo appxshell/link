@@ -21,7 +21,7 @@ export function HostList(props: HostListProps) {
   const leaving = signal<JoinedHost | null>(null);
   const status = (host: JoinedHost) =>
     host.presence.state === "notPaired"
-      ? `${presenceInWords(host.presence)}. ${t("hosts.join_with_new_link")}`
+      ? `${presenceInWords(host.presence)}. ${t("hosts.pair_again")}`
       : presenceInWords(host.presence);
   const forget = async () => {
     const host = leaving();

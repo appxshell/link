@@ -39,11 +39,10 @@ test("link-core reaches no NSH or ui.xshell crate, however deep", () => {
 });
 
 test("what deploy/ runs is at link's iroh minor version", () => {
-  const compose = (relay: string) =>
-    `  relay:\n    image: n0computer/iroh-relay:v${relay}\n  discovery:\n    image: n0computer/iroh-dns-server:v1.7.0\n`;
+  const compose = (relay: string) => `  relay:\n    image: n0computer/iroh-relay:v${relay}\n`;
   expect(checkDeployedIroh("1.7.2", compose("1.7.0"))).toEqual([]);
   expect(checkDeployedIroh("1.7.2", compose("1.6.4"))).toHaveLength(1);
-  expect(checkDeployedIroh("1.8.0", compose("1.7.0"))).toHaveLength(2);
+  expect(checkDeployedIroh("1.8.0", compose("1.7.0"))).toHaveLength(1);
   expect(checkDeployedIroh("1.7.0", "services:\n")).toHaveLength(1);
 });
 

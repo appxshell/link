@@ -52,3 +52,6 @@ programs a package of their own in place of `link-core` (decisions 14 and 16).
 
 [0022](0022-http-on-streams.md), of 2026-12-31, has apps exchange data by HTTP on link's streams, beside protocols of their
 own (decision 12). link still proxies nothing.
+
+[0023](0023-one-pairing-code.md), of 2026-12-31, leaves one way to pair, a code that is scanned or pasted in the app. It
+supersedes 0016, 0017 and 0019, and with them the short code of decision 17.

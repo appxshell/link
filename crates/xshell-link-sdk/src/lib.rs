@@ -13,9 +13,8 @@ pub use link_core::http;
 /// types would not match.
 pub use link_core::iroh;
 pub use link_core::{
-    Body, ChangeError, Changes, Client, ClientConfig, CodeError, ConnectError, Device,
-    DeviceConnection, DevicePresence, FindError, ForgetError, FoundHost, Host, HostConfig,
-    HostDevice, InvalidCode, InvalidLink, Invitation, JoinedHost, KeyStore, ManageError,
-    Management, ManagementRequest, NOT_PAIRED, PairError, PairingLink, Path, Platform, Presence,
-    ShortCode, StartError, StreamError,
+    Body, ChangeError, Changes, Client, ClientConfig, ConnectError, Device, DeviceConnection,
+    DevicePresence, ForgetError, Host, HostConfig, HostDevice, JoinedHost, KeyStore, ManageError,
+    Management, ManagementRequest, NOT_PAIRED, PairError, PairingCode, Path, Platform, Presence,
+    StartError, StreamError,
 };

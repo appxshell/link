@@ -22,8 +22,8 @@ async fn host_and_misled_phone(
     set(&mut config);
     let host = Host::start(config.clone()).await.unwrap();
     let (phone, phone_parent) = phone_without_relay().await;
-    let link = read(&host.invite(MINUTES).await);
-    phone.pair(&link).await.unwrap();
+    let code = read(&host.create_code(MINUTES).await);
+    phone.pair(&code).await.unwrap();
     phone.stop().await;
     drop(phone);
 

@@ -1,9 +1,6 @@
 //! link-core's errors as TSX gets them: an `Error` with a `code` to branch on. `docs/reference/link.md` lists the codes.
 
-use link_core::{
-    ChangeError, CodeError, FindError, ForgetError, InvalidCode, InvalidLink, ManageError,
-    PairError, StreamError,
-};
+use link_core::{ChangeError, ForgetError, ManageError, PairError, StreamError};
 use nsh_core::prelude::JsError;
 
 /// Why something failed, as a code.
@@ -12,41 +9,13 @@ pub(crate) trait Coded: std::fmt::Display {
     fn code(&self) -> &'static str;
 }
 
-impl Coded for InvalidLink {
-    fn code(&self) -> &'static str {
-        "ERR_LINK_INVALID_LINK"
-    }
-}
-
-impl Coded for InvalidCode {
-    fn code(&self) -> &'static str {
-        "ERR_LINK_INVALID_CODE"
-    }
-}
-
-impl Coded for FindError {
-    fn code(&self) -> &'static str {
-        match self {
-            Self::NoDiscovery => "ERR_LINK_NO_DISCOVERY",
-            Self::DiscoveryUnreachable(_) => "ERR_LINK_DISCOVERY_UNREACHABLE",
-            Self::NotFound => "ERR_LINK_CODE_NOT_FOUND",
-            Self::Wrong => "ERR_LINK_WRONG_CODE",
-            Self::Void => "ERR_LINK_CODE_VOID",
-            Self::Used => "ERR_LINK_USED",
-            Self::Expired => "ERR_LINK_EXPIRED",
-            Self::Unreachable(_) => "ERR_LINK_UNREACHABLE",
-            Self::NotUnderstood => "ERR_LINK_NOT_UNDERSTOOD",
-            _ => "ERR_LINK_FAILED",
-        }
-    }
-}
-
 impl Coded for PairError {
     fn code(&self) -> &'static str {
         match self {
+            Self::InvalidCode => "ERR_LINK_INVALID_CODE",
             Self::Used => "ERR_LINK_USED",
             Self::Expired => "ERR_LINK_EXPIRED",
-            Self::Unknown => "ERR_LINK_UNKNOWN_INVITATION",
+            Self::Unknown => "ERR_LINK_UNKNOWN_CODE",
             Self::Unreachable(_) => "ERR_LINK_UNREACHABLE",
             Self::HostFailed => "ERR_LINK_HOST_FAILED",
             Self::NotUnderstood => "ERR_LINK_NOT_UNDERSTOOD",
@@ -63,18 +32,6 @@ impl Coded for StreamError {
             Self::Unreachable(_) => "ERR_LINK_UNREACHABLE",
             Self::NotPaired => "ERR_LINK_NOT_PAIRED",
             Self::Interrupted(_) => "ERR_LINK_INTERRUPTED",
-            _ => "ERR_LINK_FAILED",
-        }
-    }
-}
-
-impl Coded for CodeError {
-    fn code(&self) -> &'static str {
-        match self {
-            Self::NoDiscovery => "ERR_LINK_NO_DISCOVERY",
-            Self::NoRelay => "ERR_LINK_NO_RELAY",
-            Self::DiscoveryUnreachable(_) => "ERR_LINK_DISCOVERY_UNREACHABLE",
-            Self::NoFreePlace => "ERR_LINK_NO_FREE_CODE",
             _ => "ERR_LINK_FAILED",
         }
     }
@@ -98,7 +55,6 @@ impl Coded for ManageError {
             Self::NotAllowed => "ERR_LINK_NOT_ALLOWED",
             Self::UnknownDevice => "ERR_LINK_UNKNOWN_DEVICE",
             Self::InvalidName => "ERR_LINK_INVALID_NAME",
-            Self::NoCode(error) => error.code(),
             Self::HostFailed => "ERR_LINK_HOST_FAILED",
             Self::NotUnderstood => "ERR_LINK_NOT_UNDERSTOOD",
             _ => "ERR_LINK_FAILED",
@@ -150,11 +106,6 @@ pub(crate) fn unknown_device(device: &str) -> JsError {
         "no device on the roster has the identity {device:?}"
     ))
     .with_code("ERR_LINK_UNKNOWN_DEVICE")
-}
-
-/// For a found host that the app has let go of.
-pub(crate) fn left() -> JsError {
-    JsError::Error("the app has left this host".to_owned()).with_code("ERR_LINK_ENDED")
 }
 
 /// For a request that the app has given up.

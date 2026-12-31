@@ -18,15 +18,15 @@ The sample host needs no screen and runs on Linux and in Docker.
 ## Out of scope
 
 - The connection UI (M1); the sample client has only what it needs to show the criteria
-- Discovery: mDNS and our own discovery service (M1), and pairing by short code, which needs it
+- Finding a host on the local network by mDNS (M1)
 - DSH Shell, or any other app
 - The browser, file transfer, staying connected in the background, push
 - A self-hosting guide
 
 ## Acceptance criteria
 
-- [ ] **A phone owner** starts the sample host in a terminal, scans its QR code with the phone's own camera, agrees to
-      join in the sample client, and **sees** the computer in the list, online. _(manual, iOS and Android)_
+- [ ] **A phone owner** starts the sample host in a terminal, scans its QR code in the
+      sample client, and **sees** the computer in the list, online. _(manual, iOS and Android)_
   - Example: the host is named "Home computer" → the list shows "Sample · Home computer, online"
 - [ ] **A phone owner** turns Wi-Fi off, sends a message over mobile data, and **sees** the host's answer. _(manual, iOS
       and Android; automated over a test relay)_
@@ -41,20 +41,16 @@ The sample host needs no screen and runs on Linux and in Docker.
   - Example: Ctrl-C → "offline" within a second; cable → "offline" within 15 seconds
 - [ ] **A server owner** runs the sample host in Docker with a volume for its state, recreates the container, and
       **sees** the paired phone connect without pairing again. _(automated on Linux)_
-- [ ] **A person with a used or expired QR code** scans it and **sees** that the invitation is no longer valid, and isn't
+- [ ] **A person with a used or expired QR code** scans it and **sees** that the code is no longer valid, and isn't
       added. _(automated)_
-  - Example: scanning the same code with a second phone → "This invitation has already been used"
+  - Example: scanning the same code with a second phone → "This code has already been used"
 - [ ] **A device owner** revokes the phone from another paired device, and the phone **sees** its connection end and
       can't reconnect. _(automated)_
 - [ ] **A stranger who knows the host's identity** connects without being on the roster, and **sees** the connection
       closed before any message is read. _(automated)_
-- [ ] **A computer owner** copies the link the sample host prints, pastes it into the sample client on another computer,
+- [ ] **A computer owner** copies the code the sample host prints, pastes it into the sample client on another computer,
       and **sees** the host in the list. _(automated)_
-  - Example: a server reached over SSH prints the link → pasted on a laptop → "Sample · Home server, online"
-- [ ] **A phone owner without the sample client** scans the QR code and **sees** a page that says which app to install.
-      _(manual, iOS and Android)_
-- [ ] **A person who opens a pairing link someone sent them** is asked before joining, declines, and **sees** no new host
-      in the list. _(automated)_
+  - Example: a server reached over SSH prints the code → pasted on a laptop → "Sample · Home server, online"
 - [ ] **A server owner** whose key file others can read starts the host and **sees** it refuse. _(automated)_
   - Example: mode 644 → "The key file can be read by other users. Set its mode to 600"
 
@@ -67,6 +63,9 @@ The sample host needs no screen and runs on Linux and in Docker.
 - How a phone scans the QR code: with its own camera, which opens the app through a web link
   ([0016](../decisions/0016-pairing-link.md)). Whether every Android camera does is measured in M0a; where one doesn't,
   the page brings the person on into the app.
+  2026-12-31: a host has one pairing code, scanned or pasted in the app
+  ([0023](../decisions/0023-one-pairing-code.md)). So the QR code is scanned in the sample client, and the criteria for a
+  phone without the app and for a link that someone sent are gone.
 
 ## Open questions
 

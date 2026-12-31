@@ -28,7 +28,6 @@ export const isRelay = (address: string) => /^https?:\/\//.test(address) && URL.
 export async function startHosting(address: string) {
   await LinkHost.start({
     name: DEVICE_NAME,
-    pairingPage: "https://link.xshell.app/pair",
     relays: address === "" ? [] : [address],
   });
   relayed.set(address);

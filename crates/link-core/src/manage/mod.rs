@@ -1,5 +1,4 @@
-//! The management protocol, `xshell/link/manage/1`: a paired device lists the devices of its host, invites another, renames
-//! and revokes. Who may, the host's [`Management`] says.
+//! The management protocol, `xshell/link/manage/1`: a paired device lists the devices of its host, renames and revokes. Who may, the host's [`Management`] says.
 //!
 //! The messages are in `docs/reference/manage.md`. One line of JSON each: a request on a stream of its own, and what the
 //! host says to it. The host's side is in `host/managing.rs`, the device's in `client/managing.rs`.
@@ -12,13 +11,12 @@ use serde::{Deserialize, Serialize};
 use crate::{
     connection::Path,
     control::DevicePresence,
-    pairing::{CodeError, Offered},
     roster::{ChangeError, Device},
 };
 
 pub(crate) const ALPN: &[u8] = b"xshell/link/manage/1";
 
-/// Which paired devices may manage a host: list its devices, invite, rename and revoke.
+/// Which paired devices may manage a host: list its devices, rename and revoke.
 #[derive(Clone, Default)]
 pub enum Management {
     /// All of them. A person can then revoke a lost phone from any other device, and whoever holds an unlocked one can
@@ -39,8 +37,6 @@ pub enum Management {
 pub enum ManagementRequest {
     /// See the list of them, and which are online.
     List,
-    /// Invite another.
-    Invite,
     /// Change the name that this one is shown by.
     Rename(EndpointId),
     /// Take this one off the list. It may be the one that asks.
@@ -72,7 +68,6 @@ impl fmt::Debug for Management {
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Ask {
     Devices,
-    Invite { seconds: u64, code: bool },
     Rename { device: EndpointId, name: String },
     Revoke { device: EndpointId },
 }
@@ -81,18 +76,10 @@ impl Ask {
     pub(crate) fn request(&self) -> ManagementRequest {
         match self {
             Self::Devices => ManagementRequest::List,
-            Self::Invite { .. } => ManagementRequest::Invite,
             Self::Rename { device, .. } => ManagementRequest::Rename(*device),
             Self::Revoke { device } => ManagementRequest::Revoke(*device),
         }
     }
-}
-
-/// What a device says after it has asked for an invitation.
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum Later {
-    Cancel,
 }
 
 /// A line of the host's.
@@ -103,10 +90,6 @@ pub(crate) enum Answer {
     Device(Listed),
     Renamed,
     Revoked(Device),
-    /// The invitation. What becomes of it follows, until the end of the stream says that it is over.
-    Invited(Offered),
-    CodeVoided,
-    Paired(Device),
     Refused(Refusal),
 }
 
@@ -156,10 +139,6 @@ pub(crate) enum Refusal {
     NotAllowed,
     UnknownDevice,
     InvalidName,
-    NoDiscovery,
-    NoRelay,
-    DiscoveryUnreachable,
-    NoFreePlace,
     /// The host couldn't, for a reason that its log has.
     Failed,
     /// The host doesn't know what was asked, or this device doesn't know the reason.
@@ -173,18 +152,6 @@ impl From<&ChangeError> for Refusal {
             ChangeError::UnknownDevice(_) => Self::UnknownDevice,
             ChangeError::InvalidName => Self::InvalidName,
             ChangeError::NotSaved(_) => Self::Failed,
-        }
-    }
-}
-
-impl From<&CodeError> for Refusal {
-    fn from(error: &CodeError) -> Self {
-        match error {
-            CodeError::NoDiscovery => Self::NoDiscovery,
-            CodeError::NoRelay => Self::NoRelay,
-            CodeError::DiscoveryUnreachable(_) => Self::DiscoveryUnreachable,
-            CodeError::NoFreePlace => Self::NoFreePlace,
-            CodeError::Network(_) => Self::Failed,
         }
     }
 }

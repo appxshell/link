@@ -42,63 +42,41 @@ of file ([format](../reference/client.md#hostsjson)).
 
 ## Pairing
 
-An invitation is made by the host, works once and expires after a few minutes, an hour at most. The host keeps it in
+There is one way to pair ([0023](../decisions/0023-one-pairing-code.md)): the host makes a **pairing code**, and the app
+on the other device reads it. A code works once and expires after a few minutes, an hour at most. The host keeps it in
 memory, so a restart ends it.
 
-Whatever form it takes, the device connects on `xshell/link/pair/1` and proves it holds the invitation; the host then
-writes the device into its roster and uses the invitation up.
+The code is a text that holds the host's address (relay URL and direct addresses) and a one-time secret. The exact text
+and messages are in the [reference](../reference/pairing.md). It is handed over in one of two ways, with the same text:
 
-**By pairing link.** An invitation is first of all a ticket: the host's address (relay URL and direct addresses) and a
-one-time secret. The host puts the ticket in a link to a page on the embedding app's own site, after the `#`:
+- **Scanned.** The host shows it as a QR code, and the person scans it from inside the app. link hands over text and asks
+  for no camera: how an app scans is its own.
+- **Copied.** Under the QR code the host shows the text, for a computer or any device without a camera.
 
-```
-https://<the app's site>/pair#<ticket>
-```
+The device then connects on `xshell/link/pair/1` and presents the secret; the host writes the device into its roster and
+uses the code up.
 
-The exact link, ticket and messages are in the [reference](../reference/pairing.md).
+What keeps it safe:
 
-One link serves two ways of handing it over ([0016](../decisions/0016-pairing-link.md)):
+- **Whoever sees the code first can use it.** It works once and for a few minutes, so a host shows one only when the
+  person asks, and the person shows it to nobody else.
+- **Pairing starts in the app, by the person's own act.** Anyone can make a code that leads to their own host, so an app
+  pairs only with what the person has just scanned or pasted there, never with a code that came from outside, such as in
+  a link that opened it. That act is the consent, and nothing asks again.
+- **No server takes part** but the relay, which sees neither the code nor what the two say.
 
-- **Scanned.** The QR code holds the link. The phone's own camera reads it and the system opens the app, because the
-  app's site names the app as its own (Universal Links on iOS, App Links on Android). link needs no camera permission.
-- **Pasted.** The host also gives the link as a line of text, for a computer or any device without a camera.
+**Without a screen.** A headless host prints the QR code and the text in its terminal. Everything after that (listing,
+renaming, revoking) happens in the interface of a device already paired ([0009](../decisions/0009-headless-pairing.md)).
 
-What makes it work and keeps it safe:
-
-- **The embedding app claims the link**: its site and path in `nsh.json` `"links"`, and two files on the site that name
-  the app and its signing identity. It tells link the page's address.
-- **The page is the fallback.** Where the app isn't installed, or the system opens the browser anyway, the page says
-  what to install and has a button that copies the link, to paste in the app. On Android another button opens the app by
-  its package name. Neither uses a scheme of the app's own, which another app could register too.
-- **The site never receives the ticket.** Browsers don't send what follows the `#`. Scripts on the page can read it, so
-  the page loads none from elsewhere and sends nothing.
-- **A link never pairs by itself.** Anyone can make one that leads to their own host, so the app asks the person before
-  it joins.
-- **An app without a site still pairs**: its hosts give the ticket alone, to paste. A client takes either.
-- Whoever sees the link first can use it. It works once and for a few minutes, so send it only to yourself.
-
-Whether an Android phone's camera opens the app directly is [to be measured](evidence.md#to-measure-in-m0a).
-
-**By short code.** Twelve digits to type where nothing can be scanned or pasted. The first four say where in the
-[discovery service](relay.md#discovery) the host left word of itself
-([0017](../decisions/0017-short-code-through-discovery.md)); the other eight are a secret that the two prove to each
-other with a PAKE, so listening in or guessing offline gains nothing, and three wrong tries void the code. How it works,
-and what it can't stop, is in [Short code](short-code.md). An app that sets no discovery service has none.
-
-**Without a screen.** A headless host prints the QR code and the link in its terminal, and a short code when asked.
-Everything after that (listing, renaming, revoking) happens in the interface of a device already paired
-([0009](../decisions/0009-headless-pairing.md)).
-
-**On the same computer.** When a desktop app starts its own host, the two exchange an invitation's secret at launch
-and nobody scans anything. From then on the desktop app is a client like any other.
+**On the same computer.** When a desktop app starts its own host, it hands the code over at launch and nobody scans
+anything. From then on the desktop app is a client like any other.
 
 ```mermaid
 sequenceDiagram
   participant D as Device (client)
   participant H as Host
-  H->>H: Make an invitation (one use, a few minutes)
-  H-->>D: Pairing link, scanned or pasted: address and one-time secret
-  D->>D: Ask the person whether to join
+  H->>H: Make a pairing code (one use, a few minutes)
+  H-->>D: The code, scanned or pasted in the app: address and one-time secret
   D->>H: Connect on xshell/link/pair/1
   D->>H: Present the secret, name and platform
   H->>H: Check it, add the device to the roster, use the secret up
@@ -108,7 +86,8 @@ sequenceDiagram
 
 ## Managing devices
 
-In the first version, every paired device may invite devices, rename them and revoke them. Requests travel over a
+In the first version, every paired device may list the host's devices, rename them and revoke them. A new device pairs at
+the host itself, where the code is shown. Requests travel over a
 protocol of their own, `xshell/link/manage/1`, and `link-core` carries them out, so an app writes nothing for them. Before each, `link-core` asks the
 host's management policy: every paired device, nobody, or whom the app's callback lets
 ([0011](../decisions/0011-any-paired-device-manages.md)). The messages are in [the reference](../reference/manage.md).

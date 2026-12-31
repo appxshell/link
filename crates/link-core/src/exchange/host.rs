@@ -19,7 +19,7 @@ use tower_service::Service;
 use tracing::{debug, warn};
 
 use super::{BoxError, body::Body};
-use crate::roster::Device;
+use crate::{connection::NOT_PAIRED, roster::Device};
 
 type Answer = Response<UnsyncBoxBody<Bytes, BoxError>>;
 type Answering = Pin<Box<dyn Future<Output = Answer> + Send>>;
@@ -77,8 +77,12 @@ impl Services {
         loop {
             select! {
                 stream = connection.accept_bi() => {
-                    // Revoked just now, or the connection has ended.
-                    let (Ok(stream), Some(device)) = (stream, device()) else { return };
+                    let Ok(stream) = stream else { return };
+                    let Some(device) = device() else {
+                        // Revoked just now.
+                        connection.close(NOT_PAIRED, b"not paired");
+                        return;
+                    };
                     answering.spawn(answer(stream, connection.clone(), device, self.current()));
                 }
                 // Lets go of those that are done.

@@ -1,25 +1,21 @@
-//! `Link`, as TSX sees it: starting as a client, pairing by link and by short code, joined hosts with their presence,
+//! `Link`, as TSX sees it: starting as a client, pairing by code, joined hosts with their presence,
 //! requests and streams. `src/http.ts` is the last of it: there requests get NSH's own `Request` and `Response`.
 //!
 //! link-core does the work on the runtime's threads. What is here turns TSX's values into its own and back, and keeps the
 //! app's one client.
 
-mod found_host;
-
 use std::{sync::Arc, time::SystemTime};
 
 use link_core::{
-    Changes, Client, ClientConfig, DevicePresence, InvalidCode, InvalidLink, KeyStore, PairingLink,
-    ShortCode,
+    Changes, Client, ClientConfig, DevicePresence, KeyStore,
     iroh::{EndpointId, RelayMode},
 };
 use nsh_core::prelude::*;
 
-pub use self::found_host::FoundHost;
 use crate::{
     exchange::{Exchange, RequestHead},
     failure::{failed, not_started, start_failed, unknown_host},
-    link_host::{self, Device, InvitationOptions, LinkInvitation},
+    link_host::{self, Device},
     role::{Role, Running, off_engine, relays, state_folder},
     stream::LinkStream,
 };
@@ -38,9 +34,6 @@ pub struct ClientOptions {
     pub name: String,
     /// Relays of the app's own for this device to be reached at (default: none). It reaches a host through the host's.
     pub relays: Option<Vec<String>>,
-    /// The web address of the discovery service, by which `Link.find` looks for a host with a short code (default: none).
-    /// It has to be the host's.
-    pub discovery: Option<String>,
 }
 
 /// The way data travels to a host.
@@ -142,7 +135,6 @@ impl Link {
             name: options.name,
             // Even an empty list, which leaves the hosts' relays usable; `Disabled` would not.
             relays: RelayMode::custom(relays(options.relays)?),
-            discovery: options.discovery,
         };
         let new = role()
             .start(Client::start(config))
@@ -172,33 +164,16 @@ impl Link {
         global()
     }
 
-    /// The identity of the host that a pairing link leads to. Throws when the text is no pairing link.
-    pub fn host_of(link: String) -> Result<String, JsError> {
-        Ok(read(&link)?.host_id().to_string())
-    }
-
-    /// Joins the host that made the link. Ask the person first: anyone can make a link that leads to their own host.
-    pub async fn pair(link: String) -> Result<JoinedHost, JsError> {
-        let link = read(&link)?;
+    /// Joins the host that made a pairing code: what the person scanned or pasted. Call it only for one that they put in
+    /// themselves, since anyone can make a code that leads to their own host.
+    pub async fn pair(code: String) -> Result<JoinedHost, JsError> {
         let client = client()?;
         let joining = Arc::clone(&client);
-        let host = off_engine(async move { joining.pair(&link).await })
+        let host = off_engine(async move { joining.pair(&code).await })
             .await
             .map_err(failed)?;
         show_hosts();
         Ok(JoinedHost::seen(&client, host))
-    }
-
-    /// Finds the host that shows a short code, and has both sides prove the code to each other. Nothing is joined yet: show the
-    /// person the host's name, then call its `join` or its `leave`. Each wrong code uses up one of the three tries that the
-    /// host's code has.
-    pub async fn find(code: String) -> Result<FoundHost, JsError> {
-        let code: ShortCode = code.parse().map_err(failed::<InvalidCode>)?;
-        let client = client()?;
-        off_engine(async move { client.find(&code).await })
-            .await
-            .map(FoundHost::new)
-            .map_err(failed)
     }
 
     /// The start of a request to a joined host, for `Link.fetch` in `src/http.ts`.
@@ -229,22 +204,6 @@ impl Link {
             .into_iter()
             .map(|seen| Device::new(seen.device, seen.presence))
             .collect())
-    }
-
-    /// Has a joined host offer to pair one more device. The host holds the invitation, so it stays good when this device
-    /// goes offline.
-    pub async fn invite_to(
-        host: String,
-        options: Option<InvitationOptions>,
-    ) -> Result<LinkInvitation, JsError> {
-        let client = client()?;
-        let host = identity(&host)?;
-        let options = options.unwrap_or_default();
-        let lifetime = options.lifetime()?;
-        off_engine(async move { client.invite_to(host, lifetime, options.with_code()).await })
-            .await
-            .map(LinkInvitation::new)
-            .map_err(failed)
     }
 
     /// Changes the name that a joined host shows a device by: 1 to 64 characters, none a control character.
@@ -311,10 +270,6 @@ fn keep_showing_hosts(mut changes: Changes) {
             }
         });
     });
-}
-
-fn read(link: &str) -> Result<PairingLink, JsError> {
-    link.parse().map_err(failed::<InvalidLink>)
 }
 
 fn identity(host: &str) -> Result<EndpointId, JsError> {
