@@ -3,7 +3,7 @@
 
 import { mount } from "nsh";
 import { Window } from "nsh/desktop";
-import { applyPreferences, windowProps } from "xshell-ui";
+import { applyPreferences } from "xshell-ui";
 
 import { start } from "./src/connection";
 import { Home } from "./src/Home";
@@ -11,8 +11,4 @@ import { Home } from "./src/Home";
 applyPreferences();
 void start();
 
-mount(() => (
-  <Window id="main" {...windowProps()}>
-    {Home}
-  </Window>
-));
+mount(() => <Window id="main">{Home}</Window>);

@@ -10,7 +10,7 @@
     "@types/bun": "^1.5.0"
   },
   "engines": {
-    "nsh": "v0.11.0"
+    "nsh": "v0.12.0"
   },
   "packageManager": "bun@1.5.0"
 }

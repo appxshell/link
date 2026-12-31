@@ -125,6 +125,23 @@ test("a second link waits until the first is done with, and a link opened twice 
   expect(paired).toEqual([ticket, LINK]);
 });
 
+test("what went wrong with one link isn't shown with the next", async () => {
+  const { app } = await sample({
+    pair: () => {
+      throw new Error("The first went wrong");
+    },
+  });
+  // Both open the app, so the same dialog asks twice.
+  await app.openWithUrl(LINK);
+  await app.press(`${QUESTION} >> role:button[Join]`);
+  await app.waitFor("The first went wrong");
+  await app.openWithUrl(LINK.replace("#", "?again#"));
+  await app.press(`${QUESTION} >> role:button[Close]`);
+  await app.waitFor(`${QUESTION} >> role:button[Not now]`);
+  expect(app.shows("The first went wrong")).toBe(false);
+  expect(app.enabled(`${QUESTION} >> role:button[Join]`)).toBe(true);
+});
+
 test("it speaks the person's language", async () => {
   const { app } = await sample({}, { locale: "zh-CN" });
   await app.type("label:配对链接或短码", LINK);

@@ -7,7 +7,7 @@
 link 不发推送通知。自己部署中继，换掉的只是连接用的中继，不影响应用自己的推送通知。
 
 > [!NOTE]
-> 这些步骤在一台 Linux 机器上走通过，当时用测试用的证书机构代替了 Let's Encrypt。还没有人在公网服务器上照着做过。发现服务当时用的是现成的证书文件：它只认 Let's Encrypt，自动申请证书这一步没法试。
+> 这些步骤在一台 Linux 机器上走通过，当时用测试用的证书机构代替了 Let's Encrypt。中继的步骤后来在公网服务器上也走通了，证书来自 Let's Encrypt；[443 端口被占用时](#443-端口被占用时)的做法同样走通过，用的是 Caddy 的证书。发现服务当时用的是现成的证书文件：它只认 Let's Encrypt，自动申请证书这一步没法试。
 
 ## 需要什么
 
@@ -155,7 +155,28 @@ manual_cert_path = "/letsencrypt/live/relay.example.com/fullchain.pem"
 manual_key_path = "/letsencrypt/live/relay.example.com/privkey.pem"
 ```
 
-这里写的是 Certbot 的路径。要让中继读得到，在 `compose.yaml` 中继的 `volumes` 下面加一行 `- /etc/letsencrypt:/letsencrypt:ro`。证书必须由公共证书机构签发，link 不接受别的。中继每天重新读一次证书。端口改为开放 TCP 8443，不用开 443；应用里填 `https://relay.example.com:8443`。有些办公网只放行常用端口，会拦住它，所以最好还是找一台 443 空着的服务器。
+这里写的是 Certbot 的路径。要让中继读得到，在 `compose.yaml` 旁边新建一个自己的 `compose.override.yaml`，更新时不会动到它：
+
+```yaml
+services:
+  relay:
+    volumes:
+      - /etc/letsencrypt:/letsencrypt:ro
+```
+
+如果占用 443 端口的是 Caddy，它已经为配置里的每个域名申请了证书。这些证书只有 Caddy 自己的用户能读，所以中继要用这个用户运行：把 `987:989` 换成 `id caddy` 显示的数字。
+
+```yaml
+services:
+  relay:
+    user: "987:989"
+    volumes:
+      - /var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory/relay.example.com:/caddy:ro
+```
+
+这时 `relay.toml` 里的路径是 `/caddy/relay.example.com.crt` 和 `/caddy/relay.example.com.key`。
+
+证书必须由公共证书机构签发，link 不接受别的。中继每天重新读一次证书。端口改为开放 TCP 8443，不用开 443；应用里填 `https://relay.example.com:8443`。有些办公网只放行常用端口，会拦住它，所以最好还是找一台 443 空着的服务器。
 
 ## 为什么这样配置
 

@@ -6,7 +6,7 @@
 
 ## 运行
 
-需要 [NSH](https://nsh.dev) 0.11 和 Rust。在仓库根目录执行：
+需要 [NSH](https://nsh.dev) 0.12 和 Rust。在仓库根目录执行：
 
 ```sh
 nsh run examples/client

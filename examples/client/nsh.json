@@ -3,7 +3,7 @@
   "id": "app.xshell.link-sample",
   "version": "0.0.0",
   "build": 1,
-  "nsh": ">=0.11.0",
+  "nsh": ">=0.12.0",
   "appearance": "system",
   "theme": "theme.json",
   "locales": ["zh-CN", "zh-TW"],
@@ -11,6 +11,6 @@
   "window": { "title": "link.xshell Sample Client", "defaultSize": { "width": 480, "height": 720 } },
   "dependencies": {
     "xshell-link": { "path": "../.." },
-    "xshell-ui": { "github": "appxshell/ui", "rev": "465567e9e14f999d03501c32cba4f28b52a3230d" }
+    "xshell-ui": { "github": "appxshell/ui", "rev": "2c6a9d47aca647352f277066089f205e0c67be43" }
   }
 }

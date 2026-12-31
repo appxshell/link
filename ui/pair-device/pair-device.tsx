@@ -2,7 +2,7 @@
 
 import { cleanup, platform, signal, View } from "nsh";
 import { type JoinedHost, Link } from "xshell-link";
-import { Button, Field, TextField } from "xshell-ui";
+import { Button, Field, FieldDescription, FieldError, FieldLabel, Input } from "xshell-ui";
 
 import { type By, failureInWords, words } from "../words";
 import { askToJoin, askToJoinFound, JoinQuestion } from "./question";
@@ -65,13 +65,10 @@ export function PairDevice(props: PairDeviceProps) {
   };
   return (
     <View class={props.class} testID={props.testID}>
-      <Field
-        label={props.code ? words().linkOrCode.label : words().link.label}
-        description={description()}
-        error={failure()}
-      >
+      <Field>
+        <FieldLabel>{props.code ? words().linkOrCode.label : words().link.label}</FieldLabel>
         <View class="flex-row items-center gap-2">
-          <TextField
+          <Input
             class="flex-1"
             value={entered()}
             clearable
@@ -94,6 +91,8 @@ export function PairDevice(props: PairDeviceProps) {
             onPress={submit}
           />
         </View>
+        <FieldDescription>{description()}</FieldDescription>
+        <FieldError>{failure()}</FieldError>
       </Field>
       <JoinQuestion
         asker={asker}

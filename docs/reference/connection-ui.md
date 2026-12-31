@@ -115,4 +115,5 @@ The [sample client](../../examples/client/README.md) is a whole app around them.
 ## Testing an app that uses it
 
 As for [an app that uses `Link`](link.md#testing-an-app-that-uses-it). The questions are ui.xshell's dialogs, not the
-system's: a test finds them by `id:join-question` and `id:forget-question` and presses their buttons.
+system's: a test finds them by `id:join-question` and `id:forget-question` and presses their buttons. What went wrong is in
+`id:join-question-error` and `id:forget-question-error`.

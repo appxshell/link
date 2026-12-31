@@ -6,7 +6,7 @@
 
 App X Shell 应用之间的设备直连，基于 [iroh](https://github.com/n0-computer/iroh)：直连优先，中继兜底，中继可以自己部署。link 不是一个应用，而是嵌进应用里的包。站点 link.xshell.app。
 
-代码刚起步：设备已经能用一次性链接和宿主配对，再直连或经中继发送请求。Rust 程序可以当宿主或接入端，NSH 应用可以当接入端（[接口参考，英文](docs/reference/README.md)）。有一个在终端里运行的[示例宿主](examples/host/README.zh.md)和一个[示例接入端](examples/client/README.zh.md)；目前只在一台电脑上跑通过，还没有在真实的手机和网络上测过。设计已经定下，写在[设计文档](#设计文档)里。
+代码刚起步：设备已经能用一次性链接和宿主配对，再直连或经中继发送请求。Rust 程序可以当宿主或接入端，NSH 应用可以当接入端（[接口参考，英文](docs/reference/README.md)）。有一个在终端里运行的[示例宿主](examples/host/README.zh.md)和一个[示例接入端](examples/client/README.zh.md)；在电脑上试过，也经公网服务器上的中继试过，还没有在手机上测过。设计已经定下，写在[设计文档](#设计文档)里。
 
 ## 工作方式
 
@@ -17,10 +17,12 @@ App X Shell 应用之间的设备直连，基于 [iroh](https://github.com/n0-co
 - **跑应用自己的协议**：各个应用在 link 的流上跑自己的协议，一次请求和响应，或者长期的双向流。每条流都带着对端设备的身份，由宿主决定这台设备能做什么。link 不代理 HTTP。
 - **直连优先，中继兜底**：设备先经中继连上，再由 iroh 尝试打洞直连；直连成功后流量不再经过中继。
 - **端到端加密**：连接是两台设备之间的 QUIC + TLS 1.3。中继只转发密文，能看到 IP 地址、设备身份、连接时间和流量大小，看不到内容。
-- **可以自建**：我们会在新加坡运行公共中继 Link Relay，因为用户主要在新加坡和东南亚。任何 iroh 中继都能用，改一项配置就能换成[你自己的](deploy/README.zh.md)。不带遥测，也不依赖我们的中继。
+- **可以自建**：我们会在新加坡运行公共中继 Link Relay（目前只有一台供开发用的），因为用户主要在新加坡和东南亚。任何 iroh 中继都能用，改一项配置就能换成[你自己的](deploy/README.zh.md)。不带遥测，也不依赖我们的中继。
 - **不负责推送**：link 不发推送通知，推送由各应用自己做。自己部署 Link Relay 不影响应用自己的推送。
 
 ## 包含什么
+
+每一部分给谁用、做到哪一步，见[架构（英文）](docs/ARCHITECTURE.md#what-link-delivers)。
 
 - `link-core`（`crates/link-core`）：Rust crate，包含身份、可信设备名单、配对、在线状态，以及宿主和接入端两种角色。不依赖 NSH，Rust 服务端可以直接用，在无界面 Linux 和 Docker 里也能跑。
 - `xshell-link`（仓库根目录）：Rust nshm，给 NSH 应用提供 TSX 接口（`nsh add github:appxshell/link`），以及用 ui.xshell 搭的连接管理界面。

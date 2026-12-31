@@ -2,9 +2,9 @@
 // their own host, and whoever typed a short code sees whose it is. The same dialog then waits for the host, and says why it
 // didn't work.
 
-import { cleanup, signal } from "nsh";
+import { cleanup, computed, signal } from "nsh";
 import { type FoundHost, type JoinedHost, Link } from "xshell-link";
-import { Button, Dialog, Text } from "xshell-ui";
+import { AlertDialog } from "xshell-ui";
 
 import { type By, codeOf, failureInWords, words } from "../words";
 
@@ -62,10 +62,14 @@ export function askToJoinFound(found: FoundHost, asker: symbol): void {
 export function JoinQuestion(props: { asker: symbol; onJoined?: ((host: JoinedHost) => void) | undefined }) {
   const failure = signal<unknown>(null);
   const joining = signal(false);
+  // Closes the dialog between two questions, or the second would open with what went wrong with the first.
+  const between = signal(false);
   const shown = () => {
     const first = questions()[0];
-    return first?.asker === props.asker ? first : undefined;
+    return first?.asker === props.asker && !between() ? first : undefined;
   };
+  // On its own, so that a question that joins the queue doesn't look to the dialog like one that is opened anew.
+  const open = computed(() => shown() !== undefined);
   // The question stays as it was asked: while it joins, and while the dialog closes, the host is on the list already.
   let asked = { title: words().joinThis, by: "link" as By };
   const wording = () => {
@@ -73,30 +77,30 @@ export function JoinQuestion(props: { asker: symbol; onJoined?: ((host: JoinedHo
     if (question && !joining()) asked = { title: question.title(), by: question.by };
     return asked;
   };
-  const next = () => {
-    failure.set(null);
-    questions()[0]?.leave?.();
-    questions.update((all) => all.slice(1));
-  };
-  const end = () => {
-    if (!joining()) next();
-  };
+  let host: JoinedHost | undefined;
   const join = async () => {
     const question = shown();
-    if (!question || joining()) return;
+    if (!question) return;
     joining.set(true);
     failure.set(null);
-    let host: JoinedHost;
     try {
       host = await question.join();
     } catch (error) {
       joining.set(false);
       failure.set(error);
-      return;
+      throw new Error(failureInWords(error, question.by), { cause: error });
     }
-    next();
+  };
+  const next = () => {
+    const done = host;
+    host = undefined;
+    between.set(true);
+    questions()[0]?.leave?.();
+    questions.update((all) => all.slice(1));
+    failure.set(null);
     joining.set(false);
-    props.onJoined?.(host);
+    setTimeout(() => between.set(false));
+    if (done) props.onJoined?.(done);
   };
   const { asker } = props;
   cleanup(() => {
@@ -107,31 +111,17 @@ export function JoinQuestion(props: { asker: symbol; onJoined?: ((host: JoinedHo
   const failed = () => failure() !== null;
   const mayTryAgain = () => !failed() || WORTH_ANOTHER_TRY[wording().by].has(codeOf(failure()));
   return (
-    <Dialog
-      role="alertdialog"
+    // The declining button has the focus, so a key that was meant for something else joins nothing.
+    <AlertDialog
       testID="join-question"
-      open={shown() !== undefined}
-      closeOnEscape={!joining()}
-      onOpenChange={({ open }) => {
-        if (!open) end();
-      }}
+      open={open()}
+      onOpenChange={next}
       title={wording().title}
       description={wording().by === "code" ? words().showsThisCode : words().joinOnlyIfTrusted}
-      footer={
-        // The first has the focus, so a key that was meant for something else joins nothing.
-        <>
-          <Button label={failed() ? words().close : words().notNow} disabled={joining()} onPress={end} />
-          <If when={mayTryAgain()}>
-            <Button variant="primary" label={failed() ? words().tryAgain : words().join} onPress={join} />
-          </If>
-        </>
-      }
-    >
-      <If when={failed()}>
-        <Text tone="destructive" testID="join-failure">
-          {failureInWords(failure(), wording().by)}
-        </Text>
-      </If>
-    </Dialog>
+      confirmLabel={failed() && mayTryAgain() ? words().tryAgain : words().join}
+      cancelLabel={failed() ? words().close : words().notNow}
+      confirmDisabled={!mayTryAgain()}
+      onConfirm={join}
+    />
   );
 }

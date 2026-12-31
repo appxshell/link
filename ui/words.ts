@@ -1,8 +1,8 @@
 // What the connection UI says, in the languages ui.xshell's own words come in. Read inside a binding, `words()` follows
 // the person's language.
 
+import { locale } from "nsh";
 import type { HostPresence } from "xshell-link";
-import { activeLocale } from "xshell-ui";
 
 /** How the person says which host to join. */
 export type By = "link" | "code";
@@ -203,9 +203,9 @@ const TRADITIONAL: Words = {
 
 /** The words in the person's language; English where there are none. */
 export function words(): Words {
-  const locale = activeLocale();
-  if (!/^zh\b/i.test(locale)) return ENGLISH;
-  return /\b(hant|tw|hk|mo)\b/i.test(locale) ? TRADITIONAL : SIMPLIFIED;
+  const language = locale();
+  if (!/^zh\b/i.test(language)) return ENGLISH;
+  return /\b(hant|tw|hk|mo)\b/i.test(language) ? TRADITIONAL : SIMPLIFIED;
 }
 
 /** A host's presence, for a person to read. */
