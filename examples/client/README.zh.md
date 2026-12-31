@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-用 `xshell-link` 写的最小 NSH 应用：用配对链接加入电脑，记住它们，显示哪些在线、走直连还是中继，给它们发消息，还能让它们在一条一直开着的流上数数。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始写自己的应用。画面上和配对有关的部分，都是 link 的[连接界面（英文）](../../docs/reference/connection-ui.md)。
+用 `xshell-link` 写的最小 NSH 应用：用配对链接或短码加入电脑，记住它们，显示哪些在线、走直连还是中继，给它们发消息，还能让它们在一条一直开着的流上数数。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始写自己的应用。画面上和配对有关的部分，都是 link 的[连接界面（英文）](../../docs/reference/connection-ui.md)。
 
 ## 运行
 
@@ -15,6 +15,10 @@ nsh run examples/client
 在同一台或另一台电脑上启动示例宿主，把它显示的链接粘贴进来，按**加入**并确认，然后发一条消息：回答是同样的文本，后面加上宿主的名字。按**数数**，宿主每秒发来一个数，直到你按停；这期间发消息照样马上得到回答。
 
 在手机上运行：`nsh run examples/client --target ios` 或 `--target android`。要从别处连到宿主，给**宿主**配一个中继就行，应用从链接里得到它。
+
+## 用短码加入
+
+输入框也接受 12 位数字的[短码（英文）](../../docs/design/short-code.md)。应用在 `src/connection.ts` 里 `DISCOVERY` 指定的发现服务上查找电脑，现在写的是 `https://dns.link.xshell.app`，**还没上线**：上线之前查不了短码，链接照常可用。想试短码，就自己运行一个发现服务，把地址改成它的，再用 `--code`、`--relay` 和同样的 `--discovery` 启动示例宿主。
 
 ## 点链接打开应用
 

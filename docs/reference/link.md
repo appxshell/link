@@ -4,13 +4,12 @@
 
 ## Usage
 
-For the app on a person's other device, written with NSH: it joins hosts with a pairing link, remembers them, shows
-which are online and by which path, and sends them requests
-and keeps streams open to them. The app is on one of five systems (Android, iOS, Linux, macOS, Windows); the browser isn't one of them.
+For the app on a person's other device, written with NSH: it joins hosts with a pairing link or a short code, remembers
+them, shows which are online and by which path, and sends them requests and keeps streams open to them. The app is on
+one of five systems (Android, iOS, Linux, macOS, Windows); the browser isn't one of them.
 
-Search terms: xshell-link, nshm, join, pair, scan, paste a link, open the app from a link, request, stream, streaming answer, joined
-hosts, forget
-a host, online, offline, presence, latency, direct, relayed.
+Search terms: xshell-link, nshm, join, pair, scan, paste a link, type a short code, open the app from a link, request,
+stream, streaming answer, joined hosts, forget a host, online, offline, presence, latency, direct, relayed.
 
 ## When not to use
 
@@ -23,25 +22,37 @@ a host, online, offline, presence, latency, direct, relayed.
 
 ### Functions
 
-| Name                                    | Type                              | Description                                                                                                                                                                                                                         |
-| --------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Link.start(options)`                   | `Promise<void>`                   | Starts this device as a client. On the first start it makes the device's key. When it is already running, or starting, that one goes on and `options` aren't looked at, so an app can call it at module level                       |
-| `Link.hosts()`                          | `Promise<Accessor<JoinedHost[]>>` | The hosts this device has joined, the first joined at the front, each with its presence: an accessor that follows every change. Empty until `start` has resolved. Get it once and share it                                          |
-| `Link.hostOf(link)`                     | `string`                          | The identity of the host a pairing link leads to, at once and without asking anyone: to check what a person pasted, and to tell a host already joined. Throws when it is no pairing link                                            |
-| `Link.pair(link)`                       | `Promise<JoinedHost>`             | Joins the host that made the link. Ask the person before calling it: anyone can make a link that leads to their own host. Calling it again with the same link is safe when the first answer was lost                                |
-| `Link.request(host, protocol, message)` | `Promise<Uint8Array>`             | Sends `message`, a `Uint8Array`, to the joined host with the identity `host` on one of the app's protocols, such as `"xshell/my-app/1"`, and resolves with the whole answer, up to 16 MiB. It waits as long as the connection lasts |
-| `Link.open(host, protocol)`             | `Promise<LinkStream>`             | Opens a two-way stream to a joined host, for an answer that comes bit by bit, or one over 16 MiB. The host hears of it with the first bytes that are sent, so the app speaks first                                                  |
-| `Link.forget(host)`                     | `Promise<JoinedHost>`             | Takes a host off the list. The host keeps this device on its roster until someone revokes it there                                                                                                                                  |
+| Name                                    | Type                              | Description                                                                                                                                                                                                                                                                                                              |
+| --------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Link.start(options)`                   | `Promise<void>`                   | Starts this device as a client. On the first start it makes the device's key. When it is already running, or starting, that one goes on and `options` aren't looked at, so an app can call it at module level                                                                                                            |
+| `Link.hosts()`                          | `Promise<Accessor<JoinedHost[]>>` | The hosts this device has joined, the first joined at the front, each with its presence: an accessor that follows every change. Empty until `start` has resolved. Get it once and share it                                                                                                                               |
+| `Link.hostOf(link)`                     | `string`                          | The identity of the host a pairing link leads to, at once and without asking anyone: to check what a person pasted, and to tell a host already joined. Throws when it is no pairing link                                                                                                                                 |
+| `Link.pair(link)`                       | `Promise<JoinedHost>`             | Joins the host that made the link. Ask the person before calling it: anyone can make a link that leads to their own host. Calling it again with the same link is safe when the first answer was lost                                                                                                                     |
+| `Link.find(code)`                       | `Promise<FoundHost>`              | Finds the host that shows a [short code](short-code.md), such as `"4821 5932 0718"`; spaces and hyphens don't matter. Both sides prove the code to each other, and nothing is joined yet: show the person the host's name first. Needs `discovery`. A wrong code uses up one of the three tries that the host's code has |
+| `Link.request(host, protocol, message)` | `Promise<Uint8Array>`             | Sends `message`, a `Uint8Array`, to the joined host with the identity `host` on one of the app's protocols, such as `"xshell/my-app/1"`, and resolves with the whole answer, up to 16 MiB. It waits as long as the connection lasts                                                                                      |
+| `Link.open(host, protocol)`             | `Promise<LinkStream>`             | Opens a two-way stream to a joined host, for an answer that comes bit by bit, or one over 16 MiB. The host hears of it with the first bytes that are sent, so the app speaks first                                                                                                                                       |
+| `Link.forget(host)`                     | `Promise<JoinedHost>`             | Takes a host off the list. The host keeps this device on its roster until someone revokes it there                                                                                                                                                                                                                       |
 
 A pairing link is taken as [`PairingLink`](client.md#pairinglink) reads it: the ticket alone will do, and spaces and
 line breaks in it are dropped.
 
 ### `ClientOptions`
 
-| Field    | Type       | Default  | Description                                                                                                                                                                            |
-| -------- | ---------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`   | `string`   | required | What hosts show this device as, such as "Aning's phone". 1 to 64 characters, none a control character                                                                                  |
-| `relays` | `string[]` | `[]`     | Relays of the app's own, as `https` addresses, for this device to be reached at. Without any it still reaches a host through the host's relay, whose address comes in the pairing link |
+| Field       | Type       | Default  | Description                                                                                                                                                                                                                                 |
+| ----------- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`      | `string`   | required | What hosts show this device as, such as "Aning's phone". 1 to 64 characters, none a control character                                                                                                                                       |
+| `relays`    | `string[]` | `[]`     | Relays of the app's own, as `https` addresses, for this device to be reached at. Without any it still reaches a host through the host's relay, whose address comes in the pairing link                                                      |
+| `discovery` | `string`   | none     | The web address of the discovery service, such as `"https://dns.example.com"`, by which `Link.find` looks for a host. It has to be [the host's](host.md#hostconfig). The service sees this device's IP address whenever a code is looked up |
+
+### `FoundHost`
+
+The host that shows a short code, which it has proved, so its name can be trusted to be that host's.
+
+| Name      | Type                  | Description                                                                                                                                                                           |
+| --------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`    | `string`              | Shown to people. The host chose it                                                                                                                                                    |
+| `join()`  | `Promise<JoinedHost>` | Joins the host, on the person's yes and while the code lasts. After `ERR_LINK_HOST_FAILED` and `ERR_LINK_NOT_SAVED` it can be called again; after another failure find the host again |
+| `leave()` | `void`                | Lets go of the host, on the person's no. The code stays good for another try                                                                                                          |
 
 ### `JoinedHost`
 
@@ -85,24 +96,30 @@ protocol share a connection, and none waits for another.
 Every failure is an `Error` with a `code`. Branch on the code; the message is English, for logs, and may change. That of
 `ERR_LINK_START` is a sentence for the person, with the path in it.
 
-| `code`                        | From                                        | When                                                                                                                                                                        |
-| ----------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ERR_LINK_START`              | `start`                                     | The client can't start: a [`StartError`](host.md#starterror), a relay that is no address, or an NSH app with no data folder. After it `start` can be called again           |
-| `ERR_LINK_NOT_STARTED`        | `pair`, `request`, `open`, `forget`         | `start` hasn't resolved yet                                                                                                                                                 |
-| `ERR_LINK_INVALID_LINK`       | `hostOf`, `pair`                            | The text is no pairing link, or comes from a newer version                                                                                                                  |
-| `ERR_LINK_USED`               | `pair`                                      | Another device has paired with this link, or this one has and was revoked since                                                                                             |
-| `ERR_LINK_EXPIRED`            | `pair`                                      | The link wasn't used in time                                                                                                                                                |
-| `ERR_LINK_UNKNOWN_INVITATION` | `pair`                                      | The host doesn't know this invitation: it was cancelled, or the host has restarted since                                                                                    |
-| `ERR_LINK_HOST_FAILED`        | `pair`                                      | The host couldn't save the pairing. The link still works                                                                                                                    |
-| `ERR_LINK_NOT_UNDERSTOOD`     | `pair`                                      | The host's answer makes no sense to this version                                                                                                                            |
-| `ERR_LINK_UNREACHABLE`        | `pair`, `request`, `open`                   | The host didn't answer in time: 30 seconds to pair, 20 to connect for a request or a stream. A request's message wasn't sent. Also when the host doesn't speak the protocol |
-| `ERR_LINK_UNKNOWN_HOST`       | `request`, `open`, `forget`                 | No joined host has this identity                                                                                                                                            |
-| `ERR_LINK_NOT_PAIRED`         | `request`, and a stream's `send` and `read` | The host doesn't trust this device any more. It has to pair again                                                                                                           |
-| `ERR_LINK_INTERRUPTED`        | `request`, and a stream's `send` and `read` | The connection ended before the whole answer arrived, or the host gave the stream up. The host may have acted on what was sent                                              |
-| `ERR_LINK_ENDED`              | a stream's `send`                           | The app has called `finish` or `close` on it                                                                                                                                |
-| `ERR_LINK_ANSWER_TOO_LONG`    | `request`                                   | The answer is over 16 MiB                                                                                                                                                   |
-| `ERR_LINK_NOT_SAVED`          | `pair`, `forget`                            | The list of joined hosts couldn't be written. After `pair` the host does trust this device: pair again with the same link                                                   |
-| `ERR_LINK_FAILED`             | any                                         | Anything a later version adds before it has a code of its own                                                                                                               |
+| `code`                           | From                                                | When                                                                                                                                                                                      |
+| -------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ERR_LINK_START`                 | `start`                                             | The client can't start: a [`StartError`](host.md#starterror), a relay that is no address, or an NSH app with no data folder. After it `start` can be called again                         |
+| `ERR_LINK_NOT_STARTED`           | `pair`, `find`, `join`, `request`, `open`, `forget` | `start` hasn't resolved yet                                                                                                                                                               |
+| `ERR_LINK_INVALID_LINK`          | `hostOf`, `pair`                                    | The text is no pairing link, or comes from a newer version                                                                                                                                |
+| `ERR_LINK_INVALID_CODE`          | `find`                                              | The text isn't twelve digits                                                                                                                                                              |
+| `ERR_LINK_NO_DISCOVERY`          | `find`                                              | `start` was given no `discovery`                                                                                                                                                          |
+| `ERR_LINK_DISCOVERY_UNREACHABLE` | `find`                                              | The discovery service didn't answer within 10 seconds, or not as one does                                                                                                                 |
+| `ERR_LINK_CODE_NOT_FOUND`        | `find`                                              | No host shows a code that begins like this one, or this device's clock is off by an hour or more                                                                                          |
+| `ERR_LINK_WRONG_CODE`            | `find`                                              | A host shows a code that begins like this one and ends differently                                                                                                                        |
+| `ERR_LINK_CODE_VOID`             | `find`, `join`                                      | Wrong codes were tried three times, by whomever                                                                                                                                           |
+| `ERR_LINK_USED`                  | `pair`, `find`, `join`                              | Another device has paired with this link or code, or this one has and was revoked since                                                                                                   |
+| `ERR_LINK_EXPIRED`               | `pair`, `find`, `join`                              | The link or the code wasn't used in time, or a code was cancelled                                                                                                                         |
+| `ERR_LINK_UNKNOWN_INVITATION`    | `pair`                                              | The host doesn't know this invitation: it was cancelled, or the host has restarted since                                                                                                  |
+| `ERR_LINK_HOST_FAILED`           | `pair`, `join`                                      | The host couldn't save the pairing. The link or the code still works                                                                                                                      |
+| `ERR_LINK_NOT_UNDERSTOOD`        | `pair`, `find`, `join`                              | The host's answer makes no sense to this version                                                                                                                                          |
+| `ERR_LINK_UNREACHABLE`           | `pair`, `find`, `join`, `request`, `open`           | The host didn't answer in time: 30 seconds to pair or to find it, 20 to connect for a request or a stream. A request's message wasn't sent. Also when the host doesn't speak the protocol |
+| `ERR_LINK_UNKNOWN_HOST`          | `request`, `open`, `forget`                         | No joined host has this identity                                                                                                                                                          |
+| `ERR_LINK_NOT_PAIRED`            | `request`, and a stream's `send` and `read`         | The host doesn't trust this device any more. It has to pair again                                                                                                                         |
+| `ERR_LINK_INTERRUPTED`           | `request`, and a stream's `send` and `read`         | The connection ended before the whole answer arrived, or the host gave the stream up. The host may have acted on what was sent                                                            |
+| `ERR_LINK_ENDED`                 | a stream's `send`, `join`                           | The app has called `finish` or `close` on the stream, or `leave` on the found host                                                                                                        |
+| `ERR_LINK_ANSWER_TOO_LONG`       | `request`                                           | The answer is over 16 MiB                                                                                                                                                                 |
+| `ERR_LINK_NOT_SAVED`             | `pair`, `join`, `forget`                            | The list of joined hosts couldn't be written. After `pair` and `join` the host does trust this device: call it again                                                                      |
+| `ERR_LINK_FAILED`                | any                                                 | Anything a later version adds before it has a code of its own                                                                                                                             |
 
 ## Examples
 
@@ -147,6 +164,28 @@ UrlScheme.on("open", async ({ url }) => {
   });
   if (action === "join") await Link.pair(url);
 });
+```
+
+Join with a short code the person typed, once they have seen whose it is:
+
+```tsx
+import { AlertDialog } from "nsh/base";
+import { Link } from "xshell-link";
+
+await Link.start({ name: "Aning's phone", discovery: "https://dns.example.com" });
+
+export async function joinByCode(code: string) {
+  const found = await Link.find(code);
+  const { action } = await AlertDialog.show({
+    title: `Join ${found.name}?`,
+    actions: [
+      { id: "cancel", label: "Not now", role: "cancel" },
+      { id: "join", label: "Join" },
+    ],
+  });
+  if (action === "join") await found.join();
+  else found.leave();
+}
 ```
 
 Read an answer as it is being written, and let the person stop it. `cleanup` ends it with the component:
@@ -198,12 +237,14 @@ the app's data can read the key.
 
 NSH's `capabilities.network` doesn't cover link, which opens its own sockets. The package brings what the systems ask
 for: the sentence iOS and macOS show before an app may talk to devices on the same network
-(`NSLocalNetworkUsageDescription`). The same yes lets the app [find a host on the local
-network](local-network.md); it needs neither Apple's multicast entitlement nor a Bonjour entry. An app words it for itself by setting the key in its own `nsh.json`.
+(`NSLocalNetworkUsageDescription`). The same yes lets the app [find a host on the local network](local-network.md); it
+needs neither Apple's multicast entitlement nor a Bonjour entry. An app words it for itself by setting the key in its
+own `nsh.json`.
 
 ## Testing an app that uses it
 
 `nsh test` runs an app with no data folder, so `Link.start` fails there. Give it a stand-in with `open`'s `modules`, and
-`Link.pair` and `Link.request` too, as the [sample client's test](../../examples/client/App.test.tsx) does.
-`Link.hosts()` can't have one, since a stand-in can't return an accessor; it stays an empty list. How an app does with
-a real host is tested with NSH's own driver, as in [`tests/sample_client.rs`](../../tests/sample_client.rs).
+`Link.pair`, `Link.find` and `Link.request` too, as the [sample client's test](../../examples/client/App.test.tsx) does.
+What `Link.find` gives then has a name, but neither `join` nor `leave`, since a stand-in gives values alone.
+`Link.hosts()` can't have one, since a stand-in can't return an accessor; it stays an empty list. How an app does with a
+real host is tested with NSH's own driver, as in [`tests/sample_client.rs`](../../tests/sample_client.rs).

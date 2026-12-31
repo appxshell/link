@@ -1,10 +1,11 @@
-//! `Link`, as TSX sees it: starting as a client, pairing, joined hosts with their presence, requests and
-//! streams.
+//! `Link`, as TSX sees it: starting as a client, pairing by link and by short code, joined hosts with their presence,
+//! requests and streams.
 //!
 //! link-core does the work on the runtime's threads. What is here turns TSX's values into its own and back, and keeps the
 //! app's one client.
 
 mod failure;
+mod found_host;
 mod stream;
 
 use std::{
@@ -16,14 +17,14 @@ use std::{
 };
 
 use link_core::{
-    Changes, Client, ClientConfig, InvalidLink, KeyStore, PairingLink,
+    Changes, Client, ClientConfig, InvalidCode, InvalidLink, KeyStore, PairingLink, ShortCode,
     iroh::{EndpointId, RelayMode, RelayUrl},
 };
 use nsh_core::prelude::*;
 use tokio::sync::OnceCell;
 
 use self::failure::{failed, not_started, start_failed, unknown_host};
-pub use self::stream::LinkStream;
+pub use self::{found_host::FoundHost, stream::LinkStream};
 
 /// The folder in the app's data folder that is link's.
 const STATE_FOLDER: &str = "link";
@@ -39,6 +40,9 @@ pub struct ClientOptions {
     pub name: String,
     /// Relays of the app's own for this device to be reached at (default: none). It reaches a host through the host's.
     pub relays: Option<Vec<String>>,
+    /// The web address of the discovery service, by which `Link.find` looks for a host with a short code (default: none).
+    /// It has to be the host's.
+    pub discovery: Option<String>,
 }
 
 /// The way data travels to a host.
@@ -152,7 +156,7 @@ impl Link {
             name: options.name,
             // Even an empty list, which leaves the hosts' relays usable; `Disabled` would not.
             relays: RelayMode::custom(relays),
-            discovery: None,
+            discovery: options.discovery,
         };
         let running = running();
         let first = Arc::clone(&running.client);
@@ -191,6 +195,18 @@ impl Link {
             .map_err(failed)?;
         show_hosts();
         Ok(JoinedHost::seen(&client, host))
+    }
+
+    /// Finds the host that shows a short code, and has both sides prove the code to each other. Nothing is joined yet: show the
+    /// person the host's name, then call its `join` or its `leave`. Each wrong code uses up one of the three tries that the
+    /// host's code has.
+    pub async fn find(code: String) -> Result<FoundHost, JsError> {
+        let code: ShortCode = code.parse().map_err(failed::<InvalidCode>)?;
+        let client = client()?;
+        off_engine(async move { client.find(&code).await })
+            .await
+            .map(FoundHost::new)
+            .map_err(failed)
     }
 
     /// Sends a message to a joined host on one of the app's protocols, such as `"xshell/my-app/1"`, and resolves with

@@ -43,7 +43,7 @@ Aning's phone: "hello"
 | `--code`               | 和 `--invite` 一样，并且每条链接都附一个短码，给扫不了码、也粘贴不了链接的设备用。要和 `--discovery`、`--relay` 一起用 |
 | `--invite`             | 已经有设备配对过，启动时也显示一条新链接                                                                               |
 
-加上 `--code`，它还会显示 `Or type this code in the app: 4821 5932 0718`。输错三次，它会提示这个短码已作废，只剩链接能用。示例 App 还不能输入短码。
+加上 `--code`，它还会显示 `Or type this code in the app: 4821 5932 0718`。输错三次，它会提示这个短码已作废，只剩链接能用。[示例接入端](../client/README.zh.md#用短码加入)可以输入它，两边要用同一个发现服务。
 
 Link Relay 上线之前，开发时可以用 iroh 的公共中继，亚洲的是 `--relay https://aps1-1.relay.n0.iroh.link`。中继看得到哪些设备在什么时候连接，看不到内容。
 

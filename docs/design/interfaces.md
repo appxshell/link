@@ -32,10 +32,10 @@ and path, send one a request, open a stream or connect to it, forget one.
 
 ## TSX
 
-As a client, built as the [reference](../reference/link.md) says: start, join a host with a pairing link, the joined
-hosts with their presence and path, requests, two-way streams, forget one. A stream is read piece by
-piece, `await stream.read()`, rather than through a listener: an app that is slow holds the host back, and the end and
-the errors come where the bytes do. The rest is a draft:
+As a client, built as the [reference](../reference/link.md) says: start, join a host with a pairing link, or with a
+short code once the person has seen its name, the joined hosts with their presence and path, requests, two-way streams,
+forget one. A stream is read piece by piece, `await stream.read()`, rather than through a listener: an app that is slow
+holds the host back, and the end and the errors come where the bytes do. The rest is a draft:
 
 ```ts
 import { Link } from "xshell-link";
@@ -60,18 +60,17 @@ const invitation = await Link.invite(); // the pairing link, for the QR code and
 Exported from `xshell-link/ui`, built from ui.xshell's components and following its themes
 ([0008](../decisions/0008-connection-ui-in-xshell-link.md)):
 
-| Component        | What it shows                                                                                                                                                     |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<PairDevice>`   | On a client's side, a field to paste the pairing link and the question before joining. On a host's side, the QR code and the link to copy. The short code on both |
-| `<PairingLinks>` | The same question for a pairing link that opened the app, wherever the person is in it                                                                            |
-| `<HostList>`     | Joined hosts as "App · Computer name" with their presence, and each host's devices to manage                                                                      |
-| `<LinkStatus>`   | Online or offline, direct or relayed                                                                                                                              |
+| Component        | What it shows                                                                                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<PairDevice>`   | On a client's side, a field for the pairing link or the short code, and the question before joining. On a host's side, the QR code, the link to copy, and a short code when the person asks for one |
+| `<PairingLinks>` | The same question for a pairing link that opened the app, wherever the person is in it                                                                                                              |
+| `<HostList>`     | Joined hosts as "App · Computer name" with their presence, and each host's devices to manage                                                                                                        |
+| `<LinkStatus>`   | Online or offline, direct or relayed                                                                                                                                                                |
 
 The client's side is built, as [its reference](../reference/connection-ui.md) describes. Not yet:
 
 - A host's side of `<PairDevice>` waits for a host in TSX, and for a QR code in ui.xshell.
 - Each host's devices wait for the management requests of the [control protocol](connections.md#protocols).
-- The short code waits for TSX to have it. `link-core` does.
 
 An app embeds these rather than writing pairing itself. A component ui.xshell lacks is added to ui.xshell first.
 
