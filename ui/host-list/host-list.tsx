@@ -2,7 +2,7 @@
 
 import { signal, View } from "nsh";
 import { type JoinedHost, Link } from "xshell-link";
-import { Button, Dialog, Icon, ListRow, Text } from "xshell-ui";
+import { AlertDialog, Button, Icon, ListGroup, ListRow, Text } from "xshell-ui";
 
 import { failureInWords, presenceInWords, words } from "../words";
 
@@ -23,73 +23,61 @@ export type HostListProps = {
 
 export function HostList(props: HostListProps) {
   const leaving = signal<JoinedHost | null>(null);
-  const failure = signal<unknown>(null);
   const nameOf = (host: JoinedHost) => (props.app === undefined ? host.name : `${props.app} · ${host.name}`);
   const status = (host: JoinedHost) =>
     host.presence.state === "notPaired"
       ? `${presenceInWords(host.presence)}. ${words().joinWithNewLink}`
       : presenceInWords(host.presence);
-  const stay = () => {
-    failure.set(null);
-    leaving.set(null);
-  };
   const forget = async () => {
     const host = leaving();
     if (!host) return;
     try {
       await Link.forget(host.id);
     } catch (error) {
-      failure.set(error);
-      return;
+      throw new Error(failureInWords(error), { cause: error });
     }
-    stay();
-    props.onForgotten?.(host);
   };
   return (
     <View class={props.class} testID={props.testID}>
       <If when={props.hosts.length === 0}>
         <Text tone="muted">{words().none}</Text>
       </If>
-      <Each of={props.hosts} key={(host) => host.id}>
-        {(host) => (
-          <View class="flex-row items-center gap-1">
+      <ListGroup>
+        <Each of={props.hosts} key={(host) => host.id}>
+          {(host) => (
             <ListRow
-              class="flex-1"
               title={nameOf(host())}
               subtitle={status(host())}
               leading={<Icon name="monitor" tone="muted" />}
+              trailing={
+                <Button
+                  variant="ghost"
+                  label={words().forget}
+                  accessibilityLabel={`${words().forget}: ${nameOf(host())}`}
+                  onPress={() => leaving.set(host())}
+                />
+              }
               selected={props.selected === host().id}
               onPress={() => props.onSelect(host())}
             />
-            <Button
-              variant="ghost"
-              label={words().forget}
-              accessibilityLabel={`${words().forget}: ${nameOf(host())}`}
-              onPress={() => leaving.set(host())}
-            />
-          </View>
-        )}
-      </Each>
-      <Dialog
-        role="alertdialog"
+          )}
+        </Each>
+      </ListGroup>
+      <AlertDialog
         testID="forget-question"
         open={leaving() !== null}
-        onOpenChange={({ open }) => {
-          if (!open) stay();
+        onOpenChange={({ reason }) => {
+          const host = leaving();
+          leaving.set(null);
+          if (host && reason === "confirm") props.onForgotten?.(host);
         }}
         title={words().forgetHost(leaving()?.name ?? "")}
         description={words().forgetMeans}
-        footer={
-          <>
-            <Button label={words().cancel} onPress={stay} />
-            <Button variant="destructive" label={words().forget} onPress={forget} />
-          </>
-        }
-      >
-        <If when={failure() !== null}>
-          <Text tone="destructive">{failureInWords(failure())}</Text>
-        </If>
-      </Dialog>
+        confirmLabel={words().forget}
+        cancelLabel={words().cancel}
+        destructive
+        onConfirm={forget}
+      />
     </View>
   );
 }

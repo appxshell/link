@@ -10,7 +10,7 @@ with pairing on its screen is link's [connection UI](../../docs/reference/connec
 
 ## Run it
 
-You need [NSH](https://nsh.dev) 0.11 and Rust. From the root of the repository:
+You need [NSH](https://nsh.dev) 0.12 and Rust. From the root of the repository:
 
 ```sh
 nsh run examples/client

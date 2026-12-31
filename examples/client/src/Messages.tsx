@@ -5,7 +5,7 @@ import { cleanup, signal, View } from "nsh";
 import { t } from "nsh/i18n";
 import type { JoinedHost } from "xshell-link";
 import { LinkStatus } from "xshell-link/ui";
-import { Button, Card, Field, Text, TextField } from "xshell-ui";
+import { Button, Card, Field, FieldLabel, Input, Text } from "xshell-ui";
 
 import { type Count, count, send } from "./connection";
 
@@ -41,9 +41,10 @@ export function Messages(props: { host: JoinedHost }) {
         </Text>
         <LinkStatus testID="status" presence={props.host.presence} />
       </View>
-      <Field label={t("message")}>
+      <Field>
+        <FieldLabel>{t("message")}</FieldLabel>
         <View class="flex-row items-center gap-2">
-          <TextField
+          <Input
             class="flex-1"
             value={draft()}
             onChange={({ value }) => draft.set(value)}
