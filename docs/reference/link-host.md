@@ -38,15 +38,16 @@ devices, device list, online, revoke, unpair, accept streams.
 
 ### `HostOptions`
 
-| Field              | Type       | Default  | Description                                                                                                                                                                                                             |
-| ------------------ | ---------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`             | `string`   | required | What devices show this host as, such as "Aning's Mac". 1 to 64 characters, none a control character                                                                                                                     |
-| `relays`           | `string[]` | `[]`     | The relays it can be reached through, as `https` addresses. Without one, only devices that reach this computer directly connect, usually those on the same network                                                      |
-| `discovery`        | `string`   | none     | The web address of the discovery service, for short codes. The devices need the same one                                                                                                                                |
-| `pairingPage`      | `string`   | none     | The page of the app's own site that pairing links lead to: `https`, with no `#`. Without it an invitation is a text to paste                                                                                            |
-| `announceLocally`  | `boolean`  | `true`   | Whether paired devices on the same network [can find this computer](local-network.md) when its address has changed                                                                                                      |
-| `managedByDevices` | `boolean`  | `true`   | Whether paired devices may [manage this host](link.md#functions): list its devices, invite, rename and revoke. A lost phone can then be revoked from any other device, and whoever holds an unlocked one can manage too |
-| `protocols`        | `string[]` | `[]`     | The app's own protocols, for `accept`, such as `"xshell/my-app/1"`                                                                                                                                                      |
+| Field              | Type       | Default  | Description                                                                                                                                                                                                                                                          |
+| ------------------ | ---------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`             | `string`   | required | What devices show this host as, such as "Aning's Mac". 1 to 64 characters, none a control character                                                                                                                                                                  |
+| `relays`           | `string[]` | `[]`     | The relays it can be reached through, as `https` addresses. Without one, only devices that reach this computer directly connect, usually those on the same network                                                                                                   |
+| `nextRelays`       | `string[]` | `[]`     | Relays that `relays` will name later. Devices that connect remember them, so that nobody pairs again after [moving to another relay](host.md#moving-to-another-relay). Which relays a host has is set when it starts: to change them, `stop` it and `start` it again |
+| `discovery`        | `string`   | none     | The web address of the discovery service, for short codes. The devices need the same one                                                                                                                                                                             |
+| `pairingPage`      | `string`   | none     | The page of the app's own site that pairing links lead to: `https`, with no `#`. Without it an invitation is a text to paste                                                                                                                                         |
+| `announceLocally`  | `boolean`  | `true`   | Whether paired devices on the same network [can find this computer](local-network.md) when its address has changed                                                                                                                                                   |
+| `managedByDevices` | `boolean`  | `true`   | Whether paired devices may [manage this host](link.md#functions): list its devices, invite, rename and revoke. A lost phone can then be revoked from any other device, and whoever holds an unlocked one can manage too                                              |
+| `protocols`        | `string[]` | `[]`     | The app's own protocols, for `accept`, such as `"xshell/my-app/1"`                                                                                                                                                                                                   |
 
 ### `InvitationOptions`
 
@@ -125,6 +126,7 @@ The package shows nothing, so these are the app's:
 
 - **Say who can use an invitation**: whoever sees it, until it ends. Show `link` only when the person asks for it.
 - **List the devices with their presence**, and let the person revoke one, after a question.
+- **Let the person choose the relay**, so that they can host their own. The package names none.
 - **Say that it ends with the app**, or keep the app open: devices reach it only while it runs.
 
 ## Examples

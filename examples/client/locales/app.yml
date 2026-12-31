@@ -131,9 +131,29 @@ host.let_devices_join:
   zh-TW: "讓裝置加入這部電腦"
 
 host.while_open:
-  en: "Devices on the same network reach it while this app is open"
-  zh-CN: "这个应用开着时，同一网络里的设备可以连到它"
-  zh-TW: "這個應用程式開著時，同一網路裡的裝置可以連到它"
+  en: "Devices reach it while this app is open"
+  zh-CN: "这个应用开着时，设备可以连到它"
+  zh-TW: "這個應用程式開著時，裝置可以連到它"
+
+host.relay:
+  en: "Relay"
+  zh-CN: "中继"
+  zh-TW: "中繼"
+
+host.relay_for:
+  en: "For devices elsewhere. Without one, only devices on the same network reach this computer."
+  zh-CN: "供其他网络里的设备使用。不填时，只有同一网络里的设备能连到这台电脑。"
+  zh-TW: "供其他網路裡的裝置使用。不填時，只有同一網路裡的裝置能連到這部電腦。"
+
+host.relay_while_off:
+  en: "To change it, stop letting devices join first. Devices elsewhere then have to connect once on this network."
+  zh-CN: "要更改，请先关闭上面的开关。更改后，其他网络里的设备要先在这个网络里连接一次。"
+  zh-TW: "要更改，請先關閉上面的開關。更改後，其他網路裡的裝置要先在這個網路裡連線一次。"
+
+host.no_relay_address:
+  en: "The relay must be a web address, such as https://relay.example.com"
+  zh-CN: "中继必须是网址，例如 https://relay.example.com"
+  zh-TW: "中繼必須是網址，例如 https://relay.example.com"
 
 host.invite:
   en: "Invite a device"

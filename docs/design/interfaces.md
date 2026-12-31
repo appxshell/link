@@ -38,6 +38,7 @@ import { LinkHost } from "xshell-link";
 await LinkHost.start({
   name: "Aning's Mac",
   relays: ["https://relay.example.com"], // none: only devices that reach this computer directly
+  nextRelays: [], // relays it will move to, which devices learn beforehand
   discovery: "https://dns.example.com", // none: no short codes
   pairingPage: "https://my-app.example.com/pair", // none: an invitation is text to paste
   announceLocally: true, // the default

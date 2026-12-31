@@ -706,6 +706,67 @@ fn two_people_connect_their_computers_with_the_sample_client_alone() {
         .unwrap();
 }
 
+#[test]
+fn a_person_chooses_the_relay_of_their_computer() {
+    let runtime = Runtime::new().unwrap();
+    let meeting = runtime.block_on(Meeting::start());
+    let relay = meeting.relay.as_str();
+    let folder = tempfile::tempdir().unwrap();
+    for entered in [relay, ""] {
+        // The second time it is there already.
+        let mut host = open_on_computer(folder.path());
+        if !entered.is_empty() {
+            host.type_text("label:Relay", entered).unwrap();
+        }
+        host.press("label:Let devices join this computer").unwrap();
+        shows(&mut host, "role:button[Invite a device]");
+        host.press("role:button[Invite a device]").unwrap();
+        let link = invitation(&mut host);
+
+        let (_device, known) = runtime.block_on(device("Phone", &link));
+        assert!(known_addresses(&known).contains(relay));
+        host.press("label:Let devices join this computer").unwrap();
+        host.wait_for_gone("id:devices", Duration::from_secs(30))
+            .unwrap();
+    }
+}
+
+/// An app whose host will move to another relay.
+const MOVING: &str = r#"
+import { mount, signal, Text } from "nsh";
+import { LinkHost } from "xshell-link";
+
+const link = signal("");
+mount(() => <Text>{link()}</Text>);
+
+await LinkHost.start({ name: "Computer", announceLocally: false, nextRelays: ["https://next.example.com"] });
+link.set(`links ${(await LinkHost.invite()).link}`);
+"#;
+
+#[test]
+fn devices_learn_the_relay_that_an_app_will_move_to() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = open_source(MOVING, folder.path());
+    shows(&mut app, "text:/^links /");
+    let link = app.screen().texts().join(" ").replace("links ", "");
+
+    Runtime::new().unwrap().block_on(async {
+        let (_device, known) = device("Phone", &link).await;
+        timeout(Duration::from_secs(30), async {
+            while !known_addresses(&known).contains("https://next.example.com/") {
+                sleep(Duration::from_millis(50)).await;
+            }
+        })
+        .await
+        .expect("the device never hears of it");
+    });
+}
+
+/// Where a device's file says that its hosts are.
+fn known_addresses(folder: &TempDir) -> String {
+    fs::read_to_string(folder.path().join("link/hosts.json")).unwrap()
+}
+
 /// An app that leaves one request's body unread, and shows an invitation for each of two devices.
 const BUSY: &str = r#"
 import { mount, signal, Text } from "nsh";

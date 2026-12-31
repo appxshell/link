@@ -49,6 +49,9 @@ pub struct HostOptions {
     /// The relays it can be reached through (default: none). Without one, only devices that can reach this computer
     /// directly connect, usually those on the same network.
     pub relays: Option<Vec<String>>,
+    /// Relays that `relays` will name later, which devices remember as they connect, so that they still find this host
+    /// after the move (default: none).
+    pub next_relays: Option<Vec<String>>,
     /// The web address of the discovery service, for short codes (default: none). The devices need the same one.
     pub discovery: Option<String>,
     /// The page of the app's own site that pairing links lead to: `https`, with no `#` (default: none, and an invitation
@@ -222,6 +225,7 @@ impl LinkHost {
     /// Starts this app as a host, and makes its key on the first start. It is there for its devices until `stop`, or until
     /// the app ends. When it is running or starting already, that one goes on and `options` aren't looked at.
     pub async fn start(options: HostOptions) -> Result<(), JsError> {
+        let next_relays = relays(options.next_relays)?;
         let relays = relays(options.relays)?;
         let protocols = options.protocols.unwrap_or_default();
         let config = HostConfig {
@@ -233,7 +237,7 @@ impl LinkHost {
             } else {
                 RelayMode::custom(relays)
             },
-            next_relays: Vec::new(),
+            next_relays,
             announce_locally: options.announce_locally.unwrap_or(true),
             discovery: options.discovery,
             pairing_page: options.pairing_page,

@@ -16,7 +16,7 @@ const JOINED = {
 };
 
 type Stand = {
-  startHost?: () => unknown;
+  startHost?: (options: unknown) => unknown;
   pair?: (link: string) => unknown;
   start?: () => unknown;
   find?: (code: string) => unknown;
@@ -173,6 +173,18 @@ test("a computer that can't be a host says why, and a phone doesn't offer it", a
   expect(app.shows("role:button[Invite a device]")).toBe(false);
   const phone = await sample({}, { platform: "ios" });
   expect(phone.app.shows("This computer")).toBe(false);
+});
+
+test("the relay for this computer has to be an address, and is there the next time", async () => {
+  const started: unknown[] = [];
+  const { app } = await sample(
+    { startHost: (options) => void started.push(options) },
+    { platform: "macos", storage: { relay: "relay.example.com" } },
+  );
+  expect(app.value("label:Relay")).toBe("relay.example.com");
+  await app.press("label:Let devices join this computer");
+  await app.waitFor("The relay must be a web address, such as https://relay.example.com");
+  expect(started).toEqual([]);
 });
 
 test("an app that can't start says so and offers nothing", async () => {

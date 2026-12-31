@@ -24,8 +24,11 @@ second until you stop it; messages are still answered at once.
 
 On one, turn on **Let devices join this computer**, press **Invite a device** and copy the link. On the other, paste it
 and press **Join**. Each then shows the other online, and the first answers messages and counts, as the sample host does.
-It is a host only while the switch is on and the app is open. It has no relay, so both have to be on the same network; an
-app of yours passes `relays` in `src/hosting.ts`.
+It is a host only while the switch is on and the app is open. Without a relay both have to be on the same network. To
+reach it from elsewhere, enter a relay's address under the switch before turning it on:
+[one of your own](../../deploy/README.md), for example. The app keeps it for the next time. After a change, devices
+elsewhere have to connect once on the same network; an app that spares them that passes
+[`nextRelays`](../../docs/reference/link-host.md#hostoptions) first.
 
 ## On a phone
 

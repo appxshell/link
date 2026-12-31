@@ -1,12 +1,13 @@
 // This computer as a host: letting devices join it, and answering what the sample asks of a host.
 
-import { signal } from "nsh";
+import { signal, Storage } from "nsh";
 import { type LinkHandler, LinkHost } from "xshell-link";
 
 import { DEVICE_NAME } from "./deviceName";
 
 const paired = await LinkHost.devices();
 const running = signal(false);
+const relayed = signal((await Storage.getItem("relay")) ?? "");
 
 /** The devices that have joined this computer, empty while it isn't a host (tracked where it is read). */
 export const devices = () => paired();
@@ -14,9 +15,24 @@ export const devices = () => paired();
 /** Whether devices can reach this computer now (tracked where it is read). */
 export const hosting = () => running();
 
-/** Lets devices reach this computer. Without relays, that is those on the same network. */
-export async function startHosting() {
-  await LinkHost.start({ name: DEVICE_NAME, pairingPage: "https://link.xshell.app/pair" });
+/** The address of the relay the person chose, or nothing (tracked where it is read). */
+export const relay = () => relayed();
+
+/** Whether `address` can be a relay's. */
+export const isRelay = (address: string) => /^https?:\/\//.test(address) && URL.canParse(address);
+
+/**
+ * Lets devices reach this computer: those on the same network, and with a relay those elsewhere too. Keeps the relay
+ * for the next time.
+ */
+export async function startHosting(address: string) {
+  await LinkHost.start({
+    name: DEVICE_NAME,
+    pairingPage: "https://link.xshell.app/pair",
+    relays: address === "" ? [] : [address],
+  });
+  relayed.set(address);
+  await Storage.setItem("relay", address);
   await LinkHost.serve(answer);
   running.set(true);
 }
