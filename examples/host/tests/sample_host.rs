@@ -15,10 +15,9 @@ use tokio::{
 };
 use xshell_link_sdk::{
     Client, ClientConfig, FindError, KeyStore, PairError, PairingLink, ShortCode,
-    iroh::{EndpointId, RelayMode, RelayUrl, endpoint::Connection},
+    http::Request,
+    iroh::{EndpointId, RelayMode, RelayUrl},
 };
-
-const SAMPLE: &[u8] = b"xshell/sample/1";
 
 /// Long enough for anything here on a busy computer.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -95,14 +94,12 @@ async fn client_with(folder: &TempDir, relays: RelayMode, discovery: Option<Stri
     .unwrap()
 }
 
-/// Connects, sends `message` and returns the answer with the connection.
-async fn send(client: &Client, host: EndpointId, message: &str) -> (Connection, String) {
-    let connection = client.connect(host, SAMPLE).await.unwrap();
-    let (mut send, mut receive) = connection.open_bi().await.unwrap();
-    send.write_all(message.as_bytes()).await.unwrap();
-    send.finish().unwrap();
-    let answer = receive.read_to_end(1024).await.unwrap();
-    (connection, String::from_utf8(answer).unwrap())
+/// Sends `message` and returns the answer.
+async fn send(client: &Client, host: EndpointId, message: &str) -> String {
+    let request = Request::post("/messages").body(message.to_owned());
+    let answer = client.fetch(host, request.unwrap()).await.unwrap();
+    let answer = answer.into_body().bytes().await.unwrap();
+    String::from_utf8(answer.to_vec()).unwrap()
 }
 
 /// What a camera reads from the code among `lines`: characters of two modules, black on white.
@@ -157,7 +154,7 @@ async fn a_device_scans_the_code_pairs_and_is_answered() {
     host.says("Aning's phone has paired").await;
 
     host.says("Aning's phone is connected").await;
-    let (_connection, answer) = send(&phone, joined.id, "hello\u{1b}[2J").await;
+    let answer = send(&phone, joined.id, "hello\u{1b}[2J").await;
     assert_eq!(answer, "hello\u{1b}[2J, from Home computer");
     host.says(r#"Aning's phone: "hello\u{1b}[2J""#).await;
     phone.stop().await;
@@ -217,19 +214,17 @@ async fn a_request_is_answered_while_the_host_counts() {
     let phone = client(&phone_folder, RelayMode::Disabled).await;
     let joined = phone.pair(&link.parse().unwrap()).await.unwrap();
 
-    let (mut send, receive) = phone.open(joined.id, SAMPLE).await.unwrap();
-    send.write_all(b"count\n").await.unwrap();
-    let mut lines = BufReader::new(receive).lines();
-    assert_eq!(lines.next_line().await.unwrap().unwrap(), "1");
-    assert_eq!(lines.next_line().await.unwrap().unwrap(), "2");
-    let answer = phone.request(joined.id, SAMPLE, b"hello").await.unwrap();
-    assert_eq!(answer, b"hello, from Home computer");
-    let early = timeout(Duration::from_millis(1), lines.next_line()).await;
+    let request = Request::get("/count").body(String::new()).unwrap();
+    let mut numbers = phone.fetch(joined.id, request).await.unwrap().into_body();
+    assert_eq!(numbers.chunk().await.unwrap().unwrap(), "1\n");
+    assert_eq!(numbers.chunk().await.unwrap().unwrap(), "2\n");
+    let answer = send(&phone, joined.id, "hello").await;
+    assert_eq!(answer, "hello, from Home computer");
+    let early = timeout(Duration::from_millis(1), numbers.chunk()).await;
     assert!(early.is_err(), "the answer comes before the next number");
-    assert_eq!(lines.next_line().await.unwrap().unwrap(), "3");
+    assert_eq!(numbers.chunk().await.unwrap().unwrap(), "3\n");
 
-    send.finish().unwrap();
-    while lines.next_line().await.unwrap().is_some() {}
+    drop(numbers);
     host.until(|line| line.starts_with("Aning's phone: counted to "))
         .await;
 }
@@ -259,7 +254,7 @@ async fn a_paired_device_finds_the_host_after_it_was_replaced() {
             )
             .await
             {
-                break answered.1;
+                break answered;
             }
         }
     });
@@ -294,7 +289,6 @@ async fn a_host_told_to_stop_says_goodbye() {
     let (link, _) = host.invitation().await;
     let phone = client(&phone_folder, RelayMode::Disabled).await;
     let joined = phone.pair(&link.parse().unwrap()).await.unwrap();
-    let (connection, _) = send(&phone, joined.id, "hello").await;
     let mut changes = phone.changes();
     let online = async {
         while !matches!(
@@ -314,7 +308,6 @@ async fn a_host_told_to_stop_says_goodbye() {
     assert!(told.success());
 
     let offline = async {
-        connection.closed().await;
         while phone.presence(joined.id) != Some(xshell_link_sdk::Presence::Offline) {
             changes.next().await;
         }

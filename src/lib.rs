@@ -9,7 +9,7 @@ mod link;
 
 pub use link::Link;
 
-#[native_module("xshell-link")]
+#[native_module("xshell-link/native")]
 fn native(registry: &mut Registry) {
     registry.module::<Link>();
 }

@@ -3,12 +3,13 @@
 mod found_host;
 mod joined_hosts;
 mod presence;
-mod request;
 mod shared_connections;
 mod stream;
 
 use std::{error::Error, path::PathBuf, sync::Arc, time::Duration};
 
+use bytes::Buf;
+use http::{Request as HttpRequest, Response};
 use iroh::{
     Endpoint, EndpointId, RelayMode,
     endpoint::{Connection, RecvStream, SendStream},
@@ -19,7 +20,6 @@ pub use self::{
     found_host::{FindError, FoundHost},
     joined_hosts::JoinedHost,
     presence::Presence,
-    request::RequestError,
     stream::StreamError,
 };
 use self::{joined_hosts::JoinedHosts, presence::Presences, shared_connections::SharedConnections};
@@ -27,6 +27,7 @@ use crate::{
     changes::Changes,
     connection::open_client_endpoint,
     discovery::Service,
+    exchange::{self, Body},
     identity::KeyStore,
     name,
     pairing::{self, AskError, PairingLink, Refusal, Request, ShortCode},
@@ -61,7 +62,9 @@ const REACH: Duration = Duration::from_secs(20);
 ///
 /// let link: PairingLink = pasted.parse()?;
 /// let host = client.pair(&link).await?;
-/// let answer = client.request(host.id, b"xshell/my-app/1", b"hello").await?;
+/// let request = http::Request::get("/tasks").body(String::new())?;
+/// let answer = client.fetch(host.id, request).await?;
+/// println!("{}: {:?}", answer.status(), answer.into_body().bytes().await?);
 /// # Ok(())
 /// # }
 /// ```
@@ -252,7 +255,7 @@ impl Client {
     }
 
     /// Connects to a joined host on one of the app's protocols, directly or through a relay. The connection is the
-    /// caller's own; [`request`](Self::request) and [`open`](Self::open) need none.
+    /// caller's own; [`fetch`](Self::fetch) and [`open`](Self::open) need none.
     ///
     /// A host that doesn't trust this device any more closes the connection with [`NOT_PAIRED`](crate::NOT_PAIRED),
     /// which can come just after this has returned it.
@@ -273,36 +276,50 @@ impl Client {
     /// Opens a stream to a joined host on one of the app's protocols, for as long as both sides want it. The host hears
     /// of it with the first bytes that are sent.
     ///
-    /// All streams and requests to a host on the same protocol share one connection, made for the first of them. Turn an
+    /// All streams to a host on the same protocol share one connection, made for the first of them. Turn an
     /// error of iroh's on the stream into a [`StreamError`] to learn whether the host still trusts this device.
     pub async fn open(
         &self,
         host: EndpointId,
         alpn: &[u8],
     ) -> Result<(SendStream, RecvStream), StreamError> {
+        Ok(self.shared(host, alpn).await?.open_bi().await?)
+    }
+
+    /// Sends an HTTP request to a joined host, for the service it [serves](crate::Host::serve), and returns the answer
+    /// once its head has arrived; the [`Body`] is read after that, as it comes. It waits for the answer as long as the
+    /// connection lasts.
+    ///
+    /// The request goes on a stream of its own, so one that takes long holds up no other. Of its address, only the path
+    /// and the query count. What the host's app says, a refusal included, is a status; an error means that there was no
+    /// answer. After [`StreamError::Interrupted`] the host may have acted on the request all the same.
+    pub async fn fetch<B>(
+        &self,
+        host: EndpointId,
+        request: HttpRequest<B>,
+    ) -> Result<Response<Body>, StreamError>
+    where
+        B: http_body::Body + Send + 'static,
+        B::Data: Buf + Send,
+        B::Error: Into<Box<dyn Error + Send + Sync>>,
+    {
+        let connection = self.shared(host, exchange::ALPN).await?;
+        exchange::send(connection, request).await
+    }
+
+    /// The connection to a joined host that all streams on `alpn` share, made for the first of them.
+    async fn shared(&self, host: EndpointId, alpn: &[u8]) -> Result<Connection, StreamError> {
         let losses = || self.presences.losses(host);
         let connect = self.connect(host, alpn);
         // The limit includes the wait for another call that is connecting. Else calls to a lost host would fail one by
         // one.
-        let connection = timeout(REACH, self.connections.get(host, alpn, losses, connect))
+        timeout(REACH, self.connections.get(host, alpn, losses, connect))
             .await
             .map_err(|elapsed| StreamError::Unreachable(elapsed.into()))?
             .map_err(|error| match error {
                 ConnectError::UnknownHost(id) => StreamError::UnknownHost(id),
                 ConnectError::Unreachable(error) => StreamError::Unreachable(error.into()),
-            })?;
-        Ok(connection.open_bi().await?)
-    }
-
-    /// Sends `message` to a joined host on one of the app's protocols, on a stream of its own, and returns the whole
-    /// answer, up to 16 MiB. It waits for the answer as long as the connection lasts.
-    pub async fn request(
-        &self,
-        host: EndpointId,
-        alpn: &[u8],
-        message: &[u8],
-    ) -> Result<Vec<u8>, RequestError> {
-        request::ask(self.open(host, alpn).await?, message).await
+            })
     }
 
     /// Takes a host off the list and returns it. Open connections and streams stay, and the host keeps this device on its

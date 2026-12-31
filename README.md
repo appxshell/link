@@ -27,9 +27,9 @@ written down in [Design docs](#design-docs).
   a short code of twelve digits to type; that needs a discovery service, and ours isn't up yet. Pairing is per app: with
   DSH and another shell on one computer, your phone pairs with each.
 - **Managing devices.** Paired devices can invite, rename and revoke devices. Revoking one ends its connections at once.
-- **Your app's own protocol.** Each app runs its own protocol over link's streams: request and response, or a
-  long-lived two-way stream. Every stream carries the identity of the device on the other end, and the host decides
-  what that device may do. link does not proxy HTTP.
+- **Your app's own protocol.** Apps exchange HTTP requests, with bodies that can stream, or run a
+  protocol of their own on two-way streams. Each carries the identity of the device on the other end, and the host decides
+  what that device may do. link proxies nothing: the app itself answers.
 - **Direct first, relay as fallback.** Devices connect through a relay, then iroh tries to punch a direct path. Once
   that works, traffic stops going through the relay.
 - **End-to-end encrypted.** Connections are QUIC with TLS 1.3 between the two devices. A relay forwards only
@@ -79,7 +79,7 @@ connect through a relay.
 ## Phase 1 goal
 
 A phone on cellular data reaches a sample host that embeds link on a computer, through the Singapore relay or directly
-on the same network, exchanges requests and two-way streams, and shows which path it uses.
+on the same network, exchanges HTTP requests and two-way streams, and shows which path it uses.
 
 ## License
 

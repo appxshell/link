@@ -12,6 +12,7 @@ mod client;
 mod connection;
 mod control;
 mod discovery;
+mod exchange;
 mod host;
 mod identity;
 mod name;
@@ -24,10 +25,13 @@ mod start;
 pub use changes::Changes;
 pub use client::{
     Client, ClientConfig, ConnectError, FindError, ForgetError, FoundHost, JoinedHost, PairError,
-    Presence, RequestError, StreamError,
+    Presence, StreamError,
 };
 pub use connection::{NOT_PAIRED, Path};
+pub use exchange::Body;
 pub use host::{CodeError, DeviceConnection, DevicePresence, Host, HostConfig};
+/// The `http` crate whose requests and answers [`Client::fetch`] and [`Host::serve`] take and give.
+pub use http;
 pub use identity::KeyStore;
 /// The iroh this crate is built with. Its stream types are part of link-core's interface, so take it from here: another
 /// version's types would not match.

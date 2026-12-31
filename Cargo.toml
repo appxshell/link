@@ -10,10 +10,17 @@ repository = "https://github.com/appxshell/link"
 
 [workspace.dependencies]
 async-channel = "2"
+axum = { version = "0.8", default-features = false }
 blake3 = "1"
+bytes = "1"
 clap = { version = "4", features = ["derive"] }
 data-encoding = "2"
 futures-core = "0.3"
+http = "1"
+http-body = "1"
+http-body-util = "0.1.5"
+hyper = "1"
+hyper-util = "0.1"
 iroh = "1.7"
 iroh-dns = "1.7"
 iroh-relay = "1.7"
@@ -35,6 +42,7 @@ tempfile = "3"
 thiserror = "2"
 tokio = "1"
 tokio-util = "0.7"
+tower-service = "0.3"
 tracing = "0.1"
 url = "2"
 xshell-link-sdk = { path = "crates/xshell-link-sdk", version = "0.0.0" }
@@ -51,12 +59,16 @@ keywords = ["nshm", "nsh", "p2p", "iroh", "pairing"]
 rust-version = "1.97"
 
 [dependencies]
+bytes.workspace = true
+http-body-util = { workspace = true, features = ["channel"] }
 link-core.workspace = true
 nsh-core.workspace = true
+thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "sync"] }
 tokio-util.workspace = true
 
 [dev-dependencies]
+axum.workspace = true
 # The relay itself, so that a test can join by short code through one.
 iroh-relay = { workspace = true, features = ["server"] }
 nsh-base.workspace = true

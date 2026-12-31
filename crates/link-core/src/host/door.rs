@@ -17,6 +17,7 @@ use crate::{
     changes::Changed,
     connection::NOT_PAIRED,
     control,
+    exchange::{self, Services},
     pairing::{self, Answer, Claimed, Invitations, Refusal, Request},
     roster::{ChangeError, Roster},
 };
@@ -35,6 +36,8 @@ pub(super) struct Door {
     pub(super) presences: Presences,
     /// Tells the program of changes to the roster and to who is there.
     pub(super) changed: Changed,
+    /// What answers the devices' requests.
+    pub(super) services: Services,
     pub(super) endpoint: Endpoint,
     /// The relays devices are told of: those the host may be at, and those it will move to.
     pub(super) relays: Vec<RelayUrl>,
@@ -80,8 +83,8 @@ impl Door {
         }
     }
 
-    /// Stays with a device's connection to the end: link's own answers it on the control protocol, and the app gets it
-    /// on the others. Anyone else's is closed.
+    /// Stays with a device's connection to the end: link's own answers it on the control protocol, the app's service on
+    /// HTTP, and the app gets it on the others. Anyone else's is closed.
     async fn admit(&self, connection: Connection, app: &Sender<DeviceConnection>) {
         let id = connection.remote_id();
         let mut closed = pin!(connection.weak_handle().closed());
@@ -101,6 +104,12 @@ impl Door {
                 debug!(%id, %error, "a device's control connection ended");
             }
             drop(visit);
+            return self.seen(id).await;
+        }
+        if connection.alpn() == exchange::ALPN {
+            self.services
+                .answer(&connection, || self.roster.device(id))
+                .await;
             return self.seen(id).await;
         }
         select! {

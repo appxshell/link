@@ -1,4 +1,5 @@
 {
   "name": "xshell-link",
-  "nsh": ">=0.12.0"
+  "nsh": ">=0.12.0",
+  "exports": { "xshell-link": "src/index.ts" }
 }

@@ -10,15 +10,16 @@ use std::{
 };
 
 use link_core::{
-    Client, ConnectError, ForgetError, Host, NOT_PAIRED, Presence, RequestError, StreamError,
+    Client, ConnectError, ForgetError, Host, NOT_PAIRED, Presence, StreamError,
     iroh::{
         RelayMode, SecretKey,
         endpoint::{Connection, ConnectionError, ReadToEndError},
     },
 };
 use support::{
-    APP, HandMadeHost, MINUTES, answer_next, by_relay_only, client, client_config, host_config,
-    paired, phone_without_relay, read, relay, request, state_folder, stop_and_take_its_ports,
+    APP, HandMadeHost, MINUTES, answer_next, ask, by_relay_only, client, client_config,
+    host_config, paired, phone_without_relay, read, relay, request, state_folder,
+    stop_and_take_its_ports,
 };
 use tokio::{
     io::{AsyncBufReadExt, BufReader},
@@ -202,73 +203,7 @@ async fn a_host_that_reaches_no_relay_still_invites() {
     phone.pair(&read(&invitation)).await.unwrap();
 }
 
-#[tokio::test]
-async fn a_request_brings_the_whole_answer() {
-    let (host, phone, _folders) = paired().await;
-
-    let (answer, _arrival) =
-        tokio::join!(phone.request(host.id(), APP, b"hello"), answer_next(&host));
-
-    assert_eq!(answer.unwrap(), b"hello, Aning's phone");
-}
-
-#[tokio::test]
-async fn an_answer_that_comes_before_the_whole_message_was_read_counts() {
-    let (host, phone, _folders) = paired().await;
-    let message = vec![0; 8 * 1024 * 1024];
-
-    let refuse = async {
-        let arrival = host.accept().await.unwrap();
-        let (mut send, receive) = arrival.connection.accept_bi().await.unwrap();
-        // Dropped, it tells the device to send no more.
-        drop(receive);
-        send.write_all(b"too long").await.unwrap();
-        send.finish().unwrap();
-        arrival
-    };
-    let (answer, _arrival) = tokio::join!(phone.request(host.id(), APP, &message), refuse);
-
-    assert_eq!(answer.unwrap(), b"too long");
-}
-
-#[tokio::test]
-async fn a_request_says_why_it_has_no_answer() {
-    let (host, phone, _folders) = paired().await;
-
-    let stranger = SecretKey::generate().public();
-    assert!(matches!(
-        phone.request(stranger, APP, b"hello").await,
-        Err(RequestError::UnknownHost(id)) if id == stranger
-    ));
-    assert!(matches!(
-        phone.request(host.id(), b"xshell/other/1", b"hello").await,
-        Err(RequestError::Unreachable(_))
-    ));
-    let hang_up = async {
-        let arrival = host.accept().await.unwrap();
-        arrival.connection.accept_bi().await.unwrap();
-        arrival.connection.close(7_u32.into(), b"busy");
-    };
-    let (answer, ()) = tokio::join!(phone.request(host.id(), APP, b"hello"), hang_up);
-    assert!(matches!(answer, Err(RequestError::Interrupted(_))));
-    let go_on = async {
-        let arrival = host.accept().await.unwrap();
-        let (mut send, _receive) = arrival.connection.accept_bi().await.unwrap();
-        // Ends when the device has had enough.
-        while send.write_all(&[0; 64 * 1024]).await.is_ok() {}
-        arrival
-    };
-    let (answer, _arrival) = tokio::join!(phone.request(host.id(), APP, b"hello"), go_on);
-    assert!(matches!(answer, Err(RequestError::AnswerTooLong)));
-
-    host.revoke(phone.id()).await.unwrap();
-    assert!(matches!(
-        phone.request(host.id(), APP, b"hello").await,
-        Err(RequestError::NotPaired)
-    ));
-}
-
-/// Accepts one connection and counts on every stream that asks for it, a line each 100 ms; any other is a request.
+/// Accepts one connection and counts on every stream that asks for it, a line each 100 ms; any other gets one answer.
 async fn count_or_answer(host: &Host) {
     let arrival = host.accept().await.unwrap();
     while let Ok((mut send, mut receive)) = arrival.connection.accept_bi().await {
@@ -296,7 +231,7 @@ async fn count_or_answer(host: &Host) {
 }
 
 #[tokio::test]
-async fn a_stream_goes_on_while_a_request_is_answered() {
+async fn a_stream_goes_on_while_another_is_answered() {
     let (host, phone, _folders) = paired().await;
     // One arrival serves everything: the streams share a connection.
     let host = Arc::new(host);
@@ -311,7 +246,7 @@ async fn a_stream_goes_on_while_a_request_is_answered() {
     assert_eq!(lines.next_line().await.unwrap().unwrap(), "1");
     assert_eq!(lines.next_line().await.unwrap().unwrap(), "2");
     let answer = async {
-        let answer = phone.request(host.id(), APP, b"hello").await.unwrap();
+        let answer = ask(&phone, host.id(), APP, b"hello").await.unwrap();
         (answer, Instant::now())
     };
     let three = async {
@@ -333,7 +268,7 @@ async fn a_stream_goes_on_while_a_request_is_answered() {
 }
 
 #[tokio::test]
-async fn a_request_after_the_host_hung_up_connects_again() {
+async fn a_stream_after_the_host_hung_up_connects_again() {
     let (host, phone, _folders) = paired().await;
 
     for _ in 0..2 {
@@ -343,7 +278,7 @@ async fn a_request_after_the_host_hung_up_connects_again() {
             tokio::time::sleep(Duration::from_millis(200)).await;
             arrival.connection.close(7_u32.into(), b"one each");
         };
-        let (answer, ()) = tokio::join!(phone.request(host.id(), APP, b"hello"), answer);
+        let (answer, ()) = tokio::join!(ask(&phone, host.id(), APP, b"hello"), answer);
         assert_eq!(answer.unwrap(), b"hello, Aning's phone");
         // Until the device has heard that it hung up.
         tokio::time::sleep(Duration::from_millis(200)).await;
@@ -351,18 +286,18 @@ async fn a_request_after_the_host_hung_up_connects_again() {
 }
 
 #[tokio::test]
-async fn requests_to_a_host_that_is_gone_fail_together() {
+async fn streams_to_a_host_that_is_gone_fail_together() {
     let (host, phone, _folders) = paired().await;
     let id = host.id();
     host.stop().await;
     drop(host);
 
     let start = Instant::now();
-    let one = || phone.request(id, APP, b"hello");
+    let one = || ask(&phone, id, APP, b"hello");
     let (first, second, third) = tokio::join!(one(), one(), one());
 
     for answer in [first, second, third] {
-        assert!(matches!(answer, Err(RequestError::Unreachable(_))));
+        assert!(matches!(answer, Err(StreamError::Unreachable(_))));
     }
     let took = start.elapsed();
     assert!(took < Duration::from_secs(25), "{took:?}");
@@ -406,7 +341,7 @@ async fn a_connection_from_before_the_host_was_lost_isnt_used_again() {
     // Its connections go dead after one answer, and it doesn't say so.
     let host = HandMadeHost::start(url, Duration::from_secs(2)).await;
     phone.pair(&host.link()).await.unwrap();
-    let answer = phone.request(host.id(), APP, b"hello").await;
+    let answer = ask(&phone, host.id(), APP, b"hello").await;
     assert_eq!(answer.unwrap(), b"once");
 
     let mut changes = phone.changes();
@@ -414,7 +349,7 @@ async fn a_connection_from_before_the_host_was_lost_isnt_used_again() {
         changes.next().await;
     }
 
-    let again = phone.request(host.id(), APP, b"hello");
+    let again = ask(&phone, host.id(), APP, b"hello");
     let answer = timeout(Duration::from_secs(5), again).await;
     assert_eq!(answer.expect("a new connection").unwrap(), b"once");
 }

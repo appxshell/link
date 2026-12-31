@@ -22,16 +22,16 @@ Two rules hold for all of it:
 
 ## Host
 
-| What it does                            | Rust                                                                        | TSX (all planned)                                        |
-| --------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Start, stop, identity                   | `Host::start(config)`, `stop()`, `id()`                                     | `start(options)`, `stop()`, `id()`                       |
-| Invite a device                         | `invite(lifetime)`, `invite_with_code(lifetime)`                            | `invite({ minutes?, code? })`                            |
-| Devices on the roster                   | `devices()`; `presence(id)`                                                 | `devices()`, an accessor, each device with its presence  |
-| Hear that these changed                 | `changes()`                                                                 | The accessor does it                                     |
-| Rename, revoke                          | `rename(id, name)`, `revoke(id)`                                            | `rename(id, name)`, `revoke(id)`                         |
-| Answer requests                         | `serve(service)` **planned**: any `tower` service, such as an axum `Router` | `serve((request, device) => Response)`                   |
-| Take streams of the app's own protocols | `accept()`: a device and its connection                                     | `accept()`: a device, the protocol and one stream        |
-| Who may manage remotely                 | `HostConfig::management` **planned**: everyone, nobody, or ask me           | `managedByDevices`: `true` unless the app says otherwise |
+| What it does                            | Rust                                                              | TSX (all planned)                                        |
+| --------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------- |
+| Start, stop, identity                   | `Host::start(config)`, `stop()`, `id()`                           | `start(options)`, `stop()`, `id()`                       |
+| Invite a device                         | `invite(lifetime)`, `invite_with_code(lifetime)`                  | `invite({ minutes?, code? })`                            |
+| Devices on the roster                   | `devices()`; `presence(id)`                                       | `devices()`, an accessor, each device with its presence  |
+| Hear that these changed                 | `changes()`                                                       | The accessor does it                                     |
+| Rename, revoke                          | `rename(id, name)`, `revoke(id)`                                  | `rename(id, name)`, `revoke(id)`                         |
+| Answer requests                         | `serve(service)`: any `tower` service, such as an axum `Router`   | `serve((request, device) => Response)`                   |
+| Take streams of the app's own protocols | `accept()`: a device and its connection                           | `accept()`: a device, the protocol and one stream        |
+| Who may manage remotely                 | `HostConfig::management` **planned**: everyone, nobody, or ask me | `managedByDevices`: `true` unless the app says otherwise |
 
 ```ts
 import { LinkHost } from "xshell-link";
@@ -82,7 +82,7 @@ await LinkHost.serve(async (request, device) => {
 | Start, stop, identity               | `Client::start(config)`, `stop()`, `id()`                                            | `start(options)`; `stop()` and `id()` **planned**                                |
 | Join a host                         | `pair(link)`, `find(code)` then `join()`                                             | `pair(link)`, `find(code)` then `join()`                                         |
 | Joined hosts, and changes           | `hosts()`, `presence(host)`, `changes()`                                             | `hosts()`, an accessor, each host with its presence                              |
-| Send a request                      | `fetch(host, request)` **planned**, in place of `request`                            | `fetch(host, path, init)` **planned**, in place of `request`                     |
+| Send a request                      | `fetch(host, request)`                                                               | `fetch(host, path, init)`                                                        |
 | Speak a protocol of the app's own   | `open`, `connect`                                                                    | `open`                                                                           |
 | Leave a host                        | `forget(host)`                                                                       | `forget(host)`                                                                   |
 | Manage a host's devices **planned** | `devices_of(host)`, `invite_to(host, …)`, `rename_on(host, …)`, `revoke_on(host, …)` | `devicesOf(host)`, `inviteTo(host, …)`, `renameOn(host, …)`, `revokeOn(host, …)` |

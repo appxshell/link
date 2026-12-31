@@ -12,7 +12,7 @@ measurement is in [design/evidence.md](design/evidence.md).
 
 ## Stack
 
-**Language**: Rust for everything that connects; TSX only in the sample client\
+**Language**: Rust for everything that connects; TypeScript only in the sample client and in the one file that makes NSH's `Request` and `Response`\
 _Avoid_: connection logic in TSX, a Node binding, Swift or Kotlin bindings of iroh
 
 **Transport**: [iroh](https://github.com/n0-computer/iroh) 1.x, used directly\
@@ -101,8 +101,9 @@ Cargo.toml                    package xshell-link, and the workspace: crates/*, 
 nsh.json                      the nshm's name, and the NSH it needs
 package.json                  pins Bun and the NSH CLI, turns on the git hook, lists website/ as the workspace member
 Makefile                      check, fix, test; check-target compiles the crates for a phone
-src/                          xshell-link in Rust
-  lib.rs                      the #[native_module("xshell-link")] entry, nothing else
+src/                          xshell-link
+  index.ts                    what apps import: the Rust module, with NSH's own Request and Response
+  lib.rs                      the #[native_module("xshell-link/native")] entry, nothing else
   link/                       the Link module: roles, pairing, requests, streams and events as TSX sees them
   access/                     which app or signed package may use which ALPN
   lifecycle/                  pausing and resuming with the app; key storage on Android
@@ -113,6 +114,7 @@ crates/link-core/src/
   client/                     the client role: joined hosts, connecting, reconnecting
   pairing/                    invitations: pairing link, ticket, one-time secret, short code and its proof
   changes/                    how a role tells the program that something changed
+  exchange/                   requests and answers as HTTP/1.1, one of each on a stream
   control/                    the control protocol: presence, goodbye, addresses
   roster/                     a host's trusted devices, and the file they live in
   connection/                 the iroh endpoint, link's close codes, paths, the lines of link's own protocols
@@ -217,14 +219,14 @@ One pull request moves a dependency everywhere it is used. What is deployed or e
 Windows and Linux, and cross-compiles for Android. macOS and iOS aren't in CI, whose macOS runners are slow to come: run
 `check`, `test` and `make check-target TARGET=aarch64-apple-ios` on a Mac before a release.
 
-| Check                | Fails on                                                                                                                                                                                                                                        |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Format and lint      | `cargo fmt`, Clippy warnings, `bun fmt`, `bun lint`                                                                                                                                                                                             |
-| NSH                  | `nsh check` on the sample client, which checks the TSX API as an app uses it, and installs the ui.xshell that the tests build against                                                                                                           |
-| Dependency direction | An NSH or ui.xshell crate anywhere in the dependency tree of `link-core` or `xshell-link-sdk`; anything but the two packages that depends on `link-core`; a TSX export or an NSH dependency in the root `nsh.json`; an app's name in any module |
-| Versions             | An image in `deploy/` at another iroh minor version than link                                                                                                                                                                                   |
-| Layout               | A top-level folder that Layout above doesn't list                                                                                                                                                                                               |
-| Public interface     | A break in xshell-link's API without a breaking version (`nsh compat check`), from the first release on                                                                                                                                         |
+| Check                | Fails on                                                                                                                                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Format and lint      | `cargo fmt`, Clippy warnings, `bun fmt`, `bun lint`                                                                                                                                                                                                           |
+| NSH                  | `nsh check` on the sample client, which checks the TSX API as an app uses it, and installs the ui.xshell that the tests build against                                                                                                                         |
+| Dependency direction | An NSH or ui.xshell crate anywhere in the dependency tree of `link-core` or `xshell-link-sdk`; anything but the two packages that depends on `link-core`; an export of a `.tsx` file or an NSH dependency in the root `nsh.json`; an app's name in any module |
+| Versions             | An image in `deploy/` at another iroh minor version than link                                                                                                                                                                                                 |
+| Layout               | A top-level folder that Layout above doesn't list                                                                                                                                                                                                             |
+| Public interface     | A break in xshell-link's API without a breaking version (`nsh compat check`), from the first release on                                                                                                                                                       |
 
 `nsh compat` came with NSH 0.11.0. It is not part of `make check` until there is a release to compare with.
 

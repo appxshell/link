@@ -67,11 +67,15 @@ export function checkCoreUsers(crates: Pick<Crate, "name" | "dependencies">[]): 
     .map(({ name }) => ({ check: "dependencies", where: name, message: "uses link-core, which is link's own" }));
 }
 
-/** What the nshm would bring to an app besides its Rust module: screens in TSX, or the package they are made of. */
-export function checkNoScreens(nshm: object): Finding[] {
-  return ["exports", "dependencies"]
-    .filter((key) => key in nshm)
-    .map((key) => ({ check: "screens", where: "nsh.json", message: `has "${key}", but screens are the app's` }));
+/** What would bring screens to an app with the nshm: an export written in TSX, or the package they are made of. */
+export function checkNoScreens(nshm: { exports?: Record<string, string>; dependencies?: object }): Finding[] {
+  const screens = Object.values(nshm.exports ?? {}).filter((file) => file.endsWith(".tsx"));
+  const brought = [...screens, ...Object.keys(nshm.dependencies ?? {})];
+  return brought.map((what) => ({
+    check: "screens",
+    where: "nsh.json",
+    message: `has "${what}", but screens are the app's`,
+  }));
 }
 
 type Crate = { id: string; name: string; version: string; dependencies: { name: string }[] };
@@ -113,7 +117,7 @@ function run(root: string): Finding[] {
     ...["link-core", "xshell-link-sdk"].flatMap((name) => checkHeadless(name, reachable(metadata, name))),
     ...checkCoreUsers(metadata.packages),
     ...checkDeployedIroh(iroh.version, readFileSync(join(root, "deploy/compose.yaml"), "utf8")),
-    ...checkNoScreens(JSON.parse(readFileSync(join(root, "nsh.json"), "utf8")) as object),
+    ...checkNoScreens(JSON.parse(readFileSync(join(root, "nsh.json"), "utf8")) as Parameters<typeof checkNoScreens>[0]),
     ...checkAppNames(new Map(own.map((path) => [path, readFileSync(join(root, path), "utf8")]))),
   ];
 }

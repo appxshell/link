@@ -93,7 +93,7 @@ One ordered flow of bytes inside a connection, carrying the identity of the devi
 _Avoid_: channel, socket
 
 **Request**:
-One stream used once: bytes sent, bytes answered.
+An HTTP request that a device sends to a host, with its answer. Each has a stream of its own.
 
 **Path**:
 The way a connection's data travels now: direct, or relayed.

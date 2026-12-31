@@ -23,7 +23,7 @@ async function sample(stand: Stand = {}, options: OpenOptions = {}) {
   const app = await open("./App.tsx", {
     ...options,
     modules: {
-      "xshell-link": {
+      "xshell-link/native": {
         "Link.start": stand.start ?? (() => null),
         "Link.pair": (link: string) => {
           paired.push(link);

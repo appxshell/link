@@ -1,0 +1,5 @@
+{
+  // The types of NSH and of the Rust module, which `nsh check examples/client` generates.
+  "extends": "../examples/client/tsconfig.json",
+  "include": ["*.ts"]
+}

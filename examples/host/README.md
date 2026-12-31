@@ -32,8 +32,8 @@ Aning's phone is connected
 Aning's phone: "hello"
 ```
 
-It answers `hello, from Home computer`. To a stream that starts with the line `count` it sends a number a second, until
-the device ends its side.
+It answers `hello, from Home computer`. To a request for `/count` it sends a number a second, until
+the device wants no more.
 
 The first link comes by itself. For another device, press Enter, or start it with `--invite`. Whoever sees a link first
 can use it, so share the terminal's output only once the link is used or has expired.
@@ -75,8 +75,8 @@ For one more device, stop the container and run it once with `--invite`, or run 
 
 ## How it is made
 
-- `src/main.rs`: the options, and the loop that accepts connections, answers them and stops
+- `src/main.rs`: the options, the answers to requests, and stopping
 - `src/invitation.rs`: the QR code, the short code and what becomes of an invitation
 
-It uses only what [`xshell-link-sdk` offers any program](../../docs/reference/README.md). Its protocol, `xshell/sample/1`, is
-one two-way stream for each message: the text there, and the text back followed by `, from` and the host's name.
+It uses only what [`xshell-link-sdk` offers any program](../../docs/reference/README.md). It answers HTTP with axum:
+`POST /messages` with the text followed by `, from` and the host's name, and `GET /count` with a line each second.

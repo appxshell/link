@@ -12,10 +12,10 @@ use iroh_relay::server::{RelayConfig, Server, ServerConfig};
 use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
 use link_core::{
     Client, ClientConfig, DeviceConnection, Host, HostConfig, Invitation, KeyStore, PairingLink,
-    Presence,
+    Presence, StreamError,
     iroh::{
         Endpoint, EndpointAddr, EndpointId, RelayMode, RelayUrl, TransportAddr,
-        endpoint::{Connection, presets},
+        endpoint::{Connection, ReadToEndError, presets},
     },
 };
 use tempfile::TempDir;
@@ -107,6 +107,23 @@ pub async fn request(connection: &Connection, message: &str) -> String {
     send.write_all(message.as_bytes()).await.unwrap();
     send.finish().unwrap();
     String::from_utf8(receive.read_to_end(1024).await.unwrap()).unwrap()
+}
+
+/// Sends `message` on a stream that the client opens, and returns the whole answer.
+pub async fn ask(
+    client: &Client,
+    host: EndpointId,
+    alpn: &[u8],
+    message: &[u8],
+) -> Result<Vec<u8>, StreamError> {
+    let (mut send, mut receive) = client.open(host, alpn).await?;
+    send.write_all(message).await?;
+    send.finish().unwrap();
+    match receive.read_to_end(1024).await {
+        Ok(answer) => Ok(answer),
+        Err(ReadToEndError::Read(error)) => Err(error.into()),
+        Err(error) => panic!("{error}"),
+    }
 }
 
 /// Accepts one device and answers its first request with its name. Dropping what this returns closes the connection, so

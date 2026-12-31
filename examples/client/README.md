@@ -4,7 +4,7 @@ English | [简体中文](README.zh.md)
 
 The smallest NSH app on `xshell-link`: it joins computers with a pairing link or a short code, remembers them, shows
 which are online and by which path, sends them messages and
-lets them count on a stream that stays open.
+lets them count in an answer that goes on.
 Use it with the [sample host](../host/README.md) to try link, and as a start for an app of your own. link brings no
 screens, so those for joining and for the joined computers are here to copy from.
 

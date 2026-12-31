@@ -5,11 +5,14 @@ mod door;
 mod open_connections;
 mod presence;
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{error::Error, path::PathBuf, sync::Arc, time::Duration};
 
+use bytes::Bytes;
+use http::{Request, Response};
 use iroh::{Endpoint, EndpointId, RelayMap, RelayMode, RelayUrl, endpoint::Connection};
 use tokio::{sync::mpsc, time::timeout};
 use tokio_util::{sync::CancellationToken, task::AbortOnDropHandle};
+use tower_service::Service;
 use tracing::warn;
 
 pub use self::{code_door::CodeError, presence::DevicePresence};
@@ -23,7 +26,8 @@ use crate::{
     changes::{Changed, Changes},
     connection::{RESERVED_ALPNS, open_host_endpoint},
     control,
-    discovery::{Announcement, Service},
+    discovery::{Announcement, Service as Discovery},
+    exchange::{self, Body, Services},
     identity::KeyStore,
     name,
     pairing::{self, Invitation, Invitations, MAX_CODE_LIFETIME, PairingPage, Ticket},
@@ -74,7 +78,7 @@ pub struct Host {
     endpoint: Endpoint,
     door: Arc<Door>,
     relays: RelayMap,
-    discovery: Option<Service>,
+    discovery: Option<Discovery>,
     /// Takes the way in for each short code.
     codes: mpsc::Sender<CodeDoor>,
     pairing_page: Option<PairingPage>,
@@ -142,7 +146,7 @@ impl Host {
             let reserved = String::from_utf8_lossy(reserved).into_owned();
             return Err(StartError::ReservedAlpn(reserved));
         }
-        alpns.extend([pairing::ALPN, control::ALPN].map(<[u8]>::to_vec));
+        alpns.extend([pairing::ALPN, control::ALPN, exchange::ALPN].map(<[u8]>::to_vec));
 
         let (state_folder, key_store) = (config.state_folder, config.key_store);
         let (key, roster) = blocking(move || {
@@ -162,7 +166,7 @@ impl Host {
         let discovery = match config.discovery {
             None => None,
             Some(address) => Some(
-                Service::at(&address, &endpoint).ok_or(StartError::InvalidDiscovery(address))?,
+                Discovery::at(&address, &endpoint).ok_or(StartError::InvalidDiscovery(address))?,
             ),
         };
 
@@ -183,6 +187,7 @@ impl Host {
             open: OpenConnections::default(),
             presences: Presences::new(changed.clone()),
             changed,
+            services: Services::default(),
             endpoint: endpoint.clone(),
             relays,
         });
@@ -269,6 +274,22 @@ impl Host {
                 None => ticket.to_string(),
             }
         })
+    }
+
+    /// Answers the requests that devices [send](crate::Client::fetch) with `service`, from now on and in place of the one
+    /// before: any `tower` service of HTTP, such as an axum `Router`. Until it is called, a request gets status 503.
+    ///
+    /// The [`Device`] that asks is among the request's extensions. It is on the roster; what it may do is the app's to
+    /// say. When it goes away or gives the request up, the service's future or the answer's body is dropped.
+    pub fn serve<S, B>(&self, service: S)
+    where
+        S: Service<Request<Body>, Response = Response<B>> + Clone + Send + Sync + 'static,
+        S::Error: Into<Box<dyn Error + Send + Sync>>,
+        S::Future: Send,
+        B: http_body::Body<Data = Bytes> + Send + 'static,
+        B::Error: Into<Box<dyn Error + Send + Sync>>,
+    {
+        self.door.services.set(service);
     }
 
     /// The next connection from a device on the roster, on one of the app's protocols; `None` once the host has stopped.

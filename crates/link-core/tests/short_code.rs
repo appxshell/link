@@ -245,7 +245,7 @@ async fn a_person_types_the_code_sees_the_name_and_joins() {
     assert!(!invitation.code_voided().await);
     comes_online(&phone, site.host.id()).await;
     let (answer, _arrival) = tokio::join!(
-        phone.request(site.host.id(), support::APP, b"hello"),
+        support::ask(&phone, site.host.id(), support::APP, b"hello"),
         answer_next(&site.host),
     );
     assert_eq!(answer.unwrap(), b"hello, Aning's phone");

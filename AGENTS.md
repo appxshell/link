@@ -2,7 +2,7 @@
 
 link.xshell: App X Shell's device-to-device connections, built on iroh (link.xshell.app): direct connections first, a
 relay as fallback, self-hostable. It is a platform-layer package that apps embed, not an app. The design is settled and
-in `docs/`; in code there is so far pairing by link and by short code, connecting, finding a host on the local network, presence, requests and streams, in
+in `docs/`; in code there is so far pairing by link and by short code, connecting, finding a host on the local network, presence, HTTP requests and streams, in
 `link-core`, which programs use through `xshell-link-sdk` (Rust, both roles) and `xshell-link` (NSH apps, as clients),
 with a sample host and a sample client.
 
@@ -42,11 +42,12 @@ version in `package.json` under `engines.nsh`.
 
 ## Constraints
 
-- `link-core` and `xshell-link-sdk` never depend on NSH; `xshell-link` holds no connection logic. Nothing but those two
+- `link-core` and `xshell-link-sdk` never depend on NSH; `xshell-link` holds no connection logic, and its one TypeScript file
+  only makes NSH's `Request` and `Response`. Nothing but those two
   packages uses `link-core`, the samples included.
 - No screens in either package, and no ui.xshell outside the sample client.
-- No app's name, protocol, permissions or push in any module. link carries bytes and the peer device's identity, and
-  doesn't proxy HTTP.
+- No app's name, protocol, permissions or push in any module. link carries requests, bytes and the peer device's identity,
+  and proxies nothing.
 - The package, a host built on it, and Link Relay are things people will run or host themselves: no telemetry, and nothing that only works against our relay.
 - "App X Shell" and its logo are not licensed under Apache-2.0 (see `NOTICE`).
 

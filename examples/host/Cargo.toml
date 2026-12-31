@@ -9,7 +9,9 @@ rust-version = "1.91"
 publish = false
 
 [dependencies]
+axum.workspace = true
 clap.workspace = true
+http-body-util = { workspace = true, features = ["channel"] }
 qrcode.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
 xshell-link-sdk.workspace = true

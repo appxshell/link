@@ -11,7 +11,7 @@ Connections are sorted by ALPN:
 | ---------------------- | ----------------------------------------------------------- | --------------------------- |
 | `xshell/link/pair/1`   | Pairing                                                     | link, as host               |
 | `xshell/link/ctl/1`    | Control protocol: presence, goodbyes, addresses             | link, as host               |
-| `xshell/link/http/1`   | Planned: the app's requests, as HTTP                        | link, for the app's handler |
+| `xshell/link/http/1`   | The app's requests, as HTTP                                 | link, for the app's handler |
 | `xshell/link/manage/1` | Planned: a paired device manages the host's devices         | link, as host               |
 | `xshell/<app>/<n>`     | The app's own protocol, version `n`, such as `xshell/dsh/1` | The app, as host            |
 
@@ -28,7 +28,7 @@ link writes nothing for what iroh does, and looks there first:
 | From iroh                                                                                             | link adds                                       |
 | ----------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | Identity by key, encryption, direct paths through NATs, relays as a fallback, moving between networks | Nothing                                         |
-| Many streams on a connection, priorities, flow control                                                | HTTP on them (planned)                          |
+| Many streams on a connection, priorities, flow control                                                | HTTP on them                                    |
 | Noticing that the other side is gone, for each connection as long as it says                          | How long, and showing it                        |
 | The path in use, its round trip, whether the relay is connected                                       | Showing it                                      |
 | `iroh-relay`, `iroh-dns-server`                                                                       | Their configuration                             |
@@ -42,17 +42,19 @@ identity and needs an entitlement on iOS, so link has [its own](../decisions/001
 
 ## Streams
 
-An app has two ways to talk, and link adds no protocol of its own on top of either:
+An app has two ways to talk:
 
-- **Request**: one stream, bytes there and bytes back.
-- **Two-way stream**: open as long as both want it. One-way streams exist too, on the Rust side.
+- **Request**: HTTP/1.1, one request and its answer on a stream of link's own ALPN
+  ([0022](../decisions/0022-http-on-streams.md)). Either body can go on for as long as it likes.
+- **Two-way stream** on a protocol of the app's own, to which link adds nothing: open as long as both want it. One-way
+  streams exist too, on the Rust side.
 
-A device's requests and streams to one host on one protocol share one connection, which the client makes for the first
+A device's requests to one host share one connection, and so do its streams on one protocol, which the client makes for the first
 and keeps. Making one takes several round trips, and through a relay each is long. The connection isn't used for new
 ones after the host was offline in between: it may be dead without knowing.
 
-A host can also open streams to a connected device. link doesn't proxy HTTP
-([0005](../decisions/0005-app-protocols-on-streams.md)), and lending a host's local port to a device is not in the first
+A host can also open streams to a connected device. link proxies nothing: the app itself answers, in
+its own process ([0005](../decisions/0005-app-protocols-on-streams.md)). And lending a host's local port to a device is not in the first
 version.
 
 How streams share a connection. The numbers are defaults read in the source of iroh 1.7 and noq 1.7, not measurements:

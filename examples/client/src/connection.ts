@@ -1,12 +1,9 @@
-// The app's state, and what it does with link besides joining: starting, and the sample's protocol.
+// The app's state, and what it does with link besides joining: starting, and what it asks of a host.
 
 import { platform, signal } from "nsh";
 import { type JoinedHost, Link } from "xshell-link";
 
 import { inWords } from "./failures";
-
-/** The sample host's own protocol: text there, text back; or, after a first line `count`, a number a second. */
-const SAMPLE = "xshell/sample/1";
 
 /** Where the sample host leaves word of its short codes, when it is started with the same `--discovery`. */
 const DISCOVERY = "https://dns.link.xshell.app";
@@ -50,8 +47,8 @@ export async function start() {
 /** Sends text to a host, and resolves with its answer or with why there is none. */
 export async function send(host: JoinedHost, text: string): Promise<string> {
   try {
-    const answer = await Link.request(host.id, SAMPLE, new TextEncoder().encode(text));
-    return new TextDecoder().decode(answer);
+    const answer = await Link.fetch(host.id, "/messages", { method: "POST", body: text });
+    return await answer.text();
   } catch (error) {
     return inWords(error);
   }
@@ -62,27 +59,22 @@ export type Count = { stop: () => void; ended: Promise<string> };
 
 /** Lets a host count, and calls `onNumber` with each number as it comes. */
 export function count(host: JoinedHost, onNumber: (number: string) => void): Count {
-  const opening = Link.open(host.id, SAMPLE);
+  const stopping = new AbortController();
   const run = async () => {
     try {
-      const stream = await opening;
-      await stream.send(new TextEncoder().encode("count\n"));
+      const { body } = await Link.fetch(host.id, "/count", { signal: stopping.signal });
       const decoder = new TextDecoder();
       let rest = "";
-      for (;;) {
-        // eslint-disable-next-line no-await-in-loop -- the next bytes come after these
-        const bytes = await stream.read();
-        if (bytes === null) return "";
+      for await (const bytes of body ?? []) {
         // A line can come in pieces, and several at once.
         const lines = (rest + decoder.decode(bytes, { stream: true })).split("\n");
         rest = lines.pop() ?? "";
         lines.forEach(onNumber);
       }
+      return "";
     } catch (error) {
-      return inWords(error);
+      return stopping.signal.aborted ? "" : inWords(error);
     }
   };
-  // The host sees the end of this side, and ends its own.
-  const stop = () => void opening.then((stream) => stream.finish()).catch(() => {});
-  return { stop, ended: run() };
+  return { stop: () => stopping.abort(), ended: run() };
 }

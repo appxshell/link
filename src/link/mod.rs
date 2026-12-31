@@ -1,9 +1,10 @@
 //! `Link`, as TSX sees it: starting as a client, pairing by link and by short code, joined hosts with their presence,
-//! requests and streams.
+//! requests and streams. `src/index.ts` is the last of it: there requests get NSH's own `Request` and `Response`.
 //!
 //! link-core does the work on the runtime's threads. What is here turns TSX's values into its own and back, and keeps the
 //! app's one client.
 
+mod exchange;
 mod failure;
 mod found_host;
 mod stream;
@@ -24,7 +25,11 @@ use nsh_core::prelude::*;
 use tokio::sync::OnceCell;
 
 use self::failure::{failed, not_started, start_failed, unknown_host};
-pub use self::{found_host::FoundHost, stream::LinkStream};
+pub use self::{
+    exchange::{Exchange, RequestHead},
+    found_host::FoundHost,
+    stream::LinkStream,
+};
 
 /// The folder in the app's data folder that is link's.
 const STATE_FOLDER: &str = "link";
@@ -209,18 +214,9 @@ impl Link {
             .map_err(failed)
     }
 
-    /// Sends a message to a joined host on one of the app's protocols, such as `"xshell/my-app/1"`, and resolves with
-    /// the whole answer, up to 16 MiB.
-    pub async fn request(
-        host: String,
-        protocol: String,
-        message: Vec<u8>,
-    ) -> Result<Vec<u8>, JsError> {
-        let client = client()?;
-        let host = identity(&host)?;
-        off_engine(async move { client.request(host, protocol.as_bytes(), &message).await })
-            .await
-            .map_err(failed)
+    /// The start of a request to a joined host, for `Link.fetch` in `src/index.ts`.
+    pub async fn exchange(host: String, head: RequestHead) -> Result<Exchange, JsError> {
+        Exchange::new(client()?, identity(&host)?, head)
     }
 
     /// Opens a stream to a joined host on one of the app's protocols, which stays open as long as both sides want it. The

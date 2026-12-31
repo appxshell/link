@@ -7,12 +7,14 @@
 //! `docs/reference/` describes this interface with examples. This file is all of it: what link-core has beyond these names
 //! is link's own and changes without notice.
 
+/// The `http` crate whose requests and answers [`Client::fetch`] and [`Host::serve`] take and give.
+pub use link_core::http;
 /// The iroh this crate is built with. Its stream types are part of this interface, so take it from here: another version's
 /// types would not match.
 pub use link_core::iroh;
 pub use link_core::{
-    ChangeError, Changes, Client, ClientConfig, CodeError, ConnectError, Device, DeviceConnection,
-    DevicePresence, FindError, ForgetError, FoundHost, Host, HostConfig, InvalidCode, InvalidLink,
-    Invitation, JoinedHost, KeyStore, NOT_PAIRED, PairError, PairingLink, Path, Platform, Presence,
-    RequestError, ShortCode, StartError, StreamError,
+    Body, ChangeError, Changes, Client, ClientConfig, CodeError, ConnectError, Device,
+    DeviceConnection, DevicePresence, FindError, ForgetError, FoundHost, Host, HostConfig,
+    InvalidCode, InvalidLink, Invitation, JoinedHost, KeyStore, NOT_PAIRED, PairError, PairingLink,
+    Path, Platform, Presence, ShortCode, StartError, StreamError,
 };

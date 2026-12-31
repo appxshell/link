@@ -13,22 +13,19 @@ use std::{
     time::Duration,
 };
 
+use axum::{
+    Extension, Router,
+    body::{Body, Bytes},
+    extract::{DefaultBodyLimit, State},
+    routing::{get, post},
+};
 use clap::Parser;
+use http_body_util::channel::Channel;
 use tokio::{select, sync::mpsc, time::interval};
 use xshell_link_sdk::{
-    DeviceConnection, DevicePresence, Host, HostConfig, KeyStore, StartError,
-    iroh::{
-        RelayMode, RelayUrl,
-        endpoint::{RecvStream, SendStream},
-    },
+    Device, DevicePresence, Host, HostConfig, KeyStore, StartError,
+    iroh::{RelayMode, RelayUrl},
 };
-
-/// The sample's own protocol. A request is one two-way stream, with text there and text back. A stream whose first line
-/// is [`COUNT`] stays open, and the host counts on it.
-const SAMPLE: &[u8] = b"xshell/sample/1";
-
-/// The first line of a stream on which the host sends a number a second, a line each, until the device ends its side.
-const COUNT: &[u8] = b"count\n";
 
 /// The longest message it reads, in bytes.
 const MAX_MESSAGE: usize = 64 * 1024;
@@ -106,13 +103,11 @@ async fn main() -> ExitCode {
     if invite || devices.is_empty() {
         tokio::spawn(invitation::offer(Arc::clone(&host), with_code));
     }
+    host.serve(app(name.clone()));
     tokio::spawn(tell_who_is_there(Arc::clone(&host)));
     let mut enter = enter_pressed();
     loop {
         select! {
-            Some(arrival) = host.accept() => {
-                tokio::spawn(serve(arrival, name.clone()));
-            }
             Some(()) = enter.recv() => {
                 tokio::spawn(invitation::offer(Arc::clone(&host), with_code));
             }
@@ -139,7 +134,7 @@ async fn start(options: Options) -> Result<Host, StartError> {
         announce_locally: !options.unannounced,
         discovery: options.discovery,
         pairing_page: Some(options.pairing_page),
-        alpns: vec![SAMPLE.to_vec()],
+        alpns: Vec::new(),
     })
     .await
 }
@@ -180,61 +175,43 @@ async fn tell_who_is_there(host: Arc<Host>) {
     }
 }
 
-/// Stays with a device's connection until it ends, and answers each message.
-async fn serve(arrival: DeviceConnection, name: String) {
-    let device = arrival.device.name;
-    while let Ok((send, receive)) = arrival.connection.accept_bi().await {
-        tokio::spawn(answer(send, receive, device.clone(), name.clone()));
-    }
+/// What the host does for its devices.
+fn app(name: String) -> Router {
+    Router::new()
+        .route("/messages", post(answer))
+        .route("/count", get(count))
+        .layer(DefaultBodyLimit::max(MAX_MESSAGE))
+        .with_state(name)
 }
 
-async fn answer(mut send: SendStream, mut receive: RecvStream, device: String, name: String) {
-    let mut message = Vec::new();
-    loop {
-        match receive.read_chunk(MAX_MESSAGE).await {
-            Ok(Some(more)) => message.extend_from_slice(&more),
-            // The device has said all.
-            Ok(None) => break,
-            Err(_) => return,
-        }
-        if message == COUNT {
-            return count(send, receive, &device).await;
-        }
-        if message.len() > MAX_MESSAGE {
-            return;
-        }
-    }
-    let message = String::from_utf8_lossy(&message);
+async fn answer(
+    State(name): State<String>,
+    Extension(device): Extension<Device>,
+    message: String,
+) -> String {
     // With escapes: a message comes from outside, and mustn't act on this terminal.
-    println!("{device}: {message:?}");
-    let answer = format!("{message}, from {name}");
-    if send.write_all(answer.as_bytes()).await.is_ok() {
-        // Fails only when the device has already left.
-        let _ = send.finish();
-    }
+    println!("{}: {message:?}", device.name);
+    format!("{message}, from {name}")
 }
 
-/// Counts for a device, one number a second, until it ends its side or is gone.
-async fn count(mut send: SendStream, mut receive: RecvStream, device: &str) {
-    println!("{device}: counting");
-    let mut second = interval(Duration::from_secs(1));
-    let mut number = 0;
-    loop {
-        select! {
-            _ = second.tick() => {
-                number += 1;
-                if send.write_all(format!("{number}\n").as_bytes()).await.is_err() {
-                    break;
-                }
-            }
-            // Its end, or an error: either way it wants no more.
-            _ = receive.read_chunk(1) => {
-                let _ = send.finish();
+/// Sends a number a second, a line each, until the device wants no more or is gone.
+async fn count(Extension(device): Extension<Device>) -> Body {
+    println!("{}: counting", device.name);
+    let (mut numbers, body) = Channel::<Bytes>::new(1);
+    tokio::spawn(async move {
+        let mut second = interval(Duration::from_secs(1));
+        let mut number = 0;
+        loop {
+            second.tick().await;
+            let line = format!("{}\n", number + 1);
+            if numbers.send_data(line.into()).await.is_err() {
                 break;
             }
+            number += 1;
         }
-    }
-    println!("{device}: counted to {number}");
+        println!("{}: counted to {number}", device.name);
+    });
+    Body::new(body)
 }
 
 /// Hears each press of Enter, when a person is there to press it.

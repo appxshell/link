@@ -5,9 +5,9 @@
 ## Usage
 
 For the always-on program that a person's devices connect to. It invites devices to pair, keeps the roster of those it
-trusts, and hands the program a connection only when it comes from one of them.
+trusts, and answers requests only when they come from one of them.
 
-Search terms: server, daemon, headless, pair, QR code, accept connections, trusted devices, device list, unpair, forget
+Search terms: server, daemon, headless, HTTP, axum, serve, pair, QR code, accept connections, trusted devices, device list, unpair, forget
 a device.
 
 ## When not to use
@@ -29,13 +29,31 @@ a device.
 | `Host::invite(lifetime)`           | `Invitation`                    | Offers to pair one device within `lifetime`, at most an hour. Five minutes is plenty for one person with both devices at hand. Waits up to 10 seconds for a relay, so that the link works from elsewhere                                                                                    |
 | `Host::invite_with_code(lifetime)` | `Result<Invitation, CodeError>` | The same, with a [short code](short-code.md) to type besides the link, for a device where the link can be neither scanned nor pasted. Lasts 10 minutes at most, link and all. Call it only when a person asks for a code: each opens a second way in, at which anyone can guess three times |
 | `Host::accept()`                   | `Option<DeviceConnection>`      | The next connection from a device on the roster; `None` once the host has stopped. A program with ALPNs of its own calls it in a loop, from one task or several                                                                                                                             |
-| null                               | `Host::rename(id, name)`        | `Result<(), ChangeError>`                                                                                                                                                                                                                                                                   | Changes a device's name. Drops the spaces around it; 1 to 64 characters are left, none a control character |
+| `Host::serve(service)`             | `()`                            | Answers the devices' [requests](#requests) with any `tower` service of HTTP, such as an axum `Router`, from now on. A second call replaces the first. Until it is called, a request gets status 503                                                                                         |
+| `Host::devices()`                  | `Vec<Device>`                   | The devices this host trusts, the one that paired first at the front                                                                                                                                                                                                                        |
+| `Host::presence(id)`               | `Option<DevicePresence>`        | Whether a device is there now. `None` when it isn't on the roster                                                                                                                                                                                                                           |
+| `Host::changes()`                  | `Changes`                       | Tells when `devices` or the presence of one has changed: `while changes.next().await { … }`. Several changes may count as one. `next` returns `false` once the host is dropped                                                                                                              |
+| `Host::rename(id, name)`           | `Result<(), ChangeError>`       | Changes a device's name. Drops the spaces around it; 1 to 64 characters are left, none a control character                                                                                                                                                                                  |
 | `Host::revoke(id)`                 | `Result<Device, ChangeError>`   | Takes a device off the roster and closes its connections. Returns what the roster knew of it, so the app can delete what it kept for the device. To come back, the device has to pair again                                                                                                 |
 | `Host::stop()`                     | `()`                            | Closes every connection and waits until the devices have been told, or a few seconds have passed. They then show the host offline at once. Dropping a `Host` instead leaves them to notice by silence                                                                                       |
 
-All but `id`, `devices`, `presence` and `changes` are `async` and need a Tokio runtime. All take `&self`, so an `Arc<Host>` serves several
+All but `id`, `serve`, `devices`, `presence` and `changes` are `async` and need a Tokio runtime. All take `&self`, so an `Arc<Host>` serves several
 tasks. `rename` and `revoke` have saved the change when they return, and finish it even when their future is dropped; on
 an error nothing has changed.
+
+### Requests
+
+A device sends them with [`Client::fetch`](client.md#functions) or [`Link.fetch`](link.md#functions). They are HTTP/1.1, and
+link's own; the host opens no port for them.
+
+- **Who asks** is a [`Device`](#device) among the request's extensions: `Extension<Device>` in an axum handler. It is on
+  the roster at that moment. What it may do is the app's to say. No header tells it, since a device could write one.
+- **The request's body** is a [`Body`](client.md#body). link sets no limit on it; axum's own extractors take 2 MB unless told
+  otherwise.
+- **An answer can go on** for as long as its body does, which is how a host keeps telling a device something. Other
+  requests are answered meanwhile. A device has at most 100 requests open at a time; more wait.
+- **When the device gives the request up**, goes away or is revoked, the handler's future or the answer's body is dropped.
+- A service that returns an error gives the device status 500, and the error goes to the log.
 
 ### `HostConfig`
 
@@ -51,7 +69,7 @@ Every field is given: link picks no folder, no relay and no name for a program.
 | `announce_locally` | `bool`           | Whether the host says [on its local networks](local-network.md) where it is, so that a paired device there finds it at a new address and with no relay. `true` for a computer at home or in an office. The name it says stays the same on every network, so a host that travels may want `false`                              |
 | `discovery`        | `Option<String>` | The web address of the [discovery service](short-code.md#the-place), such as `https://dns.example.com`, by which a device finds this host with a short code. The device needs the same one. `None` when there is none, and then `invite_with_code` fails. The service sees this computer's IP address whenever a code is made |
 | `pairing_page`     | `Option<String>` | The page of the app's own site that [pairing links](pairing.md#the-link) lead to: `https`, with no `#`. `None` when the app has no site, and then an invitation is the ticket alone                                                                                                                                           |
-| `alpns`            | `Vec<Vec<u8>>`   | The app's own protocols, such as `b"xshell/<app>/1"`, the preferred first. None may start with `xshell/link/`                                                                                                                                                                                                                 |
+| `alpns`            | `Vec<Vec<u8>>`   | The app's own protocols, such as `b"xshell/<app>/1"`, the preferred first, for `accept`. None may start with `xshell/link/`. Empty when requests are all the app needs                                                                                                                                                        |
 
 ### `KeyStore`
 
@@ -165,9 +183,10 @@ The codes from `0x6c696e00` to `0x6c696eff` are link's; an app that closes a con
 Start a host, pair one device, and answer what devices send:
 
 ```rust
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
-use xshell_link_sdk::{DeviceConnection, Host, HostConfig, KeyStore, iroh::RelayMode};
+use axum::{Extension, Router, routing::post};
+use xshell_link_sdk::{Device, Host, HostConfig, KeyStore, iroh::RelayMode};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -180,36 +199,50 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         announce_locally: true,
         discovery: None,
         pairing_page: Some("https://my-app.example.com/pair".to_owned()),
-        alpns: vec![b"xshell/my-app/1".to_vec()],
+        alpns: Vec::new(),
     };
     let host = Host::start(config).await.unwrap_or_else(|error| {
         eprintln!("{error}");
         std::process::exit(1);
     });
-    let host = Arc::new(host);
+    host.serve(Router::new().route("/messages", post(answer)));
 
     let invitation = host.invite(Duration::from_secs(5 * 60)).await;
     println!("Open this on your other device: {}", invitation.link());
-    tokio::spawn(async move {
-        match invitation.paired().await {
-            Some(device) => println!("{} has joined", device.name),
-            None => println!("Nobody joined in time"),
-        }
-    });
-
-    while let Some(arrival) = host.accept().await {
-        tokio::spawn(answer(arrival));
+    match invitation.paired().await {
+        Some(device) => println!("{} has joined", device.name),
+        None => println!("Nobody joined in time"),
     }
+
+    tokio::signal::ctrl_c().await?;
+    host.stop().await;
     Ok(())
 }
 
-async fn answer(DeviceConnection { device, connection, .. }: DeviceConnection) {
+async fn answer(Extension(device): Extension<Device>, message: String) -> &'static str {
+    println!("{}: {message:?}", device.name);
+    "got it"
+}
+```
+
+Take connections on a protocol of the app's own, one of `alpns`:
+
+```rust
+use xshell_link_sdk::{DeviceConnection, Host};
+
+async fn take(host: &Host) {
+    while let Some(arrival) = host.accept().await {
+        tokio::spawn(echo(arrival));
+    }
+}
+
+async fn echo(DeviceConnection { device, connection, .. }: DeviceConnection) {
     while let Ok((mut send, mut receive)) = connection.accept_bi().await {
         let Ok(message) = receive.read_to_end(64 * 1024).await else {
             continue;
         };
-        println!("{}: {}", device.name, String::from_utf8_lossy(&message));
-        if send.write_all(b"got it").await.is_ok() {
+        println!("{} sent {} bytes", device.name, message.len());
+        if send.write_all(&message).await.is_ok() {
             let _ = send.finish();
         }
     }

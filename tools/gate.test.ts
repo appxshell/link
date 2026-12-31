@@ -54,8 +54,9 @@ test("only link's packages are built on link-core", () => {
 });
 
 test("the nshm brings no screens", () => {
-  expect(checkNoScreens({ name: "xshell-link", nsh: ">=0.12.0" })).toEqual([]);
-  expect(checkNoScreens({ exports: {}, dependencies: {} })).toHaveLength(2);
+  expect(checkNoScreens({ exports: { "xshell-link": "src/index.ts" } })).toEqual([]);
+  const screens = { exports: { "xshell-link/ui": "ui/index.tsx" }, dependencies: { "xshell-ui": {} } };
+  expect(checkNoScreens(screens)).toHaveLength(2);
 });
 
 test("link's code names no app", () => {
