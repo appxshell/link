@@ -1,45 +1,32 @@
-// The one screen: pairing, the joined hosts, messages to the one picked, and this computer as a host.
+// The first screen. On a phone the computers it is paired with, or how to pair with one. On a computer first what others
+// need of it, since that is where they get their pairing code.
 
-import { platform, Scroll, View } from "nsh";
+import { Scroll, View } from "nsh";
+import { NavPage } from "nsh/base";
 import { t } from "nsh/i18n";
 import { Text } from "xshell-ui";
 
-import { current, hosts, pick, startFailure } from "./connection";
-import { HostList } from "./HostList";
-import { Messages } from "./Messages";
-import { PairDevice } from "./PairDevice";
+import { ON_PHONE } from "./device";
+import { MyComputers } from "./MyComputers";
 import { ThisComputer } from "./ThisComputer";
 
 export function Home() {
-  // A phone leaves its devices as soon as the app leaves the screen.
-  const onPhone = platform.os === "ios" || platform.os === "android";
   return (
-    <Scroll class="bg-layer-base-bg flex-1">
-      <View class="w-full max-w-xl gap-6 self-center p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
-        <Text role="headline" headingLevel={1}>
-          {t("pair.title")}
-        </Text>
-        <If when={startFailure() === ""} else={<Text tone="destructive">{startFailure()}</Text>}>
-          <PairDevice onPaired={pick} />
-        </If>
-        <View class="gap-2">
-          <Text role="title" headingLevel={2}>
-            {t("hosts.title")}
-          </Text>
-          <HostList hosts={hosts()} selected={current()?.id} onSelect={pick} />
+    <NavPage headerVisible={false}>
+      <Scroll testID="home" class="bg-layer-base-bg flex-1" keyboardShouldPersistTaps="handled">
+        <View class="w-full max-w-xl gap-8 self-center p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+          {/* A phone would leave its devices as soon as the app leaves the screen. */}
+          <If when={!ON_PHONE}>
+            <View class="gap-3">
+              <Text role="headline" headingLevel={1}>
+                {t("host.title")}
+              </Text>
+              <ThisComputer />
+            </View>
+          </If>
+          <MyComputers />
         </View>
-        <Each of={hosts().filter((host) => host.id === current()?.id)} key={(host) => host.id}>
-          {(host) => <Messages host={host()} />}
-        </Each>
-        <If when={!onPhone}>
-          <View class="gap-2">
-            <Text role="title" headingLevel={2}>
-              {t("host.title")}
-            </Text>
-            <ThisComputer />
-          </View>
-        </If>
-      </View>
-    </Scroll>
+      </Scroll>
+    </NavPage>
   );
 }

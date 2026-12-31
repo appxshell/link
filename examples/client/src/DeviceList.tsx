@@ -3,7 +3,7 @@
 import { signal, View } from "nsh";
 import { t } from "nsh/i18n";
 import type { PairedDevice } from "xshell-link";
-import { AlertDialog, Button, ListGroup, ListRow, Text } from "xshell-ui";
+import { AlertDialog, Button, Card, ListGroup, ListRow, Text } from "xshell-ui";
 
 import { inWords } from "./failures";
 import { presenceInWords } from "./LinkStatus";
@@ -34,27 +34,28 @@ export function DeviceList(props: DeviceListProps) {
   };
   return (
     <View testID={props.testID}>
-      <If when={props.devices.length === 0}>
-        <Text tone="muted">{t("devices.none")}</Text>
-      </If>
-      <ListGroup>
-        <Each of={props.devices} key={(device) => device.id}>
-          {(device) => (
-            <ListRow
-              title={device().name}
-              subtitle={status(device())}
-              trailing={
-                <Button
-                  variant="ghost"
-                  label={t("devices.remove")}
-                  accessibilityLabel={`${t("devices.remove")}: ${device().name}`}
-                  onPress={() => leaving.set(device())}
+      <If when={props.devices.length > 0} else={<Text tone="muted">{t("devices.none")}</Text>}>
+        <Card>
+          <ListGroup>
+            <Each of={props.devices} key={(device) => device.id}>
+              {(device) => (
+                <ListRow
+                  title={device().name}
+                  subtitle={status(device())}
+                  trailing={
+                    <Button
+                      variant="ghost"
+                      label={t("devices.remove")}
+                      accessibilityLabel={`${t("devices.remove")}: ${device().name}`}
+                      onPress={() => leaving.set(device())}
+                    />
+                  }
                 />
-              }
-            />
-          )}
-        </Each>
-      </ListGroup>
+              )}
+            </Each>
+          </ListGroup>
+        </Card>
+      </If>
       <AlertDialog
         testID="remove-question"
         open={leaving() !== null}

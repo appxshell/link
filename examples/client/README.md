@@ -17,7 +17,8 @@ nsh run examples/client
 ```
 
 Start the sample host on the same computer or another one, and scan the QR code it shows, or paste the text below it.
-That pairs the two at once. Then send a message: the answer is the message with the host's name after it. Press **Count**, and the host sends a number a
+That pairs the two at once, and the page of the computer opens. Send a message there: the answer is the message with the
+host's name after it. Press **Count**, and the host sends a number a
 second until you stop it; messages are still answered at once.
 
 ## Two computers with this app alone
@@ -25,7 +26,7 @@ second until you stop it; messages are still answered at once.
 On one, turn on the switch that lets devices pair with this computer, and show a pairing code. On the other, scan it, or
 copy the text and paste it. Each then shows the other online, and the first answers messages and counts, as the sample
 host does. It is a host only while the switch is on and the app is open. Without a relay both have to be on the same network. To
-reach it from elsewhere, enter a relay's address under the switch before turning it on:
+reach it from elsewhere, enter a relay's address under **Relay** before turning the switch on:
 [one of your own](../../deploy/README.md), for example. The app keeps it for the next time. After a change, devices
 elsewhere have to connect once on the same network; an app that spares them that passes
 [`nextRelays`](../../docs/reference/link-host.md#hostoptions) first.
@@ -50,11 +51,14 @@ link takes a pairing code as text and leaves the camera to the app. This one use
 
 - `App.tsx`: the entry
 - `theme.json`: ui.xshell's theme for apps, unchanged. Yours has your colors in it
-- `src/Home.tsx`: the screen
+- `src/Home.tsx`, `src/HostPage.tsx`, `src/navigation.ts`: the first screen, the page of one computer, and the way
+  between them. On a phone the system draws the header and the way back
+- `src/MyComputers.tsx`: how to pair with the first computer, and then the list, with another behind a button
 - `src/PairDevice.tsx`: pairing with a scanned or pasted code
 - `src/CodeScanner.tsx`, `src/scanning.ts`: the camera picture, and looking for a code in it
 - `src/PairingCode.tsx`, `src/QrCode.tsx`: a pairing code to show, as a QR code and as text
 - `src/HostList.tsx`, `src/LinkStatus.tsx`: the paired computers, and whether one can be reached
+- `src/device.ts`: what this device is, and what others show it as
 - `src/Messages.tsx`: what the sample does with a host: messages and the count
 - `src/ThisComputer.tsx`, `src/DeviceList.tsx`: this computer as a host, and the devices paired with it
 - `src/HostDevices.tsx`: the devices of a paired computer, managed from here

@@ -3,7 +3,7 @@
 import { signal, View } from "nsh";
 import { t } from "nsh/i18n";
 import { type JoinedHost, Link } from "xshell-link";
-import { Button, Field, FieldDescription, FieldError, FieldLabel, Input } from "xshell-ui";
+import { Button, Field, FieldError, FieldLabel, Input } from "xshell-ui";
 
 import { CodeScanner } from "./CodeScanner";
 import { inWords } from "./failures";
@@ -11,6 +11,8 @@ import { inWords } from "./failures";
 export function PairDevice(props: { onPaired: (host: JoinedHost) => void }) {
   const entered = signal("");
   const scanning = signal(false);
+  // The field shows once the person wants it, or when a scanned code has failed and can be tried again.
+  const pasting = signal(false);
   const pairing = signal(false);
   const failure = signal("");
 
@@ -22,10 +24,12 @@ export function PairDevice(props: { onPaired: (host: JoinedHost) => void }) {
     try {
       const host = await Link.pair(code);
       entered.set("");
+      pasting.set(false);
       props.onPaired(host);
     } catch (error) {
       // The code stays, for another try.
       failure.set(inWords(error));
+      pasting.set(true);
     }
     pairing.set(false);
   };
@@ -41,6 +45,7 @@ export function PairDevice(props: { onPaired: (host: JoinedHost) => void }) {
           <Button
             variant="primary"
             label={t("pair.scan")}
+            busy={pairing() && !pasting()}
             disabled={pairing()}
             onPress={() => {
               enter("");
@@ -58,31 +63,36 @@ export function PairDevice(props: { onPaired: (host: JoinedHost) => void }) {
           }}
         />
       </If>
-      <Field>
-        <FieldLabel>{t("pair.code")}</FieldLabel>
-        <View class="flex-row items-center gap-2">
-          <Input
-            class="flex-1"
-            value={entered()}
-            clearable
-            disabled={pairing()}
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="go"
-            submitBehavior="submit"
-            onChange={({ value }) => enter(value)}
-            onSubmit={() => void pair()}
-          />
-          <Button
-            label={t("pair.pair")}
-            busy={pairing()}
-            disabled={entered().trim() === ""}
-            onPress={() => void pair()}
-          />
-        </View>
-        <FieldDescription>{t("pair.paste")}</FieldDescription>
-        <FieldError>{failure() || undefined}</FieldError>
-      </Field>
+      <If
+        when={pasting()}
+        else={<Button variant="ghost" label={t("pair.paste")} disabled={pairing()} onPress={() => pasting.set(true)} />}
+      >
+        <Field>
+          <FieldLabel>{t("pair.code")}</FieldLabel>
+          <View class="flex-row items-center gap-2">
+            <Input
+              class="flex-1"
+              autoFocus
+              value={entered()}
+              clearable
+              disabled={pairing()}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="go"
+              submitBehavior="submit"
+              onChange={({ value }) => enter(value)}
+              onSubmit={() => void pair()}
+            />
+            <Button
+              label={t("pair.pair")}
+              busy={pairing()}
+              disabled={entered().trim() === ""}
+              onPress={() => void pair()}
+            />
+          </View>
+          <FieldError>{failure() || undefined}</FieldError>
+        </Field>
+      </If>
     </View>
   );
 }

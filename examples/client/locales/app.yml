@@ -21,12 +21,12 @@ stop_counting:
   zh-TW: 停止數數
 
 pair.title:
-  en: "Pair with a computer"
-  zh-CN: "配对电脑"
-  zh-TW: "配對電腦"
+  en: "Connect your computer"
+  zh-CN: "连接你的电脑"
+  zh-TW: "連接你的電腦"
 
 pair.scan:
-  en: "Scan its pairing code"
+  en: "Scan the pairing code"
   zh-CN: "扫描配对码"
   zh-TW: "掃描配對碼"
 
@@ -36,9 +36,9 @@ pair.code:
   zh-TW: "配對碼"
 
 pair.paste:
-  en: "Without a camera, copy the code on the computer and paste it here"
-  zh-CN: "没有相机时，在电脑上复制配对码，粘贴到这里"
-  zh-TW: "沒有相機時，在電腦上複製配對碼，貼到這裡"
+  en: "Paste the pairing code"
+  zh-CN: "粘贴配对码"
+  zh-TW: "貼上配對碼"
 
 pair.pair:
   en: "Pair"
@@ -66,12 +66,12 @@ scan.failed:
   zh-TW: "相機停止運作了。請重試，或改為貼上配對碼。"
 
 hosts.forget:
-  en: "Forget"
-  zh-CN: "移除"
-  zh-TW: "移除"
+  en: "Remove this computer"
+  zh-CN: "移除这台电脑"
+  zh-TW: "移除這部電腦"
 
 hosts.forget_host:
-  en: "Forget %{host}?"
+  en: "Remove %{host}?"
   zh-CN: "移除“%{host}”？"
   zh-TW: "移除「%{host}」？"
 
@@ -81,14 +81,9 @@ hosts.cancel:
   zh-TW: "取消"
 
 hosts.title:
-  en: "Paired computers"
-  zh-CN: "已配对的电脑"
-  zh-TW: "已配對的電腦"
-
-hosts.none:
-  en: "No computers paired yet"
-  zh-CN: "还没有配对任何电脑"
-  zh-TW: "還沒有配對任何電腦"
+  en: "My computers"
+  zh-CN: "我的电脑"
+  zh-TW: "我的電腦"
 
 hosts.forget_means:
   en: "To pair again you need a new code. The computer keeps this device on its list until you remove it there."
@@ -154,11 +149,6 @@ code.copy:
   en: "Copy code"
   zh-CN: "复制配对码"
   zh-TW: "複製配對碼"
-
-devices.show:
-  en: "Show its devices"
-  zh-CN: "显示它的设备"
-  zh-TW: "顯示它的裝置"
 
 devices.refresh:
   en: "Refresh"
@@ -275,3 +265,43 @@ failures.ERR_LINK_NOT_PAIRED:
   en: "The computer has removed this device. Pair again with a new code."
   zh-CN: "这台电脑已移除这台设备。请用新的配对码重新配对。"
   zh-TW: "這部電腦已移除這部裝置。請用新的配對碼重新配對。"
+
+pair.how:
+  en: "Show the pairing code on the computer, then scan it with this device."
+  zh-CN: "在电脑上显示配对码，然后用这台设备扫描。"
+  zh-TW: "在電腦上顯示配對碼，然後用這部裝置掃描。"
+
+pair.another:
+  en: "Connect another computer"
+  zh-CN: "连接另一台电脑"
+  zh-TW: "連接另一部電腦"
+
+hosts.back:
+  en: "Back"
+  zh-CN: "返回"
+  zh-TW: "返回"
+
+try:
+  en: "Try it"
+  zh-CN: "试一试"
+  zh-TW: "試一試"
+
+devices.title:
+  en: "Its devices"
+  zh-CN: "它的设备"
+  zh-TW: "它的裝置"
+
+devices.when_online:
+  en: "They show once the computer is online."
+  zh-CN: "电脑在线时才能显示。"
+  zh-TW: "電腦在線上時才會顯示。"
+
+host.relay_address:
+  en: "Address of the relay"
+  zh-CN: "中继地址"
+  zh-TW: "中繼位址"
+
+host.no_relay:
+  en: "None"
+  zh-CN: "未设置"
+  zh-TW: "未設定"

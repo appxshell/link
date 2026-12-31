@@ -3,12 +3,12 @@
 import { signal } from "nsh";
 import { type JoinedHost, Link } from "xshell-link";
 
-import { DEVICE_NAME } from "./deviceName";
+import { DEVICE_NAME } from "./device";
 import { inWords } from "./failures";
 
 const joined = await Link.hosts();
+const begun = signal(false);
 const failure = signal("");
-const picked = signal("");
 
 /** The hosts this device has joined (tracked where it is read). */
 export const hosts = () => joined();
@@ -16,11 +16,8 @@ export const hosts = () => joined();
 /** Why this device can't start, or nothing (tracked where it is read). */
 export const startFailure = () => failure();
 
-/** The host the person picked, or else the first (tracked where it is read). */
-export const current = () => joined().find((host) => host.id === picked()) ?? joined()[0];
-
-/** Shows a host. */
-export const pick = (host: JoinedHost) => picked.set(host.id);
+/** Whether `hosts` and `startFailure` say how it is, and not only that nothing is known yet (tracked where it is read). */
+export const started = () => begun();
 
 /** Starts this device. */
 export async function start() {
@@ -29,6 +26,7 @@ export async function start() {
   } catch (error) {
     failure.set(inWords(error));
   }
+  begun.set(true);
 }
 
 /** Sends text to a host, and resolves with its answer or with why there is none. */

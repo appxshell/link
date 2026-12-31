@@ -3,7 +3,7 @@
 import { signal, Storage } from "nsh";
 import { type LinkHandler, LinkHost } from "xshell-link";
 
-import { DEVICE_NAME } from "./deviceName";
+import { DEVICE_NAME } from "./device";
 
 const paired = await LinkHost.devices();
 const running = signal(false);

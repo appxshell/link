@@ -288,7 +288,7 @@ fn open_as(folder: &Path, os: Os, idiom: Idiom) -> Headless {
     config.ui_sets = ui_sets();
     config.data_dir = Some(folder.to_owned());
     let mut app = Headless::start(config).unwrap();
-    app.wait_for("Pair with a computer").unwrap();
+    app.wait_for("id:home").unwrap();
     app
 }
 
@@ -455,15 +455,28 @@ async fn echo(mut send: SendStream, mut receive: RecvStream) {
     send.finish().unwrap();
 }
 
-/// Pastes `code` and pairs with it.
+/// Pastes `code` on the first screen and pairs with it.
 fn pair(app: &mut Headless, code: &str) {
+    if app.shows("My computers") {
+        app.press("label:Connect another computer").unwrap();
+    }
+    shows(app, "role:button[Paste the pairing code]");
+    app.press("role:button[Paste the pairing code]").unwrap();
     app.type_text("label:Pairing code", code).unwrap();
     app.press("role:button[Pair]").unwrap();
 }
 
-/// Waits until the app has a computer to send to.
+/// Waits until the app shows the page of the computer it has paired with, to send to.
 fn paired(app: &mut Headless) {
     shows(app, "role:button[Send]");
+}
+
+/// Opens the page of a computer that the app has paired with before.
+fn open_computer(app: &mut Headless, name: &str) {
+    let row = format!("id:hosts >> text:{name}");
+    shows(app, &row);
+    app.press(&row).unwrap();
+    paired(app);
 }
 
 /// Waits for `text`, longer than NSH's own steps do: this goes over a network.
@@ -484,7 +497,7 @@ fn a_person_pairs_and_is_answered_after_a_restart_too() {
     drop(app);
 
     let mut app = open(data.path());
-    paired(&mut app);
+    open_computer(&mut app, "Home computer");
     app.press("role:button[Send]").unwrap();
     shows(&mut app, "hello, from Home computer");
 }
@@ -586,6 +599,7 @@ fn two_people_connect_their_computers_with_the_sample_client_alone() {
     drop(client);
     shows(&mut host, "id:devices >> text:Offline");
     let mut client = open_on_computer(laptop.path());
+    open_computer(&mut client, "Sample client on macOS");
     shows(&mut client, "id:status >> text:/^Online/");
     shows(&mut host, "id:devices >> text:/^Online/");
 
@@ -610,7 +624,9 @@ fn a_person_chooses_the_relay_of_their_computer() {
         // The second time it is there already.
         let mut host = open_on_computer(folder.path());
         if !entered.is_empty() {
-            host.type_text("label:Relay", entered).unwrap();
+            host.press("id:relay-trigger").unwrap();
+            host.type_text("label:Address of the relay", entered)
+                .unwrap();
         }
         host.press("label:Let devices connect to this computer")
             .unwrap();
@@ -750,7 +766,6 @@ fn a_person_manages_the_computer_from_another_device() {
     paired(&mut phone);
     shows(&mut phone, "id:status >> text:/^Online/");
 
-    phone.press("role:button[Show its devices]").unwrap();
     shows(
         &mut phone,
         "id:host-devices >> text:/^This device · Online/",
@@ -803,7 +818,7 @@ fn a_used_code_is_refused_and_pairs_nothing() {
         &mut app,
         "This code has already been used. Make a new one on the computer.",
     );
-    assert!(app.shows("No computers paired yet"));
+    assert!(app.shows("Connect your computer"));
 }
 
 #[test]
@@ -813,6 +828,7 @@ fn a_pairing_that_could_not_be_saved_is_tried_again_with_the_same_code() {
     let mut app = open(data.path());
     pair(&mut app, &first.code());
     paired(&mut app);
+    app.back().unwrap();
     // A folder where the list of joined hosts goes, so that it can't be written.
     let list = data.path().join("link/hosts.json");
     fs::remove_file(&list).unwrap();
@@ -826,7 +842,9 @@ fn a_pairing_that_could_not_be_saved_is_tried_again_with_the_same_code() {
     fs::remove_dir(&list).unwrap();
     app.press("role:button[Pair]").unwrap();
 
-    shows(&mut app, "text:Forget >> nth=1");
+    paired(&mut app);
+    app.back().unwrap();
+    shows(&mut app, "id:hosts >> text:Home computer >> nth=1");
 }
 
 #[test]
@@ -837,16 +855,19 @@ fn a_removed_device_is_told_and_can_forget_the_computer() {
     pair(&mut app, &computer.code());
     paired(&mut app);
     computer.remove_every_device();
+    shows(&mut app, "id:status >> text:Removed this device");
+    app.back().unwrap();
     shows(&mut app, "Removed this device. Pair again with a new code");
+    open_computer(&mut app, "Home computer");
 
     app.press("role:button[Send]").unwrap();
     shows(
         &mut app,
         "The computer has removed this device. Pair again with a new code.",
     );
-    app.press("text:Forget").unwrap();
-    app.press("id:forget-question >> role:button[Forget]")
+    app.press("role:button[Remove this computer]").unwrap();
+    app.press("id:forget-question >> role:button[Remove]")
         .unwrap();
 
-    shows(&mut app, "No computers paired yet");
+    shows(&mut app, "Connect your computer");
 }

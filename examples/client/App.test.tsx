@@ -45,10 +45,16 @@ async function sample(stand: Stand = {}, options: OpenOptions = {}) {
 
 test("a pasted code pairs at once, and leaves the field empty", async () => {
   const { app, paired } = await sample();
+  await app.press("role:button[Paste the pairing code]");
   await app.type("label:Pairing code", ` ${CODE} `);
   await app.press("role:button[Pair]");
-  await app.waitUntil(() => app.value("label:Pairing code") === "");
+  // The page of the computer comes up.
+  await app.waitFor("id:host");
   expect(paired).toEqual([CODE]);
+  await app.back();
+  expect(app.shows("label:Pairing code")).toBe(false);
+  await app.press("role:button[Paste the pairing code]");
+  expect(app.value("label:Pairing code")).toBe("");
 });
 
 test("a code that didn't work stays, says why, and can be tried again", async () => {
@@ -59,13 +65,14 @@ test("a code that didn't work stays, says why, and can be tried again", async ()
       return JOINED;
     },
   });
+  await app.press("role:button[Paste the pairing code]");
   await app.type("label:Pairing code", CODE);
   await app.press("role:button[Pair]");
   await app.waitFor("The first went wrong");
   expect(app.value("label:Pairing code")).toBe(CODE);
   working = true;
   await app.press("role:button[Pair]");
-  await app.waitFor("The first went wrong", { state: "gone" });
+  await app.waitFor("id:host");
   expect(paired).toEqual([CODE, CODE]);
 });
 
@@ -127,9 +134,9 @@ test("a picture becomes a file with its rows from the bottom up", async () => {
 test("it speaks the person's language", async () => {
   const { app } = await sample({}, { locale: "zh-CN" });
   expect(app.shows("role:button[扫描配对码]")).toBe(true);
-  expect(app.shows("还没有配对任何电脑")).toBe(true);
+  expect(app.shows("连接你的电脑")).toBe(true);
   const traditional = await sample({}, { locale: "zh-TW" });
-  expect(traditional.app.shows("還沒有配對任何電腦")).toBe(true);
+  expect(traditional.app.shows("連接你的電腦")).toBe(true);
 });
 
 test("a computer that can't be a host says why, and a phone doesn't offer it", async () => {
@@ -154,9 +161,11 @@ test("the relay for this computer has to be an address, and is there the next ti
     { startHost: (options) => void started.push(options) },
     { platform: "macos", storage: { relay: "relay.example.com" } },
   );
-  expect(app.value("label:Relay")).toBe("relay.example.com");
+  expect(app.shows("id:relay-trigger >> text:relay.example.com")).toBe(true);
   await app.press("label:Let devices connect to this computer");
   await app.waitFor("The relay must be a web address, such as https://relay.example.com");
+  // Where to put it right.
+  expect(app.value("label:Address of the relay")).toBe("relay.example.com");
   expect(started).toEqual([]);
 });
 
@@ -167,5 +176,6 @@ test("an app that can't start says so and offers nothing", async () => {
     },
   });
   await app.waitFor("Another host or client is running on this state folder");
-  expect(app.shows("role:button[Pair]")).toBe(false);
+  expect(app.shows("role:button[Scan the pairing code]")).toBe(false);
+  expect(app.shows("role:button[Paste the pairing code]")).toBe(false);
 });
