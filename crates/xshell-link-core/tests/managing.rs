@@ -9,12 +9,6 @@ use std::{
 };
 
 use axum::{Router, routing::get};
-use link_core::{
-    ChangeError, Client, DevicePresence, Host, ManageError, Management, ManagementRequest,
-    Presence, StreamError,
-    http::Request,
-    iroh::{EndpointId, endpoint::ConnectionError},
-};
 use serde_json::{Value, json};
 use support::{
     APP, MINUTES, answer_next, client, client_config, comes_online, host_config, paired, read,
@@ -24,6 +18,12 @@ use tempfile::TempDir;
 use tokio::{
     io::{AsyncBufReadExt, BufReader},
     time::timeout,
+};
+use xshell_link_core::{
+    ChangeError, Client, DevicePresence, Host, ManageError, Management, ManagementRequest,
+    Presence, StreamError,
+    http::Request,
+    iroh::{EndpointId, endpoint::ConnectionError},
 };
 
 const SOON: Duration = Duration::from_secs(5);
@@ -168,7 +168,7 @@ async fn a_host_asks_its_own_rule_before_each_request() {
     let asked = Arc::new(Mutex::new(Vec::new()));
     let rule = {
         let asked = Arc::clone(&asked);
-        move |device: &link_core::Device, request: &ManagementRequest| {
+        move |device: &xshell_link_core::Device, request: &ManagementRequest| {
             asked.lock().unwrap().push((device.name.clone(), *request));
             device.name == "Laptop" || *request == ManagementRequest::List
         }
@@ -265,7 +265,7 @@ async fn a_device_that_has_just_revoked_itself_is_told_that_it_isnt_paired() {
     let Some(ConnectionError::ApplicationClosed(closed)) = connection.close_reason() else {
         panic!("{:?}", connection.close_reason());
     };
-    assert_eq!(closed.error_code, link_core::NOT_PAIRED);
+    assert_eq!(closed.error_code, xshell_link_core::NOT_PAIRED);
 }
 
 #[tokio::test]

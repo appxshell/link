@@ -2,7 +2,7 @@
 
 import { signal, View } from "nsh";
 import { t } from "nsh/i18n";
-import type { PairedDevice } from "xshell-link";
+import type { PairedDevice } from "xshell-link-nsh";
 import { AlertDialog, Button, Card, ListGroup, ListRow, Text } from "xshell-ui";
 
 import { inWords } from "./failures";

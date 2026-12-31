@@ -3,7 +3,7 @@
 
 import { signal, View } from "nsh";
 import { t } from "nsh/i18n";
-import { LinkHost } from "xshell-link";
+import { LinkHost } from "xshell-link-nsh";
 import {
   Card,
   Collapsible,

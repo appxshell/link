@@ -1,5 +1,5 @@
 [package]
-name = "xshell-link-sdk"
+name = "xshell-link-rust"
 description = "Connects a person's devices from a Rust program, directly or through a relay: link.xshell's host and client."
 version.workspace = true
 edition.workspace = true
@@ -10,7 +10,7 @@ keywords = ["p2p", "iroh", "pairing", "relay"]
 rust-version = "1.91"
 
 [dependencies]
-link-core.workspace = true
+xshell-link-core.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

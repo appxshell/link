@@ -3,7 +3,7 @@
 
 import { computed, effect, signal, untracked, View } from "nsh";
 import { t } from "nsh/i18n";
-import { type JoinedHost, Link, type PairedDevice } from "xshell-link";
+import { type JoinedHost, Link, type PairedDevice } from "xshell-link-nsh";
 import { Button, Text } from "xshell-ui";
 
 import { DeviceList } from "./DeviceList";

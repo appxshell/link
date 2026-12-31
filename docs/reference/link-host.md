@@ -1,6 +1,6 @@
 # LinkHost, in TSX
 
-`LinkHost` of `xshell-link`, for [NSH](https://nsh.dev) apps: the app as a host, which a person's other devices connect
+`LinkHost` of `xshell-link-nsh`, for [NSH](https://nsh.dev) apps: the app as a host, which a person's other devices connect
 to.
 
 ## Usage
@@ -8,7 +8,7 @@ to.
 For an NSH app on a computer that other devices reach: it makes pairing codes, keeps the list of those it trusts,
 shows which are online, and answers their requests and streams. It does so while the app runs.
 
-Search terms: xshell-link, nshm, server, serve, answer requests, pair, QR code, trusted devices, device list, online, revoke, unpair, accept streams.
+Search terms: xshell-link-nsh, nshm, server, serve, answer requests, pair, QR code, trusted devices, device list, online, revoke, unpair, accept streams.
 
 ## When not to use
 
@@ -126,7 +126,7 @@ Start, answer requests, and list the devices:
 
 ```tsx
 import { mount, Text, View } from "nsh";
-import { LinkHost } from "xshell-link";
+import { LinkHost } from "xshell-link-nsh";
 
 const devices = await LinkHost.devices();
 await LinkHost.start({ name: "Aning's Mac", relays: ["https://relay.example.com"] });
@@ -154,7 +154,7 @@ mount(() => (
 Make a pairing code, and hear when a device has used it:
 
 ```ts
-import { LinkHost } from "xshell-link";
+import { LinkHost } from "xshell-link-nsh";
 
 export async function pairDevice(show: (code: string) => void) {
   const code = await LinkHost.createCode({ minutes: 5 });
@@ -167,7 +167,7 @@ export async function pairDevice(show: (code: string) => void) {
 Answer streams on a protocol of the app's own, which `start` was given in `protocols`:
 
 ```ts
-import { type IncomingStream, LinkHost } from "xshell-link";
+import { type IncomingStream, LinkHost } from "xshell-link-nsh";
 
 export async function takeStreams() {
   for (let next = await LinkHost.accept(); next; next = await LinkHost.accept()) void echo(next);

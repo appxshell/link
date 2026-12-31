@@ -13,12 +13,12 @@ use std::{
 };
 
 use async_channel::Receiver;
-use link_core::{
+use nsh_core::prelude::*;
+use tokio::{sync::Mutex, task::JoinHandle};
+use xshell_link_core::{
     Changes, DevicePresence as CorePresence, Host, HostConfig, KeyStore, Management, StartError,
     iroh::{EndpointId, RelayMode},
 };
-use nsh_core::prelude::*;
-use tokio::{sync::Mutex, task::JoinHandle};
 
 pub use self::{pairing_code::PairingCode, requests::IncomingRequest, streams::IncomingStream};
 use self::{
@@ -86,14 +86,14 @@ pub enum Platform {
     Unknown,
 }
 
-impl From<link_core::Platform> for Platform {
-    fn from(platform: link_core::Platform) -> Self {
+impl From<xshell_link_core::Platform> for Platform {
+    fn from(platform: xshell_link_core::Platform) -> Self {
         match platform {
-            link_core::Platform::Android => Self::Android,
-            link_core::Platform::Ios => Self::Ios,
-            link_core::Platform::Linux => Self::Linux,
-            link_core::Platform::Macos => Self::Macos,
-            link_core::Platform::Windows => Self::Windows,
+            xshell_link_core::Platform::Android => Self::Android,
+            xshell_link_core::Platform::Ios => Self::Ios,
+            xshell_link_core::Platform::Linux => Self::Linux,
+            xshell_link_core::Platform::Macos => Self::Macos,
+            xshell_link_core::Platform::Windows => Self::Windows,
             _ => Self::Unknown,
         }
     }
@@ -134,13 +134,13 @@ pub struct Device {
 
 impl Device {
     /// `device` as `host` sees it now.
-    fn seen(host: &Host, device: link_core::Device) -> Self {
+    fn seen(host: &Host, device: xshell_link_core::Device) -> Self {
         // Revoked just now, it is as good as offline.
         let presence = host.presence(device.id).unwrap_or(CorePresence::Offline);
         Self::new(device, presence)
     }
 
-    pub(crate) fn new(device: link_core::Device, presence: CorePresence) -> Self {
+    pub(crate) fn new(device: xshell_link_core::Device, presence: CorePresence) -> Self {
         Self {
             presence: match presence {
                 CorePresence::Online { path, round_trip } => DevicePresence::Online {

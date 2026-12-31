@@ -88,7 +88,7 @@ sequenceDiagram
 
 In the first version, every paired device may list the host's devices, rename them and revoke them. A new device pairs at
 the host itself, where the code is shown. Requests travel over a
-protocol of their own, `xshell/link/manage/1`, and `link-core` carries them out, so an app writes nothing for them. Before each, `link-core` asks the
+protocol of their own, `xshell/link/manage/1`, and link carries them out, so an app writes nothing for them. Before each, link asks the
 host's management policy: every paired device, nobody, or whom the app's callback lets
 ([0011](../decisions/0011-any-paired-device-manages.md)). The messages are in [the reference](../reference/manage.md).
 

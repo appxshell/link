@@ -13,7 +13,7 @@
   "dependencies": {
     "nsh-camera": "0.6",
     "nsh-qr-code": "0.7",
-    "xshell-link": { "path": "../.." },
+    "xshell-link-nsh": { "path": "../.." },
     "xshell-ui": { "github": "appxshell/ui", "rev": "2c6a9d47aca647352f277066089f205e0c67be43" }
   }
 }

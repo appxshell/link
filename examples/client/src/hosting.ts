@@ -1,7 +1,7 @@
 // This computer as a host: letting devices join it, and answering what the sample asks of a host.
 
 import { signal, Storage } from "nsh";
-import { type LinkHandler, LinkHost } from "xshell-link";
+import { type LinkHandler, LinkHost } from "xshell-link-nsh";
 
 import { DEVICE_NAME } from "./device";
 

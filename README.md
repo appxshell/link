@@ -43,11 +43,11 @@ written down in [Design docs](#design-docs).
 
 What each part is for, and how far it is, is in [the architecture](docs/ARCHITECTURE.md#what-link-delivers).
 
-- `xshell-link-sdk` (`crates/xshell-link-sdk`): the crate for Rust programs, with identity, the trusted-device list, pairing, presence and the host
+- `xshell-link-rust` (`crates/xshell-link-rust`): the crate for Rust programs, with identity, the trusted-device list, pairing, presence and the host
   and client roles. It doesn't depend on NSH, so a Rust server uses it directly, on headless Linux and in Docker too.
-- `xshell-link` (the repository's root): a Rust nshm with a TSX API for NSH apps (`nsh add github:appxshell/link`).
+- `xshell-link-nsh` (the repository's root): a Rust nshm with a TSX API for NSH apps (`nsh add github:appxshell/link`).
   It has no screens: an app writes its own.
-- `link-core` (`crates/link-core`): what both are built on. It is link's own; programs don't use it.
+- `xshell-link-core` (`crates/xshell-link-core`): what both are built on. It is link's own; programs don't use it.
 - `examples/`: a headless sample host and a minimal client app with its own screens, to verify the first stage and as a reference for each
   shell.
 - `deploy/`: the configuration of Link Relay, the relay we will run, with the

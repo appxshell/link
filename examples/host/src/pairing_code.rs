@@ -7,7 +7,7 @@ use std::{
 };
 
 use qrcode::{Color, EcLevel, QrCode, types::QrError};
-use xshell_link_sdk::Host;
+use xshell_link_rust::Host;
 
 /// How long a code lets a device in: time to fetch the phone, and little for anyone else who sees it.
 const LIFETIME: Duration = Duration::from_secs(5 * 60);

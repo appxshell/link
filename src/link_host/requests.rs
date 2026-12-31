@@ -10,14 +10,14 @@ use std::{
 use async_channel::Sender;
 use bytes::Bytes;
 use http_body::{Body as _, Frame, SizeHint};
-use link_core::{
-    Body, Host,
-    http::{Request, Response, StatusCode, request::Parts},
-};
 use nsh_core::prelude::*;
 use tokio::{select, sync::oneshot};
 use tokio_util::sync::CancellationToken;
 use tower_service::Service;
+use xshell_link_core::{
+    Body, Host,
+    http::{Request, Response, StatusCode, request::Parts},
+};
 
 use super::Device;
 use crate::{
@@ -175,8 +175,8 @@ impl IncomingRequest {
         let (mut head, body) = request.into_parts();
         let device = head
             .extensions
-            .remove::<link_core::Device>()
-            .expect("link-core says which device asks");
+            .remove::<xshell_link_core::Device>()
+            .expect("the core says which device asks");
         Self {
             device: Device::seen(host, device),
             has_body: !body.is_end_stream(),

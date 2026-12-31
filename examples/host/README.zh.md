@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-用 `xshell-link-sdk` 做宿主的最小程序：没有界面，也不依赖 NSH。它在终端里用二维码显示配对码，记住配对过的设备，并回答设备发来的消息。可以拿它试用 link，也可以从它开始写自己的宿主。
+用 `xshell-link-rust` 做宿主的最小程序：没有界面，也不依赖 NSH。它在终端里用二维码显示配对码，记住配对过的设备，并回答设备发来的消息。可以拿它试用 link，也可以从它开始写自己的宿主。
 
 另一台设备上用[示例接入端](../client/README.zh.md)。在应用里扫码，或者粘贴二维码下面的文字。
 
@@ -60,4 +60,4 @@ docker logs sample-host
 - `src/main.rs`：选项，对请求的应答，以及停止
 - `src/pairing_code.rs`：配对码，以及它的结果
 
-它只用 [`xshell-link-sdk` 提供给所有程序的接口](../../docs/reference/README.md)。它用 axum 应答 HTTP：`POST /messages` 返回同样的文本，后面加上 `, from` 和宿主的名字；`GET /count` 每秒返回一行数字。
+它只用 [`xshell-link-rust` 提供给所有程序的接口](../../docs/reference/README.md)。它用 axum 应答 HTTP：`POST /messages` 返回同样的文本，后面加上 `, from` 和宿主的名字；`GET /count` 每秒返回一行数字。

@@ -1,6 +1,6 @@
 # Link, in TSX
 
-`Link` of `xshell-link`, for [NSH](https://nsh.dev) apps: the app as a client, which pairs with a person's hosts.
+`Link` of `xshell-link-nsh`, for [NSH](https://nsh.dev) apps: the app as a client, which pairs with a person's hosts.
 
 ## Usage
 
@@ -8,7 +8,7 @@ For the app on a person's other device, written with NSH: it pairs with hosts by
 them, shows which are online and by which path, and sends them requests and keeps streams open to them. The app is on
 one of five systems (Android, iOS, Linux, macOS, Windows); the browser isn't one of them.
 
-Search terms: xshell-link, nshm, join, pair, scan, QR code, paste a code, request,
+Search terms: xshell-link-nsh, nshm, join, pair, scan, QR code, paste a code, request,
 stream, streaming answer, joined hosts, forget a host, online, offline, presence, latency, direct, relayed.
 
 ## When not to use
@@ -131,7 +131,7 @@ Start, and list the joined hosts with whether each is online:
 
 ```tsx
 import { mount, Text, View } from "nsh";
-import { Link } from "xshell-link";
+import { Link } from "xshell-link-nsh";
 
 const hosts = await Link.hosts();
 await Link.start({ name: "Aning's phone" });
@@ -152,7 +152,7 @@ mount(() => (
 Pair with the code that the person scanned or pasted, and say what went wrong:
 
 ```tsx
-import { Link } from "xshell-link";
+import { Link } from "xshell-link-nsh";
 
 export async function pair(code: string): Promise<string> {
   try {
@@ -177,7 +177,7 @@ Read an answer as it is being written, and let the person stop it. `cleanup` end
 
 ```tsx
 import { cleanup, signal, Text } from "nsh";
-import { Link } from "xshell-link";
+import { Link } from "xshell-link-nsh";
 
 export function Answer(props: { host: string; question: string }) {
   const text = signal("");
@@ -200,7 +200,7 @@ export function Answer(props: { host: string; question: string }) {
 Send a request:
 
 ```tsx
-import { Link } from "xshell-link";
+import { Link } from "xshell-link-nsh";
 
 export async function addTask(host: string, title: string) {
   const answer = await Link.fetch(host, "/tasks", {
@@ -230,7 +230,7 @@ own `nsh.json`.
 ## Testing an app that uses it
 
 `nsh test` runs an app with no data folder, so `Link.start` fails there. Give it a stand-in with `open`'s `modules`, and
-`Link.pair` too, under the module's name `xshell-link/native`, as the [sample client's test](../../examples/client/App.test.tsx) does.
+`Link.pair` too, under the module's name `xshell-link-nsh/native`, as the [sample client's test](../../examples/client/App.test.tsx) does.
 `Link.hosts()` and `Link.fetch` can't have one: a stand-in can return neither an accessor nor a `Response`. The hosts stay
 an empty list. How an app does with a
 real host is tested with NSH's own driver, as in [`tests/sample_client.rs`](../../tests/sample_client.rs).

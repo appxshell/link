@@ -1,7 +1,7 @@
 //! Connects a person's devices directly, or through a relay when no direct path opens, on [iroh].
 //!
-//! Internal: link's two packages are built on it, `xshell-link-sdk` for Rust programs and `xshell-link` for NSH apps, and
-//! programs use those. It has two roles: a [`Host`], which keeps a roster of trusted devices and accepts them, and a
+//! Internal: link's two packages are built on it, `xshell-link-rust` for Rust programs and `xshell-link-nsh` for NSH
+//! apps, and programs use those. It has two roles: a [`Host`], which keeps a roster of trusted devices and accepts them, and a
 //! [`Client`], which joins hosts and connects to them. It depends on neither NSH nor any app.
 //!
 //! `docs/reference/` describes both roles as programs meet them, and `docs/ARCHITECTURE.md` what each module owns and which
@@ -35,7 +35,7 @@ pub use host::{DeviceConnection, Host, HostConfig};
 /// The `http` crate whose requests and answers [`Client::fetch`] and [`Host::serve`] take and give.
 pub use http;
 pub use identity::KeyStore;
-/// The iroh this crate is built with. Its stream types are part of link-core's interface, so take it from here: another
+/// The iroh this crate is built with. Its stream types are part of this crate's interface, so take it from here: another
 /// version's types would not match.
 pub use iroh;
 pub use manage::{Management, ManagementRequest};

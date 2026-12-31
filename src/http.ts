@@ -1,6 +1,6 @@
 // Requests and answers as NSH's own `Request` and `Response`, which Rust can't make. The Rust module moves the bytes.
 
-import { type IncomingRequest, Link as link, LinkHost as host, type PairedDevice } from "xshell-link/native";
+import { type IncomingRequest, Link as link, LinkHost as host, type PairedDevice } from "xshell-link-nsh/native";
 
 /** Answers that have no body, which `Response` insists on. */
 const WITHOUT_BODY = new Set([204, 205, 304]);

@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh.md)
 
-The smallest NSH app on `xshell-link`: it pairs with computers by scanning or pasting their pairing code, remembers them,
+The smallest NSH app on `xshell-link-nsh`: it pairs with computers by scanning or pasting their pairing code, remembers them,
 shows which are online and by which path, sends them messages and lets them count in an answer that goes on. It lists the
 devices of a computer, renames and removes them. On a computer it can be a host itself.
 Use it with the [sample host](../host/README.md) to try link, and as a start for an app of your own. link brings no
@@ -69,5 +69,5 @@ link takes a pairing code as text and leaves the camera to the app. This one use
 - `App.test.tsx`: the screen alone, with `nsh test`. `tests/sample_client.rs` at the repository's root runs the app
   against a real host
 
-It uses only what `xshell-link` offers any app: [`Link`](../../docs/reference/link.md) and
+It uses only what `xshell-link-nsh` offers any app: [`Link`](../../docs/reference/link.md) and
 [`LinkHost`](../../docs/reference/link-host.md).

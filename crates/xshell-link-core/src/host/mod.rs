@@ -41,7 +41,7 @@ const RELAY_PATIENCE: Duration = Duration::from_secs(10);
 /// ```no_run
 /// use std::time::Duration;
 ///
-/// use link_core::{Host, HostConfig, KeyStore, Management, iroh::RelayMode};
+/// use xshell_link_core::{Host, HostConfig, KeyStore, Management, iroh::RelayMode};
 ///
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// let host = Host::start(HostConfig {

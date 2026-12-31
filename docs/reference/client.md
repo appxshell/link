@@ -1,6 +1,6 @@
 # Client, in Rust
 
-`xshell_link_sdk::Client`.
+`xshell_link_rust::Client`.
 
 ## Usage
 
@@ -45,12 +45,12 @@ network](local-network.md). The app does nothing for it.
 keeps it, so that the next ones start at once. When it has ended, or the host was offline in between, the next one gets
 a new connection. A slow reader holds up only its own stream.
 
-**A host that doesn't trust this device** closes the connection with the code `xshell_link_sdk::NOT_PAIRED`. That can come
+**A host that doesn't trust this device** closes the connection with the code `xshell_link_rust::NOT_PAIRED`. That can come
 just after `connect` or `open` returned, so look for it where a stream fails. `StreamError::from` turns iroh's errors on
 a stream or a connection into link's:
 
 ```rust
-use xshell_link_sdk::{StreamError, iroh::endpoint::ReadError};
+use xshell_link_rust::{StreamError, iroh::endpoint::ReadError};
 
 fn has_to_pair_again(error: ReadError) -> bool {
     matches!(StreamError::from(error), StreamError::NotPaired)
@@ -161,7 +161,7 @@ and `JoinedHost` fields, in a compatible release.
 Pair with a host by the code the person pasted, then send it a message:
 
 ```rust
-use xshell_link_sdk::{Client, ClientConfig, KeyStore, http::Request, iroh::RelayMode};
+use xshell_link_rust::{Client, ClientConfig, KeyStore, http::Request, iroh::RelayMode};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -191,7 +191,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Follow what a host says for as long as it says something:
 
 ```rust
-use xshell_link_sdk::{Client, StreamError, http::Request, iroh::EndpointId};
+use xshell_link_rust::{Client, StreamError, http::Request, iroh::EndpointId};
 
 async fn follow(client: &Client, host: EndpointId) -> Result<(), StreamError> {
     let request = Request::get("/log").body(String::new()).expect("a valid request");
@@ -206,7 +206,7 @@ async fn follow(client: &Client, host: EndpointId) -> Result<(), StreamError> {
 Show which hosts are online, on every change:
 
 ```rust
-use xshell_link_sdk::{Client, Path, Presence};
+use xshell_link_rust::{Client, Path, Presence};
 
 async fn show(client: &Client) {
     let mut changes = client.changes();

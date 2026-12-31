@@ -1,7 +1,7 @@
-//! link-core's errors as TSX gets them: an `Error` with a `code` to branch on. `docs/reference/link.md` lists the codes.
+//! The core's errors as TSX gets them: an `Error` with a `code` to branch on. `docs/reference/link.md` lists the codes.
 
-use link_core::{ChangeError, ForgetError, ManageError, PairError, StreamError};
 use nsh_core::prelude::JsError;
+use xshell_link_core::{ChangeError, ForgetError, ManageError, PairError, StreamError};
 
 /// Why something failed, as a code.
 pub(crate) trait Coded: std::fmt::Display {

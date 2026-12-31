@@ -9,13 +9,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use link_core::{
-    Client, ConnectError, ForgetError, Host, NOT_PAIRED, Presence, StreamError,
-    iroh::{
-        RelayMode, SecretKey,
-        endpoint::{Connection, ConnectionError, ReadToEndError},
-    },
-};
 use support::{
     APP, HandMadeHost, MINUTES, answer_next, ask, by_relay_only, client, client_config,
     host_config, paired, phone_without_relay, read, relay, request, state_folder,
@@ -24,6 +17,13 @@ use support::{
 use tokio::{
     io::{AsyncBufReadExt, BufReader},
     time::timeout,
+};
+use xshell_link_core::{
+    Client, ConnectError, ForgetError, Host, NOT_PAIRED, Presence, StreamError,
+    iroh::{
+        RelayMode, SecretKey,
+        endpoint::{Connection, ConnectionError, ReadToEndError},
+    },
 };
 
 /// Waits until the host closes a connection because it doesn't trust the device.

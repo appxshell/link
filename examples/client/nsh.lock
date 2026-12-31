@@ -29,12 +29,12 @@
       }
     },
     {
-      "name": "xshell-link",
+      "name": "xshell-link-nsh",
       "version": "0.0.0",
       "path": "../..",
-      "module": "xshell-link/native",
+      "module": "xshell-link-nsh/native",
       "exports": {
-        "xshell-link": "src/index.ts"
+        "xshell-link-nsh": "src/index.ts"
       }
     },
     {

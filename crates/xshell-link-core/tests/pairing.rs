@@ -5,11 +5,11 @@ mod support;
 use std::{fs, time::Duration};
 
 use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
-use link_core::{
+use support::{MINUTES, client, client_config, host, host_config, read, state_folder};
+use xshell_link_core::{
     Client, Host, PairError, Platform,
     iroh::{Endpoint, EndpointAddr, RelayMode, endpoint::presets},
 };
-use support::{MINUTES, client, client_config, host, host_config, read, state_folder};
 
 /// The secret and the address in a code, by the format in `docs/reference/pairing.md`.
 fn open_ticket(code: &str) -> ([u8; 16], EndpointAddr) {

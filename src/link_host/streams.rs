@@ -3,15 +3,15 @@
 use std::sync::Arc;
 
 use async_channel::Sender;
-use link_core::{
+use nsh_core::prelude::*;
+use tokio::task::JoinSet;
+use xshell_link_core::{
     DeviceConnection, Host,
     iroh::{
         EndpointId,
         endpoint::{RecvStream, SendStream},
     },
 };
-use nsh_core::prelude::*;
-use tokio::task::JoinSet;
 
 use super::Device;
 use crate::stream::LinkStream;

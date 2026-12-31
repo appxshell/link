@@ -55,3 +55,6 @@ own (decision 12). link still proxies nothing.
 
 [0023](0023-one-pairing-code.md), of 2026-12-31, leaves one way to pair, a code that is scanned or pasted in the app. It
 supersedes 0016, 0017 and 0019, and with them the short code of decision 17.
+
+[0024](0024-package-names.md), of 2026-12-31, names the packages `xshell-link-rust`, `xshell-link-nsh` and
+`xshell-link-core`. The table above has their old names (decisions 7, 14, 16 and 18).

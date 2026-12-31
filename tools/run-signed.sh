@@ -18,14 +18,15 @@ sign() {
 
 # The sample host's test starts it from where cargo has put it, which is always the same place.
 host=$(printenv CARGO_BIN_EXE_sample-host || true)
-[ -z "$host" ] || sign app.xshell.link.sample-host "$host"
+[ -z "$host" ] || sign app.xshell.link-sample-host "$host"
 
 folder="$HOME/Library/Caches/link.xshell"
 mkdir -p "$folder"
 copy=$(mktemp "$folder/new.XXXXXX")
+trap 'rm -f "$copy"' EXIT
 cp "$program" "$copy"
 chmod +x "$copy"
-sign app.xshell.link.development "$copy"
+sign app.xshell.link-dev "$copy"
 # In one step, so that a program that runs from there already isn't disturbed.
-mv -f "$copy" "$folder/xshell-link-development"
-exec "$folder/xshell-link-development" "$@"
+mv -f "$copy" "$folder/xshell-link-dev"
+exec "$folder/xshell-link-dev" "$@"

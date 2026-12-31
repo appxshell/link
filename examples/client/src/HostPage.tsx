@@ -3,7 +3,7 @@
 import { Scroll, signal, View } from "nsh";
 import { NavPage } from "nsh/base";
 import { t } from "nsh/i18n";
-import { type JoinedHost, Link } from "xshell-link";
+import { type JoinedHost, Link } from "xshell-link-nsh";
 import { AlertDialog, Button, Icon, IconButton, Text } from "xshell-ui";
 
 import { hosts } from "./connection";

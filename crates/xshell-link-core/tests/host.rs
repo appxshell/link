@@ -1,4 +1,4 @@
-//! A host's identity and roster, as a program that embeds link-core meets them.
+//! A host's identity and roster, as a program that embeds xshell-link-core meets them.
 //!
 //! Where a test needs devices on the roster, it starts from a roster file in the documented format.
 
@@ -10,11 +10,11 @@ use std::{
     time::{Duration, UNIX_EPOCH},
 };
 
-use link_core::{
+use support::{host_config, state_folder};
+use xshell_link_core::{
     ChangeError, Host, KeyStore, Platform, StartError,
     iroh::{EndpointId, SecretKey},
 };
-use support::{host_config, state_folder};
 
 /// Starts the host that lives in `folder`.
 async fn start(folder: &Path) -> Result<Host, StartError> {

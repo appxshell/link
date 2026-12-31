@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
-use link_core::{
-    StreamError,
-    iroh::endpoint::{RecvStream, SendStream, VarInt},
-};
 use nsh_core::prelude::*;
 use tokio::{select, sync::Mutex};
 use tokio_util::sync::CancellationToken;
+use xshell_link_core::{
+    StreamError,
+    iroh::endpoint::{RecvStream, SendStream, VarInt},
+};
 
 use crate::{
     failure::{failed, stream_ended},

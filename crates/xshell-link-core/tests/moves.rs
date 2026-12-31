@@ -4,16 +4,16 @@ mod support;
 
 use std::{fs, path::Path, time::Duration};
 
-use link_core::{
-    Client, Host, HostConfig, KeyStore, Presence,
-    iroh::{RelayMode, SecretKey},
-};
 use support::{
     MINUTES, by_relay_only, client, client_config, comes_online, host_config,
     host_that_keeps_its_port, paired, phone_without_relay, port_of, read, relay, state_folder,
     stop_and_take_its_port, stop_and_take_its_ports,
 };
 use tokio::time::{sleep, timeout};
+use xshell_link_core::{
+    Client, Host, HostConfig, KeyStore, Presence,
+    iroh::{RelayMode, SecretKey},
+};
 
 /// Waits until the client in `folder` has saved an address of its host with `part` in it.
 async fn remembers(folder: &Path, part: &str) {

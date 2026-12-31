@@ -6,9 +6,9 @@ use std::{
     time::Duration,
 };
 
-use link_core::{StartError, iroh::RelayUrl};
 use nsh_core::prelude::*;
 use tokio::{sync, time::sleep};
+use xshell_link_core::{StartError, iroh::RelayUrl};
 
 use crate::failure::start_failed;
 
@@ -103,7 +103,7 @@ pub(crate) fn relays(addresses: Option<Vec<String>>) -> Result<Vec<RelayUrl>, Js
         .map_err(|error| start_failed(format!("a relay is no address: {error}")))
 }
 
-/// Runs link-core's work on the runtime's threads, so that no frame waits for it. The work goes on when nobody waits
+/// Runs the core's work on the runtime's threads, so that no frame waits for it. The work goes on when nobody waits
 /// for it any more.
 pub(crate) async fn off_engine<T: Send + 'static>(
     work: impl Future<Output = T> + Send + 'static,

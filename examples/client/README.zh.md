@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-用 `xshell-link` 写的最小 NSH 应用：扫描或粘贴配对码，和电脑配对，记住它们，显示哪些在线、走直连还是中继，给它们发消息，还能让它们在一个持续返回的应答里数数；也能列出电脑上的设备，改名和移除。在电脑上，它自己也能当宿主。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始写自己的应用。link 不带界面，也不碰相机，配对和电脑列表的画面都写在这里，可以照着抄。
+用 `xshell-link-nsh` 写的最小 NSH 应用：扫描或粘贴配对码，和电脑配对，记住它们，显示哪些在线、走直连还是中继，给它们发消息，还能让它们在一个持续返回的应答里数数；也能列出电脑上的设备，改名和移除。在电脑上，它自己也能当宿主。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始写自己的应用。link 不带界面，也不碰相机，配对和电脑列表的画面都写在这里，可以照着抄。
 
 ## 运行
 
@@ -50,4 +50,4 @@ link 只接收文字形式的配对码，相机由应用自己管。这个示例
 - `locales/app.yml`：它的文字，三种语言
 - `App.test.tsx`：用 `nsh test` 单独测界面；仓库根目录的 `tests/sample_client.rs` 让应用和真正的宿主连着测
 
-它只用 `xshell-link` 提供给所有应用的东西：[`Link`](../../docs/reference/link.md) 和 [`LinkHost`](../../docs/reference/link-host.md) 接口（英文）。
+它只用 `xshell-link-nsh` 提供给所有应用的东西：[`Link`](../../docs/reference/link.md) 和 [`LinkHost`](../../docs/reference/link-host.md) 接口（英文）。

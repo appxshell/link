@@ -24,7 +24,7 @@ export function checkLayout(architecture: string, folders: string[]): Finding[] 
 /** NSH and ui.xshell crates among the names of the crates that `where`, a crate for servers too, reaches. */
 export function checkHeadless(where: string, crates: string[]): Finding[] {
   return crates
-    .filter((name) => /^(nsh([-_]|$)|xshell-ui$|xshell-link$)/.test(name))
+    .filter((name) => /^(nsh([-_]|$)|xshell-ui$|xshell-link-nsh$)/.test(name))
     .map((name) => ({ check: "dependencies", where, message: `depends on ${name}` }));
 }
 
@@ -57,14 +57,16 @@ export function checkDeployedIroh(iroh: string, compose: string): Finding[] {
   );
 }
 
-/** Link's packages, the only ones that may be built on link-core. */
-const PACKAGES = new Set(["xshell-link", "xshell-link-sdk"]);
+/** Link's packages, the only ones that may be built on xshell-link-core. */
+const PACKAGES = new Set(["xshell-link-nsh", "xshell-link-rust"]);
 
-/** Crates that use link-core itself in place of one of link's packages. */
+/** Crates that use xshell-link-core itself in place of one of link's packages. */
 export function checkCoreUsers(crates: Pick<Crate, "name" | "dependencies">[]): Finding[] {
   return crates
-    .filter(({ name, dependencies }) => !PACKAGES.has(name) && dependencies.some((used) => used.name === "link-core"))
-    .map(({ name }) => ({ check: "dependencies", where: name, message: "uses link-core, which is link's own" }));
+    .filter(
+      ({ name, dependencies }) => !PACKAGES.has(name) && dependencies.some((used) => used.name === "xshell-link-core"),
+    )
+    .map(({ name }) => ({ check: "dependencies", where: name, message: "uses xshell-link-core, which is link's own" }));
 }
 
 /** What would bring screens to an app with the nshm: an export written in TSX, or the package they are made of. */
@@ -114,7 +116,7 @@ function run(root: string): Finding[] {
       readFileSync(join(root, "docs/ARCHITECTURE.md"), "utf8"),
       folders.map((entry) => entry.name),
     ),
-    ...["link-core", "xshell-link-sdk"].flatMap((name) => checkHeadless(name, reachable(metadata, name))),
+    ...["xshell-link-core", "xshell-link-rust"].flatMap((name) => checkHeadless(name, reachable(metadata, name))),
     ...checkCoreUsers(metadata.packages),
     ...checkDeployedIroh(iroh.version, readFileSync(join(root, "deploy/compose.yaml"), "utf8")),
     ...checkNoScreens(JSON.parse(readFileSync(join(root, "nsh.json"), "utf8")) as Parameters<typeof checkNoScreens>[0]),

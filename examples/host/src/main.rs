@@ -1,4 +1,4 @@
-//! The sample host: the smallest headless program that embeds xshell-link-sdk. It pairs devices from the terminal it runs in
+//! The sample host: the smallest headless program that embeds xshell-link-rust. It pairs devices from the terminal it runs in
 //! and answers what they send. `examples/host/README.md` says how to run it.
 
 mod pairing_code;
@@ -22,7 +22,7 @@ use axum::{
 use clap::Parser;
 use http_body_util::channel::Channel;
 use tokio::{select, sync::mpsc, time::interval};
-use xshell_link_sdk::{
+use xshell_link_rust::{
     Device, DevicePresence, Host, HostConfig, KeyStore, Management, StartError,
     iroh::{RelayMode, RelayUrl},
 };

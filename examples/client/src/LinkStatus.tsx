@@ -1,7 +1,7 @@
 // Whether a host can be reached now, and by which path.
 
 import { t } from "nsh/i18n";
-import type { HostPresence } from "xshell-link";
+import type { HostPresence } from "xshell-link-nsh";
 import { Badge } from "xshell-ui";
 
 const TONES = { connecting: "neutral", online: "success", offline: "neutral", notPaired: "warning" } as const;

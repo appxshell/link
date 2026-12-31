@@ -20,13 +20,6 @@ use axum::{
 };
 use http_body_util::{Empty, channel::Channel};
 use iroh_relay::server::{RelayConfig, Server, ServerConfig};
-use link_core::{
-    Client, ClientConfig, Host, HostConfig, KeyStore, Management,
-    iroh::{
-        RelayMode, RelayUrl,
-        endpoint::{RecvStream, SendStream},
-    },
-};
 use nsh_core::{
     platform::{Idiom, Os},
     prelude::Registry,
@@ -38,13 +31,20 @@ use tokio::{
     runtime::Runtime,
     time::{sleep, timeout},
 };
+use xshell_link_core::{
+    Client, ClientConfig, Host, HostConfig, KeyStore, Management,
+    iroh::{
+        RelayMode, RelayUrl,
+        endpoint::{RecvStream, SendStream},
+    },
+};
 
 const ECHO: &[u8] = b"xshell/echo/1";
 
 /// An app that puts streams through what the sample client doesn't, and shows what came of it.
 const STREAMS: &str = r#"
 import { mount, signal, Text } from "nsh";
-import { Link } from "xshell-link";
+import { Link } from "xshell-link-nsh";
 
 const outcome = signal("");
 mount(() => <Text>{outcome()}</Text>);
@@ -82,7 +82,7 @@ outcome.set(seen.join(" "));
 /// Sends requests as an app may, and shows what came of each.
 const REQUESTS: &str = r#"
 import { mount, signal, Text } from "nsh";
-import { Link } from "xshell-link";
+import { Link } from "xshell-link-nsh";
 
 const outcome = signal("");
 mount(() => <Text>{outcome()}</Text>);
@@ -124,7 +124,7 @@ outcome.set(seen.join(" | "));
 /// Plays both roles in one app: a host, and a client that joins it. Shows what came of what an app may do.
 const BOTH: &str = r#"
 import { mount, signal, Text } from "nsh";
-import { Link, LinkHost } from "xshell-link";
+import { Link, LinkHost } from "xshell-link-nsh";
 
 const outcome = signal("");
 mount(() => <Text>{outcome()}</Text>);
@@ -221,7 +221,7 @@ outcome.set(seen.join(" | "));
 /// An app that is client and host at once, and manages itself.
 const MANAGING: &str = r#"
 import { mount, signal, Text } from "nsh";
-import { Link, LinkHost } from "xshell-link";
+import { Link, LinkHost } from "xshell-link-nsh";
 
 const outcome = signal("");
 mount(() => <Text>{outcome()}</Text>);
@@ -257,7 +257,7 @@ fn ui_sets() -> Vec<Registry> {
         nsh_base::registry(),
         nsh_camera::registry(),
         nsh_qr_code::registry(),
-        xshell_link::registry(),
+        xshell_link_nsh::registry(),
     ]
 }
 
@@ -646,7 +646,7 @@ fn a_person_chooses_the_relay_of_their_computer() {
 /// An app whose host will move to another relay.
 const MOVING: &str = r#"
 import { mount, signal, Text } from "nsh";
-import { LinkHost } from "xshell-link";
+import { LinkHost } from "xshell-link-nsh";
 
 const code = signal("");
 mount(() => <Text>{code()}</Text>);
@@ -682,7 +682,7 @@ fn known_addresses(folder: &TempDir) -> String {
 /// An app that leaves one request's body unread, and shows a pairing code for each of two devices.
 const BUSY: &str = r#"
 import { mount, signal, Text } from "nsh";
-import { LinkHost } from "xshell-link";
+import { LinkHost } from "xshell-link-nsh";
 
 const codes = signal("");
 mount(() => <Text>{codes()}</Text>);

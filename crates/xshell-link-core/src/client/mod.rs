@@ -45,7 +45,7 @@ const REACH: Duration = Duration::from_secs(20);
 /// Its methods need a Tokio runtime.
 ///
 /// ```no_run
-/// use link_core::{Client, ClientConfig, KeyStore, iroh::RelayMode};
+/// use xshell_link_core::{Client, ClientConfig, KeyStore, iroh::RelayMode};
 ///
 /// # async fn example(pasted: &str) -> Result<(), Box<dyn std::error::Error>> {
 /// let client = Client::start(ClientConfig {

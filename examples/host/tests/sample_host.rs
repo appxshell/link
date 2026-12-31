@@ -9,7 +9,7 @@ use tokio::{
     process::{Child, ChildStdout, Command},
     time::timeout,
 };
-use xshell_link_sdk::{
+use xshell_link_rust::{
     Client, ClientConfig, KeyStore, PairError,
     http::Request,
     iroh::{EndpointId, RelayMode, RelayUrl},
@@ -241,7 +241,7 @@ async fn a_host_told_to_stop_says_goodbye() {
     let online = async {
         while !matches!(
             phone.presence(joined.id),
-            Some(xshell_link_sdk::Presence::Online { .. })
+            Some(xshell_link_rust::Presence::Online { .. })
         ) {
             changes.next().await;
         }
@@ -256,7 +256,7 @@ async fn a_host_told_to_stop_says_goodbye() {
     assert!(told.success());
 
     let offline = async {
-        while phone.presence(joined.id) != Some(xshell_link_sdk::Presence::Offline) {
+        while phone.presence(joined.id) != Some(xshell_link_rust::Presence::Offline) {
             changes.next().await;
         }
     };

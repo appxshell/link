@@ -122,21 +122,21 @@ region needs no change in link's code, only in the list.
 
 ## Platforms
 
-| Platform               | How link runs                                                                  | Limits                                                                                                                                                      |
-| ---------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| macOS, Windows, Linux  | `xshell-link` linked into the app; `xshell-link-sdk` linked into its server    | A host is offline while its program isn't running                                                                                                           |
-| Headless Linux, Docker | `xshell-link-sdk` alone, without NSH, kept running by systemd or the container | Paired and managed from other devices                                                                                                                       |
-| iOS                    | `xshell-link` linked into the app                                              | The system suspends the network soon after the app leaves the screen, so it connects in the foreground only. It is not a VPN and needs no Network Extension |
-| Android                | `xshell-link` linked into the app                                              | Foreground only at first; staying connected in the background needs a foreground service and its notification                                               |
-| Browser                | Not before M2, as best effort                                                  | Relayed paths only. Whether iroh's wasm build runs inside NSH's single-threaded web runtime is unknown                                                      |
+| Platform               | How link runs                                                                    | Limits                                                                                                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS, Windows, Linux  | `xshell-link-nsh` linked into the app; `xshell-link-rust` linked into its server | A host is offline while its program isn't running                                                                                                           |
+| Headless Linux, Docker | `xshell-link-rust` alone, without NSH, kept running by systemd or the container  | Paired and managed from other devices                                                                                                                       |
+| iOS                    | `xshell-link-nsh` linked into the app                                            | The system suspends the network soon after the app leaves the screen, so it connects in the foreground only. It is not a VPN and needs no Network Extension |
+| Android                | `xshell-link-nsh` linked into the app                                            | Foreground only at first; staying connected in the background needs a foreground service and its notification                                               |
+| Browser                | Not before M2, as best effort                                                    | Relayed paths only. Whether iroh's wasm build runs inside NSH's single-threaded web runtime is unknown                                                      |
 
-On phones, `xshell-link` follows the app's lifecycle: it lets go when the app leaves the screen and reconnects when it
+On phones, `xshell-link-nsh` follows the app's lifecycle: it lets go when the app leaves the screen and reconnects when it
 returns.
 
 Two things about NSH matter here:
 
 - **NSH's network permissions don't cover link.** `capabilities.network` checks `fetch`, WebSocket and `net.connect`;
-  iroh opens its own UDP sockets. So `xshell-link` checks for itself which app, or which signed package, may use which
+  iroh opens its own UDP sockets. So `xshell-link-nsh` checks for itself which app, or which signed package, may use which
   ALPN.
 - **A signed package can only call what its host app already links.** An app that will be delivered as a signed package
-  needs `xshell-link` in the host app in advance.
+  needs `xshell-link-nsh` in the host app in advance.

@@ -1,6 +1,6 @@
 //! An embedding program needs no iroh dependency of its own.
 
-use xshell_link_sdk::iroh::{Endpoint, RelayMode, endpoint::presets};
+use xshell_link_rust::iroh::{Endpoint, RelayMode, endpoint::presets};
 
 #[tokio::test]
 async fn an_endpoint_starts_and_stops_through_the_reexport() {

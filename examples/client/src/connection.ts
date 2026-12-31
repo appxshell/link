@@ -1,7 +1,7 @@
 // The app's state, and what it does with link besides pairing: starting, and what it asks of a host.
 
 import { signal } from "nsh";
-import { type JoinedHost, Link } from "xshell-link";
+import { type JoinedHost, Link } from "xshell-link-nsh";
 
 import { DEVICE_NAME } from "./device";
 import { inWords } from "./failures";

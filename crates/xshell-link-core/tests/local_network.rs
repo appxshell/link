@@ -4,7 +4,6 @@ mod support;
 
 use std::{fs, path::Path, time::Duration};
 
-use link_core::{Client, Host, HostConfig, Presence, iroh::EndpointId};
 use support::{
     MINUTES, client_config, comes_online, host_config, phone_without_relay, read, state_folder,
 };
@@ -12,6 +11,7 @@ use support::{
 use support::{port_of, stop_and_take_its_ports};
 use tempfile::TempDir;
 use tokio::time::{sleep, timeout};
+use xshell_link_core::{Client, Host, HostConfig, Presence, iroh::EndpointId};
 
 /// A host, and a phone that has paired with it and since then knows only an address where nobody is.
 async fn host_and_misled_phone(

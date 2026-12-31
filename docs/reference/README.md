@@ -1,7 +1,7 @@
 # Reference
 
-What link offers to the programs that embed it, one file per unit. Rust programs use the crate `xshell-link-sdk`, NSH
-apps the package `xshell-link`. It describes what exists; what is still planned is in
+What link offers to the programs that embed it, one file per unit. Rust programs use the crate `xshell-link-rust`, NSH
+apps the package `xshell-link-nsh`. It describes what exists; what is still planned is in
 the [design pages](../design/README.md).
 
 | Unit                                           | What it is for                                                                                                                                                                                          | Not for                                                            |

@@ -10,7 +10,10 @@ use std::{
 
 use iroh_relay::server::{RelayConfig, Server, ServerConfig};
 use iroh_tickets::{Ticket as _, endpoint::EndpointTicket};
-use link_core::{
+use tempfile::TempDir;
+use tokio::time::{sleep, timeout};
+use tokio_util::task::AbortOnDropHandle;
+use xshell_link_core::{
     Client, ClientConfig, DeviceConnection, Host, HostConfig, KeyStore, Management, PairingCode,
     Presence, StreamError,
     iroh::{
@@ -18,9 +21,6 @@ use link_core::{
         endpoint::{Connection, ReadToEndError, presets},
     },
 };
-use tempfile::TempDir;
-use tokio::time::{sleep, timeout};
-use tokio_util::task::AbortOnDropHandle;
 
 const PAIR: &[u8] = b"xshell/link/pair/1";
 const CONTROL: &[u8] = b"xshell/link/ctl/1";

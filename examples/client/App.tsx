@@ -1,5 +1,5 @@
-// The sample client: the smallest NSH app on xshell-link. It pairs with hosts by their pairing codes and sends them messages, as
-// the first milestone (docs/specs/2026-12-22-first-connection.md) asks. README.md says how to run it.
+// The sample client: the smallest NSH app on xshell-link-nsh. It pairs with hosts by their pairing codes and sends them
+// messages, as the first milestone (docs/specs/2026-12-22-first-connection.md) asks. README.md says how to run it.
 
 import { mount } from "nsh";
 import { NavStack } from "nsh/base";

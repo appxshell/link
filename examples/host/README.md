@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh.md)
 
-The smallest program that plays host on `xshell-link-sdk`: no screen, no NSH. It shows a pairing code as a QR code in the
+The smallest program that plays host on `xshell-link-rust`: no screen, no NSH. It shows a pairing code as a QR code in the
 terminal, remembers the devices that pair, and answers what they send. Use it to try link, and as a start for a host of
 your own.
 
@@ -71,5 +71,5 @@ For one more device, stop the container and run it once with `--pair`, or run it
 - `src/main.rs`: the options, the answers to requests, and stopping
 - `src/pairing_code.rs`: the pairing code, and what becomes of it
 
-It uses only what [`xshell-link-sdk` offers any program](../../docs/reference/README.md). It answers HTTP with axum:
+It uses only what [`xshell-link-rust` offers any program](../../docs/reference/README.md). It answers HTTP with axum:
 `POST /messages` with the text followed by `, from` and the host's name, and `GET /count` with a line each second.

@@ -2,7 +2,7 @@
 
 import { Clipboard, signal, View } from "nsh";
 import { t } from "nsh/i18n";
-import { LinkHost, type PairingCode as Code } from "xshell-link";
+import { LinkHost, type PairingCode as Code } from "xshell-link-nsh";
 import { Button, Card, Text } from "xshell-ui";
 
 import { inWords } from "./failures";

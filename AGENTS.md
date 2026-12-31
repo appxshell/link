@@ -3,7 +3,7 @@
 link.xshell: App X Shell's device-to-device connections, built on iroh (link.xshell.app): direct connections first, a
 relay as fallback, self-hostable. It is a platform-layer package that apps embed, not an app. The design is settled and
 in `docs/`; in code there is so far pairing by a code that is scanned or pasted, connecting, finding a host on the local network, presence, HTTP requests and streams, managing a host from its devices, in
-`link-core`, which programs use through `xshell-link-sdk` (Rust) and `xshell-link` (NSH apps), both with both roles,
+`xshell-link-core`, which programs use through `xshell-link-rust` (Rust) and `xshell-link-nsh` (NSH apps), both with both roles,
 with a sample host and a sample client.
 
 Before changing anything, load the organization's skills: `bunx skills add appxshell/skills` (and `bunx skills add longbridge/nsh` for NSH work). They teach how to work at each stage. The rules (branches, commits, pull requests, languages, releases, names) are written only in [CONTRIBUTING](https://github.com/appxshell/.github/blob/main/CONTRIBUTING.md); this file adds only what is particular to this repository.
@@ -35,16 +35,16 @@ version in `package.json` under `engines.nsh`.
   first. Like the architecture, they are English only.
 - A result measured on real devices or networks goes into [docs/design/evidence.md](docs/design/evidence.md), and a
   design page it proves wrong changes in the same pull request. Don't state as fact what that page lists as unmeasured.
-- Names: the public name is link.xshell, the repository appxshell/link, the package for NSH apps `xshell-link`, the crate
-  for Rust programs `xshell-link-sdk`, the internal crate `link-core`, the relay program Link Relay. Never write "Link
+- Names: the public name is link.xshell, the repository appxshell/link, the package for NSH apps `xshell-link-nsh`, the crate
+  for Rust programs `xshell-link-rust`, the internal crate `xshell-link-core`, the relay program Link Relay. Never write "Link
   Shell": link has no app of its own (see `brand/naming.md` in appxshell/xshell.app).
 - Say host and client as [docs/GLOSSARY.md](docs/GLOSSARY.md) defines them. There is no standalone link program.
 
 ## Constraints
 
-- `link-core` and `xshell-link-sdk` never depend on NSH; `xshell-link` holds no connection logic, and its TypeScript
+- `xshell-link-core` and `xshell-link-rust` never depend on NSH; `xshell-link-nsh` holds no connection logic, and its TypeScript
   only makes NSH's `Request` and `Response`. Nothing but those two
-  packages uses `link-core`, the samples included.
+  packages uses `xshell-link-core`, the samples included.
 - No screens in either package, and no ui.xshell outside the sample client.
 - No app's name, protocol, permissions or push in any module. link carries requests, bytes and the peer device's identity,
   and proxies nothing.

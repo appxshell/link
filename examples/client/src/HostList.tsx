@@ -1,7 +1,7 @@
 // The hosts this device is paired with, each with its presence. Pressing one opens its page.
 
 import { t } from "nsh/i18n";
-import type { JoinedHost } from "xshell-link";
+import type { JoinedHost } from "xshell-link-nsh";
 import { Card, Icon, ListGroup, ListRow } from "xshell-ui";
 
 import { presenceInWords } from "./LinkStatus";

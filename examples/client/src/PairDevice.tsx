@@ -2,7 +2,7 @@
 
 import { signal, View } from "nsh";
 import { t } from "nsh/i18n";
-import { type JoinedHost, Link } from "xshell-link";
+import { type JoinedHost, Link } from "xshell-link-nsh";
 import { Button, Field, FieldError, FieldLabel, Input } from "xshell-ui";
 
 import { CodeScanner } from "./CodeScanner";

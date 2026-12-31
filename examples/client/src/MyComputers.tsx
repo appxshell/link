@@ -3,7 +3,7 @@
 
 import { signal, View } from "nsh";
 import { t } from "nsh/i18n";
-import type { JoinedHost } from "xshell-link";
+import type { JoinedHost } from "xshell-link-nsh";
 import { Icon, IconButton, Sheet, Text } from "xshell-ui";
 
 import { hosts, started, startFailure } from "./connection";

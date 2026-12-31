@@ -9,14 +9,14 @@ use http_body_util::{
     channel::{Channel, Sender},
     combinators::UnsyncBoxBody,
 };
-use link_core::{
+use nsh_core::prelude::*;
+use tokio::{select, sync::Mutex};
+use tokio_util::sync::CancellationToken;
+use xshell_link_core::{
     Body, Client,
     http::{HeaderMap, HeaderName, HeaderValue, Request},
     iroh::EndpointId,
 };
-use nsh_core::prelude::*;
-use tokio::{select, sync::Mutex};
-use tokio_util::sync::CancellationToken;
 
 use crate::{
     failure::{failed, given_up},

@@ -2,8 +2,8 @@
 
 use std::{sync::Arc, time::SystemTime};
 
-use link_core::DevicePresence;
 use nsh_core::prelude::*;
+use xshell_link_core::DevicePresence;
 
 use super::Device;
 use crate::role::off_engine;
@@ -11,10 +11,10 @@ use crate::role::off_engine;
 /// A code that lets one device pair with this host, made by `LinkHost.createCode`. Letting go of it changes nothing: it
 /// stays good until a device uses it, it expires, it is cancelled or the host stops.
 #[class(interface)]
-pub struct PairingCode(Arc<link_core::PairingCode>);
+pub struct PairingCode(Arc<xshell_link_core::PairingCode>);
 
 impl PairingCode {
-    pub(crate) fn new(code: link_core::PairingCode) -> Self {
+    pub(crate) fn new(code: xshell_link_core::PairingCode) -> Self {
         Self(Arc::new(code))
     }
 }

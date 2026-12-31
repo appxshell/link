@@ -1,6 +1,6 @@
 # Host, in Rust
 
-`xshell_link_sdk::Host`.
+`xshell_link_rust::Host`.
 
 ## Usage
 
@@ -167,7 +167,7 @@ instead. The files in the folder are left as they are.
   [control protocol](control.md), by which it sees that the host is online; the app doesn't hear of that one.
 - **A device with an open pairing code**, on link's pairing ALPN, and only onto the roster. It connects again for the
   rest.
-- **Nobody else.** A connection from any other identity is closed with the code `xshell_link_sdk::NOT_PAIRED` before the app
+- **Nobody else.** A connection from any other identity is closed with the code `xshell_link_rust::NOT_PAIRED` before the app
   hears of it. A revoked device's connections close with the same code, so a device that sees it knows to pair again.
 
 The codes from `0x6c696e00` to `0x6c696eff` are link's; an app that closes a connection picks another.
@@ -180,7 +180,7 @@ Start a host, pair one device, and answer what devices send:
 use std::time::Duration;
 
 use axum::{Extension, Router, routing::post};
-use xshell_link_sdk::{Device, Host, HostConfig, KeyStore, Management, iroh::RelayMode};
+use xshell_link_rust::{Device, Host, HostConfig, KeyStore, Management, iroh::RelayMode};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -221,7 +221,7 @@ async fn answer(Extension(device): Extension<Device>, message: String) -> &'stat
 Take connections on a protocol of the app's own, one of `alpns`:
 
 ```rust
-use xshell_link_sdk::{DeviceConnection, Host};
+use xshell_link_rust::{DeviceConnection, Host};
 
 async fn take(host: &Host) {
     while let Some(arrival) = host.accept().await {
@@ -246,7 +246,7 @@ Bring the key from a systemd credential or a Docker secret. The text is what `id
 digits:
 
 ```rust
-use xshell_link_sdk::{KeyStore, iroh::SecretKey};
+use xshell_link_rust::{KeyStore, iroh::SecretKey};
 
 fn key_store() -> Result<KeyStore, Box<dyn std::error::Error>> {
     let key: SecretKey = std::fs::read_to_string("/run/secrets/link-key")?.trim_end().parse()?;

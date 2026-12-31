@@ -1,16 +1,16 @@
 //! `Link`, as TSX sees it: starting as a client, pairing by code, joined hosts with their presence,
 //! requests and streams. `src/http.ts` is the last of it: there requests get NSH's own `Request` and `Response`.
 //!
-//! link-core does the work on the runtime's threads. What is here turns TSX's values into its own and back, and keeps the
+//! The core does the work on the runtime's threads. What is here turns TSX's values into its own and back, and keeps the
 //! app's one client.
 
 use std::{sync::Arc, time::SystemTime};
 
-use link_core::{
+use nsh_core::prelude::*;
+use xshell_link_core::{
     Changes, Client, ClientConfig, DevicePresence, KeyStore,
     iroh::{EndpointId, RelayMode},
 };
-use nsh_core::prelude::*;
 
 use crate::{
     exchange::{Exchange, RequestHead},
@@ -46,11 +46,11 @@ pub enum Path {
     Relayed,
 }
 
-impl From<link_core::Path> for Path {
-    fn from(path: link_core::Path) -> Self {
+impl From<xshell_link_core::Path> for Path {
+    fn from(path: xshell_link_core::Path) -> Self {
         match path {
-            link_core::Path::Direct => Self::Direct,
-            link_core::Path::Relayed => Self::Relayed,
+            xshell_link_core::Path::Direct => Self::Direct,
+            xshell_link_core::Path::Relayed => Self::Relayed,
         }
     }
 }
@@ -75,16 +75,16 @@ pub enum Presence {
     NotPaired,
 }
 
-impl From<link_core::Presence> for Presence {
-    fn from(presence: link_core::Presence) -> Self {
+impl From<xshell_link_core::Presence> for Presence {
+    fn from(presence: xshell_link_core::Presence) -> Self {
         match presence {
-            link_core::Presence::Connecting => Self::Connecting,
-            link_core::Presence::Online { path, round_trip } => Self::Online {
+            xshell_link_core::Presence::Connecting => Self::Connecting,
+            xshell_link_core::Presence::Online { path, round_trip } => Self::Online {
                 path: path.into(),
                 round_trip: round_trip.as_millis() as f64,
             },
-            link_core::Presence::NotPaired => Self::NotPaired,
-            // A later link-core may tell more ways apart in which a host can't be reached.
+            xshell_link_core::Presence::NotPaired => Self::NotPaired,
+            // A later core may tell more ways apart in which a host can't be reached.
             _ => Self::Offline,
         }
     }
@@ -105,7 +105,7 @@ pub struct JoinedHost {
 
 impl JoinedHost {
     /// `host` as `client` sees it now.
-    fn seen(client: &Client, host: link_core::JoinedHost) -> Self {
+    fn seen(client: &Client, host: xshell_link_core::JoinedHost) -> Self {
         Self {
             id: host.id.to_string(),
             name: host.name,

@@ -3,7 +3,7 @@
 
 import { cleanup, signal, View } from "nsh";
 import { t } from "nsh/i18n";
-import type { JoinedHost } from "xshell-link";
+import type { JoinedHost } from "xshell-link-nsh";
 import { Button, Field, FieldLabel, Input, Text } from "xshell-ui";
 
 import { type Count, count, send } from "./connection";

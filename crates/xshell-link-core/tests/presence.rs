@@ -4,16 +4,16 @@ mod support;
 
 use std::time::{Duration, Instant};
 
-use link_core::{
-    Client, DevicePresence, Host, Path, Presence,
-    http::Request,
-    iroh::{EndpointId, RelayMode},
-};
 use support::{
     APP, HandMadeHost, MINUTES, by_relay_only, client, client_config, host_config, paired,
     phone_without_relay, read, relay, state_folder,
 };
 use tokio::time::timeout;
+use xshell_link_core::{
+    Client, DevicePresence, Host, Path, Presence,
+    http::Request,
+    iroh::{EndpointId, RelayMode},
+};
 
 /// Waits until the client sees the host as `wanted`, and returns how long that took.
 async fn sees(client: &Client, host: EndpointId, wanted: impl Fn(Presence) -> bool) -> Duration {

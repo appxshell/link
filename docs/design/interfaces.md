@@ -6,10 +6,10 @@ Both packages have both roles, under the same names. To exchange data an app use
 bodies that stream. A protocol of its own runs on streams below that: a Rust program gets iroh's own connections, an NSH
 app gets streams, since TSX can't hold a connection.
 
-| Role   | Rust, `xshell-link-sdk` | TSX, `xshell-link` |
-| ------ | ----------------------- | ------------------ |
-| Client | `Client`                | `Link`             |
-| Host   | `Host`                  | `LinkHost`         |
+| Role   | Rust, `xshell-link-rust` | TSX, `xshell-link-nsh` |
+| ------ | ------------------------ | ---------------------- |
+| Client | `Client`                 | `Link`                 |
+| Host   | `Host`                   | `LinkHost`             |
 
 Two rules hold for all of it:
 
@@ -33,7 +33,7 @@ Two rules hold for all of it:
 | Who may manage remotely                 | `HostConfig::management`: everyone, nobody, or ask me           | `managedByDevices`: `true` unless the app says otherwise |
 
 ```ts
-import { LinkHost } from "xshell-link";
+import { LinkHost } from "xshell-link-nsh";
 
 await LinkHost.start({
   name: "Aning's Mac",
@@ -120,8 +120,8 @@ The [sample client](../../examples/client/README.md) does all of it, to copy fro
 
 ## Installing
 
-- An NSH app: `nsh add github:appxshell/link`, and `nsh add xshell-link` once it is on crates.io. While developing link,
+- An NSH app: `nsh add github:appxshell/link`, and `nsh add xshell-link-nsh` once it is on crates.io. While developing link,
   `nsh add --path`. The app's code stays TSX, but its development machines and CI need the Rust toolchain.
-- A Rust program: `xshell-link-sdk` from this repository by Git, later from crates.io.
+- A Rust program: `xshell-link-rust` from this repository by Git, later from crates.io.
 - An app that needs link on only some platforms names them in its own `nsh.json` `"targets"` and gives the others a
   stand-in with `"resolve"."alias"`.

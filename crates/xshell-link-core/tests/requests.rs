@@ -19,13 +19,13 @@ use axum::{
 };
 use http_body_util::{BodyExt, channel::Channel};
 use hyper::body::Frame;
-use link_core::{
+use support::paired;
+use tokio::{sync::Notify, time::timeout};
+use xshell_link_core::{
     Body, Client, Device, StreamError,
     http::{Request, Response, StatusCode},
     iroh::{EndpointId, SecretKey},
 };
-use support::paired;
-use tokio::{sync::Notify, time::timeout};
 
 const SOON: Duration = Duration::from_secs(5);
 

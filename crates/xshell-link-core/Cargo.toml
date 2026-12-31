@@ -1,6 +1,6 @@
 [package]
-name = "link-core"
-description = "Internal to link.xshell, and changes without notice: use xshell-link-sdk from Rust, or xshell-link from NSH."
+name = "xshell-link-core"
+description = "Internal to link.xshell, and changes without notice: use xshell-link-rust from Rust, or xshell-link-nsh from NSH."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
