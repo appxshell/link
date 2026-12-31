@@ -13,9 +13,10 @@ link doesn't send push notifications. Hosting your own relay changes only the re
 affect an app's own push notifications.
 
 > [!NOTE]
-> These steps were walked on one Linux machine, with a test certificate authority in place of Let's Encrypt. Nobody has
-> followed them on a public server yet. The discovery service got its certificate from a file there: it takes one from
-> Let's Encrypt alone, which couldn't be tried.
+> These steps were walked on one Linux machine, with a test certificate authority in place of Let's Encrypt. The relay's
+> have since been followed on a public server too, with Let's Encrypt, and so has the way for [when port 443 is
+> taken](#when-port-443-is-taken), with Caddy's certificate. The discovery service got its certificate from a file there:
+> it takes one from Let's Encrypt alone, which couldn't be tried.
 
 ## What you need
 
@@ -198,9 +199,31 @@ manual_cert_path = "/letsencrypt/live/relay.example.com/fullchain.pem"
 manual_key_path = "/letsencrypt/live/relay.example.com/privkey.pem"
 ```
 
-These are Certbot's paths. Let the relay read its folder with one more line under the relay's `volumes` in
-`compose.yaml`: `- /etc/letsencrypt:/letsencrypt:ro`. The certificate must come from a public authority: link accepts no
-other. The relay reads it again once a day. Open TCP 8443 in place of 443, and give apps
+These are Certbot's paths. Let the relay read its folder with a file of your own beside `compose.yaml`, which an update
+then leaves alone, `compose.override.yaml`:
+
+```yaml
+services:
+  relay:
+    volumes:
+      - /etc/letsencrypt:/letsencrypt:ro
+```
+
+If Caddy has port 443, it already gets a certificate for each name in its configuration. Only its own user can read them,
+so the relay has to run as that user: put the numbers that `id caddy` shows in place of `987:989`.
+
+```yaml
+services:
+  relay:
+    user: "987:989"
+    volumes:
+      - /var/lib/caddy/.local/share/caddy/certificates/acme-v02.api.letsencrypt.org-directory/relay.example.com:/caddy:ro
+```
+
+The paths in `relay.toml` are then `/caddy/relay.example.com.crt` and `/caddy/relay.example.com.key`.
+
+The certificate must come from a public authority: link accepts no other. The relay reads it again once a day. Open TCP
+8443 in place of 443, and give apps
 `https://relay.example.com:8443`. Networks that let only the usual ports through, as some offices do, will block it, so
 a server where 443 is free is better.
 
