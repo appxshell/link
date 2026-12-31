@@ -10,9 +10,9 @@ apps embed. Website: link.xshell.app.
 
 The code has only begun: a device pairs with a host by a one-time link and sends it requests, directly or through a
 relay. Rust programs can play both roles and NSH apps the client ([reference](docs/reference/README.md)). A
-[sample host](examples/host/README.md) for the terminal and a [sample client](examples/client/README.md) show it, on one
-computer so far: nothing has been measured on real phones and networks. The design is settled and written down in
-[Design docs](#design-docs).
+[sample host](examples/host/README.md) for the terminal and a [sample client](examples/client/README.md) show it. It has
+been tried on computers, also through a relay on a public server, but not yet on phones. The design is settled and
+written down in [Design docs](#design-docs).
 
 ## How it works
 
@@ -35,12 +35,14 @@ computer so far: nothing has been measured on real phones and networks. The desi
 - **End-to-end encrypted.** Connections are QUIC with TLS 1.3 between the two devices. A relay forwards only
   ciphertext; it can see IP addresses, device identities, connection times and traffic volume, not content.
 - **Self-hostable.** We will run Link Relay, a public relay in Singapore, since most users are in Singapore and
-  Southeast Asia. Any iroh relay works: change one setting to use [your own](deploy/README.md). No telemetry, and
-  nothing that only works against our relay.
+  Southeast Asia; so far one runs for development only. Any iroh relay works: change one setting to use
+  [your own](deploy/README.md). No telemetry, and nothing that only works against our relay.
 - **No push notifications.** link doesn't send them; each app does its own. Hosting your own Link Relay doesn't affect
   an app's push notifications.
 
 ## What it holds
+
+What each part is for, and how far it is, is in [the architecture](docs/ARCHITECTURE.md#what-link-delivers).
 
 - `link-core` (`crates/link-core`): a Rust crate with identity, the trusted-device list, pairing, presence and the host
   and client roles. It doesn't depend on NSH, so a Rust server uses it directly, on headless Linux and in Docker too.

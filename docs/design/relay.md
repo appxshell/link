@@ -8,7 +8,7 @@ one we run: upstream [`iroh-relay`](https://github.com/n0-computer/iroh/tree/mai
 
 | Way           | What it takes                                                                                                             | For                                                                          |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Default       | Nothing: link's relay list holds our relay in Singapore                                                                   | Most people                                                                  |
+| Default       | Nothing: the app starts link with our relay's address. link itself has no default                                         | Most people                                                                  |
 | Host your own | The Docker Compose file in `deploy/`: the relay, and the discovery service if wanted. Then change the app's relay setting | People with a server, teams, anyone who wants to keep metadata to themselves |
 
 A host that changes relay tells its devices beforehand, so that nobody pairs again
@@ -23,6 +23,8 @@ languages.
 
 ## Our relay
 
+- **Today**: one small server in the US, at `relay.link.xshell.app`, set up by the guide in `deploy/`. It serves our own
+  development and isn't announced: far from most users, and nobody is told when it fails.
 - **Where**: Singapore, one server, because most users are in Singapore and Southeast Asia. A second region is decided
   by where users turn out to be; Tokyo and Jakarta are the candidates.
 - **Open to everyone, with a rate limit on each connection.** Without accounts there is no reliable way to tell clients
@@ -72,7 +74,8 @@ For M0, all of it outside this repository, and the server is the only part that 
 
 - A server in Singapore with a public IPv4 address, preferably IPv6 too, that allows UDP and opens the ports above. A
   relay is light and keeps no state; 2 cores and 2 to 4 GB is enough to start.
-- Names under `link.xshell.app`: `relay-sg.link.xshell.app` for the relay, `dns.link.xshell.app` for discovery in M1,
+- Names under `link.xshell.app`: `relay.link.xshell.app`, which the development relay has, and
+  `relay-sg.link.xshell.app` for the one in Singapore, `dns.link.xshell.app` for discovery in M1,
   and `link.xshell.app` for the website, which in M0 is only the sample client's
   pairing page.
 - A shared contact address for certificates.

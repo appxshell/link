@@ -43,8 +43,33 @@ export function checkAppNames(files: Map<string, string>): Finding[] {
   );
 }
 
+/** The relay and the discovery service in `deploy/` that aren't at the iroh minor version link is built with. */
+export function checkDeployedIroh(iroh: string, compose: string): Finding[] {
+  const minor = (version: string) => version.split(".").slice(0, 2).join(".");
+  const images = [...compose.matchAll(/^\s*image: (n0computer\/[\w-]+):v([\d.]+)$/gm)];
+  if (images.length === 0) {
+    return [{ check: "iroh", where: "deploy/compose.yaml", message: "names no n0computer image with a version" }];
+  }
+  return images.flatMap(([, image, version = ""]) =>
+    minor(version) === minor(iroh)
+      ? []
+      : [{ check: "iroh", where: "deploy/compose.yaml", message: `has ${image} ${version}, but link is on ${iroh}` }],
+  );
+}
+
+type Manifest = { dependencies: Record<string, { rev?: string }> };
+
+/** A sample client that is built with another ui.xshell than the connection UI is written for. */
+export function checkSampleUi(nshm: Manifest, sample: Manifest): Finding[] {
+  const [wanted, used] = [nshm, sample].map((manifest) => manifest.dependencies["xshell-ui"]?.rev);
+  if (wanted !== undefined && wanted === used) return [];
+  return [
+    { check: "ui.xshell", where: "examples/client/nsh.json", message: `is on ${used}, but nsh.json is on ${wanted}` },
+  ];
+}
+
 type Metadata = {
-  packages: { id: string; name: string }[];
+  packages: { id: string; name: string; version: string }[];
   resolve: { nodes: { id: string; dependencies: string[] }[] };
 };
 
@@ -68,6 +93,9 @@ function run(root: string): Finding[] {
   });
   if (!cargo.success) throw new Error("cargo metadata failed");
   const metadata = JSON.parse(cargo.stdout.toString()) as Metadata;
+  const iroh = metadata.packages.find((crate) => crate.name === "iroh");
+  if (!iroh) throw new Error("link doesn't depend on iroh");
+  const manifest = (path: string) => JSON.parse(readFileSync(join(root, path), "utf8")) as Manifest;
   const sources = new Bun.Glob("{src,ui,crates,examples}/**/*.{rs,ts,tsx,toml,json}").scanSync({ cwd: root });
   const own = [...sources].filter((path) => !/(^|[\\/])(target|node_modules)[\\/]/.test(path));
   return [
@@ -76,6 +104,8 @@ function run(root: string): Finding[] {
       folders.map((entry) => entry.name),
     ),
     ...checkCoreDependencies(reachable(metadata, "link-core")),
+    ...checkDeployedIroh(iroh.version, readFileSync(join(root, "deploy/compose.yaml"), "utf8")),
+    ...checkSampleUi(manifest("nsh.json"), manifest("examples/client/nsh.json")),
     ...checkAppNames(new Map(own.map((path) => [path, readFileSync(join(root, path), "utf8")]))),
   ];
 }
