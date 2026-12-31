@@ -3,7 +3,7 @@
 link.xshell: App X Shell's device-to-device connections, built on iroh (link.xshell.app): direct connections first, a
 relay as fallback, self-hostable. It is a platform-layer package that apps embed, not an app. The design is settled and
 in `docs/`; in code there is so far pairing by link and by short code, connecting, finding a host on the local network, presence, HTTP requests and streams, in
-`link-core`, which programs use through `xshell-link-sdk` (Rust, both roles) and `xshell-link` (NSH apps, as clients),
+`link-core`, which programs use through `xshell-link-sdk` (Rust) and `xshell-link` (NSH apps), both with both roles,
 with a sample host and a sample client.
 
 Before changing anything, load the organization's skills: `bunx skills add appxshell/skills` (and `bunx skills add longbridge/nsh` for NSH work). They teach how to work at each stage. The rules (branches, commits, pull requests, languages, releases, names) are written only in [CONTRIBUTING](https://github.com/appxshell/.github/blob/main/CONTRIBUTING.md); this file adds only what is particular to this repository.
@@ -42,7 +42,7 @@ version in `package.json` under `engines.nsh`.
 
 ## Constraints
 
-- `link-core` and `xshell-link-sdk` never depend on NSH; `xshell-link` holds no connection logic, and its one TypeScript file
+- `link-core` and `xshell-link-sdk` never depend on NSH; `xshell-link` holds no connection logic, and its TypeScript
   only makes NSH's `Request` and `Response`. Nothing but those two
   packages uses `link-core`, the samples included.
 - No screens in either package, and no ui.xshell outside the sample client.

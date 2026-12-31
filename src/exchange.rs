@@ -1,5 +1,5 @@
-//! A request and its answer as `src/index.ts` holds them, to make of them the `Request` and `Response` that apps see:
-//! those are NSH's own, which only TypeScript can make.
+//! A request and its answer as `src/http.ts` holds them, to make of them the `Request` and `Response` that apps see:
+//! those are NSH's own, which only TypeScript can make. Here are a client's; a host's are in `link_host`.
 
 use std::{convert::Infallible, sync::Arc};
 
@@ -18,9 +18,9 @@ use nsh_core::prelude::*;
 use tokio::{select, sync::Mutex};
 use tokio_util::sync::CancellationToken;
 
-use super::{
+use crate::{
     failure::{failed, given_up},
-    off_engine,
+    role::off_engine,
 };
 
 /// One header; a name can come more than once.
@@ -58,41 +58,47 @@ pub struct AnswerHead {
 /// Why a body that an app sends has no end.
 #[derive(Debug, thiserror::Error)]
 #[error("the app gave it up")]
-struct GivenUp;
+pub(crate) struct GivenUp;
 
-type Asked = Request<UnsyncBoxBody<Bytes, GivenUp>>;
+/// A body that an app sends.
+pub(crate) type AppBody = UnsyncBoxBody<Bytes, GivenUp>;
+
+/// A request that hasn't gone out yet, and whom it is for.
+struct Unsent {
+    client: Arc<Client>,
+    host: EndpointId,
+    request: Request<AppBody>,
+}
 
 /// A request on its way to a host, and the answer on its way back.
 #[class(interface)]
 pub struct Exchange {
-    client: Arc<Client>,
-    host: EndpointId,
     /// Until `answer` sends it.
-    request: Arc<Mutex<Option<Asked>>>,
+    request: Arc<Mutex<Option<Unsent>>>,
     bodies: Arc<Bodies>,
 }
 
-struct Bodies {
-    /// What the app sends; `None` once it has all been sent.
+/// The two bodies of an exchange, on either side: what the app sends, and what comes in.
+pub(crate) struct Bodies {
+    /// `None` before the app sends one and once it has all been sent.
     out: Arc<Mutex<Option<Sender<Bytes, GivenUp>>>>,
-    /// What comes in; `None` before the head is there and after the end.
+    /// `None` before the head is there and after the end.
     coming: Arc<Mutex<Option<Body>>>,
     closed: CancellationToken,
 }
 
 impl Exchange {
     /// Fails when the head is none that HTTP allows.
-    pub(super) fn new(
+    pub(crate) fn new(
         client: Arc<Client>,
         host: EndpointId,
         head: RequestHead,
     ) -> Result<Self, JsError> {
-        let (out, body) = if head.has_body {
-            let (out, body) = Channel::new(1);
-            (Some(out), body.boxed_unsync())
+        let bodies = Bodies::new(None, None);
+        let body = if head.has_body {
+            bodies.begin()
         } else {
-            let nothing = Empty::new().map_err(|never: Infallible| match never {});
-            (None, nothing.boxed_unsync())
+            no_body()
         };
         let mut request = Request::builder()
             .method(&*head.method)
@@ -101,14 +107,12 @@ impl Exchange {
             .map_err(|error| JsError::Type(error.to_string()))?;
         *request.headers_mut() = header_map(head.headers)?;
         Ok(Self {
-            client,
-            host,
-            request: Arc::new(Mutex::new(Some(request))),
-            bodies: Arc::new(Bodies {
-                out: Arc::new(Mutex::new(out)),
-                coming: Arc::default(),
-                closed: CancellationToken::new(),
-            }),
+            request: Arc::new(Mutex::new(Some(Unsent {
+                client,
+                host,
+                request,
+            }))),
+            bodies: Arc::new(bodies),
         })
     }
 }
@@ -117,22 +121,15 @@ impl Exchange {
 impl Exchange {
     /// Sends the request, and resolves with the head of the answer. The body goes out meanwhile, by `send`. Call it once.
     pub async fn answer(this: Instance<Exchange>) -> Result<AnswerHead, JsError> {
-        let (client, host, request, bodies) = this.with(|exchange| {
-            let Exchange {
+        let (request, bodies) =
+            this.with(|exchange| (Arc::clone(&exchange.request), Arc::clone(&exchange.bodies)));
+        off_engine(async move {
+            let Some(Unsent {
                 client,
                 host,
                 request,
-                bodies,
-            } = exchange;
-            (
-                Arc::clone(client),
-                *host,
-                Arc::clone(request),
-                Arc::clone(bodies),
-            )
-        });
-        off_engine(async move {
-            let Some(request) = request.lock().await.take() else {
+            }) = request.lock().await.take()
+            else {
                 return Err(given_up());
             };
             let answer = select! {
@@ -163,8 +160,8 @@ impl Exchange {
 
     /// Ends the request's body.
     pub async fn finish(this: Instance<Exchange>) {
-        let out = this.with(|exchange| Arc::clone(&exchange.bodies.out));
-        out.lock_owned().await.take();
+        let bodies = this.with(|exchange| Arc::clone(&exchange.bodies));
+        bodies.finish().await;
     }
 
     /// Resolves with the next bytes of the answer's body, or `null` at its end.
@@ -180,7 +177,25 @@ impl Exchange {
 }
 
 impl Bodies {
-    async fn send(&self, bytes: Vec<u8>) -> bool {
+    pub(crate) fn new(out: Option<Sender<Bytes, GivenUp>>, coming: Option<Body>) -> Self {
+        Self {
+            out: Arc::new(Mutex::new(out)),
+            coming: Arc::new(Mutex::new(coming)),
+            closed: CancellationToken::new(),
+        }
+    }
+
+    /// The body that the app is about to send.
+    pub(crate) fn begin(&self) -> AppBody {
+        let (sender, body) = Channel::new(1);
+        // Nobody else holds it before there is something to send.
+        if let Ok(mut out) = self.out.try_lock() {
+            *out = Some(sender);
+        }
+        body.boxed_unsync()
+    }
+
+    pub(crate) async fn send(&self, bytes: Vec<u8>) -> bool {
         let mut out = self.out.lock().await;
         let Some(sender) = &mut *out else {
             return false;
@@ -199,7 +214,11 @@ impl Bodies {
         sent
     }
 
-    async fn read(&self) -> Result<Option<Vec<u8>>, JsError> {
+    pub(crate) async fn finish(&self) {
+        self.out.lock().await.take();
+    }
+
+    pub(crate) async fn read(&self) -> Result<Option<Vec<u8>>, JsError> {
         let mut coming = self.coming.lock().await;
         let read = match &mut *coming {
             // Not a clean end: more may have been on its way.
@@ -217,7 +236,7 @@ impl Bodies {
         Ok(read?.map(Vec::from))
     }
 
-    fn close(&self) {
+    pub(crate) fn close(&self) {
         self.closed.cancel();
         // A side that is busy sees it and does the same.
         if let Ok(mut out) = self.out.try_lock() {
@@ -236,6 +255,13 @@ impl Drop for Exchange {
     }
 }
 
+/// A body with nothing in it.
+pub(crate) fn no_body() -> AppBody {
+    Empty::new()
+        .map_err(|never: Infallible| match never {})
+        .boxed_unsync()
+}
+
 /// Leaves the body without an end. Dropping the sender alone would end it as if all had been sent.
 fn give_up(out: &mut Option<Sender<Bytes, GivenUp>>) {
     if let Some(sender) = out.take() {
@@ -243,7 +269,7 @@ fn give_up(out: &mut Option<Sender<Bytes, GivenUp>>) {
     }
 }
 
-fn header_map(headers: Vec<Header>) -> Result<HeaderMap, JsError> {
+pub(crate) fn header_map(headers: Vec<Header>) -> Result<HeaderMap, JsError> {
     let mut map = HeaderMap::with_capacity(headers.len());
     for Header { name, value } in headers {
         let wrong = |error: &dyn std::fmt::Display| JsError::Type(format!("{name}: {error}"));
@@ -254,7 +280,7 @@ fn header_map(headers: Vec<Header>) -> Result<HeaderMap, JsError> {
     Ok(map)
 }
 
-fn header_list(headers: &HeaderMap) -> Vec<Header> {
+pub(crate) fn header_list(headers: &HeaderMap) -> Vec<Header> {
     headers
         .iter()
         .map(|(name, value)| Header {

@@ -7,10 +7,10 @@ Both packages have both roles, under the same names. To exchange data an app use
 bodies that stream. A protocol of its own runs on streams below that: a Rust program gets iroh's own connections, an NSH
 app gets streams, since TSX can't hold a connection.
 
-| Role   | Rust, `xshell-link-sdk` | TSX, `xshell-link`     |
-| ------ | ----------------------- | ---------------------- |
-| Client | `Client`                | `Link`                 |
-| Host   | `Host`                  | `LinkHost` **planned** |
+| Role   | Rust, `xshell-link-sdk` | TSX, `xshell-link` |
+| ------ | ----------------------- | ------------------ |
+| Client | `Client`                | `Link`             |
+| Host   | `Host`                  | `LinkHost`         |
 
 Two rules hold for all of it:
 
@@ -22,16 +22,16 @@ Two rules hold for all of it:
 
 ## Host
 
-| What it does                            | Rust                                                              | TSX (all planned)                                        |
-| --------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------- |
-| Start, stop, identity                   | `Host::start(config)`, `stop()`, `id()`                           | `start(options)`, `stop()`, `id()`                       |
-| Invite a device                         | `invite(lifetime)`, `invite_with_code(lifetime)`                  | `invite({ minutes?, code? })`                            |
-| Devices on the roster                   | `devices()`; `presence(id)`                                       | `devices()`, an accessor, each device with its presence  |
-| Hear that these changed                 | `changes()`                                                       | The accessor does it                                     |
-| Rename, revoke                          | `rename(id, name)`, `revoke(id)`                                  | `rename(id, name)`, `revoke(id)`                         |
-| Answer requests                         | `serve(service)`: any `tower` service, such as an axum `Router`   | `serve((request, device) => Response)`                   |
-| Take streams of the app's own protocols | `accept()`: a device and its connection                           | `accept()`: a device, the protocol and one stream        |
-| Who may manage remotely                 | `HostConfig::management` **planned**: everyone, nobody, or ask me | `managedByDevices`: `true` unless the app says otherwise |
+| What it does                            | Rust                                                              | TSX                                                                  |
+| --------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Start, stop, identity                   | `Host::start(config)`, `stop()`, `id()`                           | `start(options)`, `stop()`, `id()`                                   |
+| Invite a device                         | `invite(lifetime)`, `invite_with_code(lifetime)`                  | `invite({ minutes?, code? })`                                        |
+| Devices on the roster                   | `devices()`; `presence(id)`                                       | `devices()`, an accessor, each device with its presence              |
+| Hear that these changed                 | `changes()`                                                       | The accessor does it                                                 |
+| Rename, revoke                          | `rename(id, name)`, `revoke(id)`                                  | `rename(id, name)`, `revoke(id)`                                     |
+| Answer requests                         | `serve(service)`: any `tower` service, such as an axum `Router`   | `serve((request, device) => Response)`                               |
+| Take streams of the app's own protocols | `accept()`: a device and its connection                           | `accept()`: a device, the protocol and one stream                    |
+| Who may manage remotely                 | `HostConfig::management` **planned**: everyone, nobody, or ask me | `managedByDevices` **planned**: `true` unless the app says otherwise |
 
 ```ts
 import { LinkHost } from "xshell-link";
@@ -42,7 +42,7 @@ await LinkHost.start({
   discovery: "https://dns.example.com", // none: no short codes
   pairingPage: "https://my-app.example.com/pair", // none: an invitation is text to paste
   announceLocally: true, // the default
-  managedByDevices: true, // the default
+  managedByDevices: true, // the default; planned
 });
 
 const invitation = await LinkHost.invite({ minutes: 5, code: true });
@@ -51,6 +51,7 @@ invitation.code; // "4821 5932 0718", or null
 invitation.expires;
 invitation.localOnly; // no relay was reached
 const device = await invitation.paired(); // null when it ended unused
+await invitation.codeVoided(); // true after three wrong codes; the link still works
 invitation.cancel();
 
 await LinkHost.serve(async (request, device) => {
@@ -66,7 +67,6 @@ await LinkHost.serve(async (request, device) => {
   since a device could write one.
 - `protocols` in the options names protocols of the app's own, for `accept`. An app that only serves requests has none.
 - Requests before `serve` is called get status 503.
-
 - A device's presence is `online`, with the path and the round trip, or `offline`. The host knows it from the control
   connection that every client keeps, and by the same silence as the client does.
 - What an app keeps for a device it deletes when the device is no longer in `devices()`, at its start and on every change.
@@ -79,7 +79,7 @@ await LinkHost.serve(async (request, device) => {
 
 | What it does                        | Rust                                                                                 | TSX                                                                              |
 | ----------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| Start, stop, identity               | `Client::start(config)`, `stop()`, `id()`                                            | `start(options)`; `stop()` and `id()` **planned**                                |
+| Start, stop, identity               | `Client::start(config)`, `stop()`, `id()`                                            | `start(options)`, `stop()`, `id()`                                               |
 | Join a host                         | `pair(link)`, `find(code)` then `join()`                                             | `pair(link)`, `find(code)` then `join()`                                         |
 | Joined hosts, and changes           | `hosts()`, `presence(host)`, `changes()`                                             | `hosts()`, an accessor, each host with its presence                              |
 | Send a request                      | `fetch(host, request)`                                                               | `fetch(host, path, init)`                                                        |
@@ -121,7 +121,7 @@ look and words. What every one of them has to do, whatever it looks like:
 | Inviting       | On a host with a screen: the QR code, the link to copy, and a short code when the person asks for one                                                                               |
 | Devices        | On a host, and on a device that manages one: list with presence, rename, revoke. Say which device is this one, and ask before revoking                                              |
 
-The [sample client](../../examples/client/README.md) does the client's part, to copy from.
+The [sample client](../../examples/client/README.md) does both parts, but for the QR code and the short code, to copy from.
 
 ## Installing
 

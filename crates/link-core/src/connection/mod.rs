@@ -128,7 +128,13 @@ pub(crate) async fn watch_path(connection: &Connection, show: impl Fn(Path, Dura
 /// The path a connection uses now and its round trip; `None` while it is between two.
 fn path_now(connection: &Connection) -> Option<(Path, Duration)> {
     let paths = connection.paths();
-    let path = paths.iter().find(|path| path.is_selected())?;
+    // iroh selects one path for all connections with a device. While one of them is left over from before the device
+    // vanished, that is the old one, which a newer connection doesn't have: that one uses the best of its own.
+    let path = paths.iter().find(|path| path.is_selected()).or_else(|| {
+        paths
+            .iter()
+            .min_by_key(|path| (path.is_relay(), path.rtt()))
+    })?;
     let way = if path.is_relay() {
         Path::Relayed
     } else {

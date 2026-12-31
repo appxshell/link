@@ -102,9 +102,12 @@ nsh.json                      the nshm's name, and the NSH it needs
 package.json                  pins Bun and the NSH CLI, turns on the git hook, lists website/ as the workspace member
 Makefile                      check, fix, test; check-target compiles the crates for a phone
 src/                          xshell-link
-  index.ts                    what apps import: the Rust module, with NSH's own Request and Response
+  index.ts                    what apps import: the Rust modules, with fetch and serve
+  http.ts                     requests and answers as NSH's own Request and Response, over the Rust modules
   lib.rs                      the #[native_module("xshell-link/native")] entry, nothing else
-  link/                       the Link module: roles, pairing, requests, streams and events as TSX sees them
+  link/                       the Link module: the client as TSX sees it
+  link_host/                  the LinkHost module: the host as TSX sees it
+  role, exchange, stream, failure   what both share: starting and stopping, bodies, streams, error codes
   access/                     which app or signed package may use which ALPN
   lifecycle/                  pausing and resuming with the app; key storage on Android
 nsh-api/                      generated: xshell-link's API record (nsh compat record)

@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use link_core::{
     Client, DevicePresence, Host, Path, Presence,
+    http::Request,
     iroh::{EndpointId, RelayMode},
 };
 use support::{
@@ -149,6 +150,29 @@ async fn a_device_that_vanishes_is_offline_within_15_seconds() {
 
     let took = has(&host, id, |now| now == DevicePresence::Offline).await;
     assert!(took < Duration::from_secs(15), "{took:?}");
+}
+
+#[tokio::test]
+async fn a_device_that_vanished_is_online_again_as_soon_as_it_is_back() {
+    let (host, phone, folders) = paired().await;
+    let id = phone.id();
+    // A connection for requests outlasts the one that tells who is there.
+    let request = Request::get("/").body(String::new()).unwrap();
+    phone.fetch(host.id(), request).await.unwrap();
+    has(&host, id, |now| now != DevicePresence::Offline).await;
+
+    // No goodbye.
+    drop(phone);
+    has(&host, id, |now| now == DevicePresence::Offline).await;
+    let folder = folders[1].path().join("link");
+    let phone = Client::start(client_config(&folder, "Aning's phone"))
+        .await
+        .unwrap();
+    assert_eq!(phone.id(), id);
+    sees(&phone, host.id(), online).await;
+
+    let took = has(&host, id, |now| now != DevicePresence::Offline).await;
+    assert!(took < Duration::from_secs(5), "{took:?}");
 }
 
 #[tokio::test]

@@ -1,5 +1,5 @@
-//! A stream to a host as TSX holds it. link-core's client opens it; here its two sides wait for each other's turn and
-//! end together.
+//! A two-way stream as TSX holds it. A client opens it and a host accepts it; here its two sides wait for each other's
+//! turn and end together.
 
 use std::sync::Arc;
 
@@ -11,18 +11,18 @@ use nsh_core::prelude::*;
 use tokio::{select, sync::Mutex};
 use tokio_util::sync::CancellationToken;
 
-use super::{
+use crate::{
     failure::{failed, stream_ended},
-    off_engine,
+    role::off_engine,
 };
 
 /// The most that one `read` brings, in bytes.
 const MOST: usize = 64 * 1024;
 
-/// What the host sees when the app closes a stream.
+/// What the other side sees when the app closes a stream.
 const CLOSED: VarInt = VarInt::from_u32(0);
 
-/// A stream to a host, open for as long as both sides want it: bytes there and bytes back, each in the order they were
+/// A stream between a device and its host, open for as long as both sides want it: bytes there and bytes back, each in the order they were
 /// sent.
 #[class(interface)]
 pub struct LinkStream(Arc<Sides>);
@@ -30,13 +30,13 @@ pub struct LinkStream(Arc<Sides>);
 struct Sides {
     /// `None` once this side has ended.
     send: Arc<Mutex<Option<SendStream>>>,
-    /// `None` once the host's side has ended.
+    /// `None` once the other side has ended.
     receive: Arc<Mutex<Option<RecvStream>>>,
     closed: CancellationToken,
 }
 
 impl LinkStream {
-    pub(super) fn new((send, receive): (SendStream, RecvStream)) -> Self {
+    pub(crate) fn new((send, receive): (SendStream, RecvStream)) -> Self {
         Self(Arc::new(Sides {
             send: Arc::new(Mutex::new(Some(send))),
             receive: Arc::new(Mutex::new(Some(receive))),
@@ -47,8 +47,8 @@ impl LinkStream {
 
 #[class]
 impl LinkStream {
-    /// Sends bytes to the host, after those of the calls before. Resolves once link has them, which waits while the host
-    /// reads more slowly than the app sends.
+    /// Sends bytes, after those of the calls before. Resolves once link has them, which waits while the other side reads
+    /// more slowly than the app sends.
     pub async fn send(this: Instance<LinkStream>, bytes: Vec<u8>) -> Result<(), JsError> {
         let sides = this.with(|stream| Arc::clone(&stream.0));
         // Asked for here, on the one thread that TSX runs on, so that calls keep their order.
@@ -70,8 +70,8 @@ impl LinkStream {
         .await
     }
 
-    /// Waits for bytes from the host and resolves with them, at most 64 KiB; `null` once the host has ended its side, or
-    /// after `close`. Where one call's bytes end and the next one's begin says nothing about how the host sent them.
+    /// Waits for bytes and resolves with them, at most 64 KiB; `null` once the other side has ended, or after `close`.
+    /// Where one call's bytes end and the next one's begin says nothing about how they were sent.
     pub async fn read(this: Instance<LinkStream>) -> Result<Option<Vec<u8>>, JsError> {
         let sides = this.with(|stream| Arc::clone(&stream.0));
         let mut receive = Arc::clone(&sides.receive).lock_owned().await;
@@ -94,8 +94,7 @@ impl LinkStream {
         .await
     }
 
-    /// Tells the host that nothing more comes, after the bytes of every `send` before. What the host still sends can be
-    /// read.
+    /// Says that nothing more comes, after the bytes of every `send` before. What the other side still sends can be read.
     pub async fn finish(this: Instance<LinkStream>) {
         let send = this.with(|stream| Arc::clone(&stream.0.send));
         if let Some(mut stream) = send.lock_owned().await.take() {
@@ -105,7 +104,7 @@ impl LinkStream {
     }
 
     /// Ends both sides at once, for a stream that isn't wanted any more. Bytes on their way may be lost, a waiting `read`
-    /// resolves with `null`, and the host sees that the stream was given up.
+    /// resolves with `null`, and the other side sees that the stream was given up.
     pub fn close(&self) {
         self.0.close();
     }

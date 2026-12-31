@@ -1,20 +1,13 @@
 // The app's state, and what it does with link besides joining: starting, and what it asks of a host.
 
-import { platform, signal } from "nsh";
+import { signal } from "nsh";
 import { type JoinedHost, Link } from "xshell-link";
 
+import { DEVICE_NAME } from "./deviceName";
 import { inWords } from "./failures";
 
 /** Where the sample host leaves word of its short codes, when it is started with the same `--discovery`. */
 const DISCOVERY = "https://dns.link.xshell.app";
-
-const SYSTEMS: Record<string, string> = {
-  android: "Android",
-  ios: "iOS",
-  linux: "Linux",
-  macos: "macOS",
-  windows: "Windows",
-};
 
 const joined = await Link.hosts();
 const failure = signal("");
@@ -36,7 +29,7 @@ export const pick = (host: JoinedHost) => picked.set(host.id);
 export async function start() {
   try {
     await Link.start({
-      name: `Sample client on ${SYSTEMS[platform.os] ?? platform.os}`,
+      name: DEVICE_NAME,
       discovery: DISCOVERY,
     });
   } catch (error) {

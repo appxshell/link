@@ -1,33 +1,24 @@
 //! `Link`, as TSX sees it: starting as a client, pairing by link and by short code, joined hosts with their presence,
-//! requests and streams. `src/index.ts` is the last of it: there requests get NSH's own `Request` and `Response`.
+//! requests and streams. `src/http.ts` is the last of it: there requests get NSH's own `Request` and `Response`.
 //!
 //! link-core does the work on the runtime's threads. What is here turns TSX's values into its own and back, and keeps the
 //! app's one client.
 
-mod exchange;
-mod failure;
 mod found_host;
-mod stream;
 
-use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::SystemTime,
-};
+use std::{sync::Arc, time::SystemTime};
 
 use link_core::{
     Changes, Client, ClientConfig, InvalidCode, InvalidLink, KeyStore, PairingLink, ShortCode,
-    iroh::{EndpointId, RelayMode, RelayUrl},
+    iroh::{EndpointId, RelayMode},
 };
 use nsh_core::prelude::*;
-use tokio::sync::OnceCell;
 
-use self::failure::{failed, not_started, start_failed, unknown_host};
-pub use self::{
+pub use self::found_host::FoundHost;
+use crate::{
     exchange::{Exchange, RequestHead},
-    found_host::FoundHost,
+    failure::{failed, not_started, start_failed, unknown_host},
+    role::{Role, Running, off_engine, relays, state_folder},
     stream::LinkStream,
 };
 
@@ -52,7 +43,7 @@ pub struct ClientOptions {
 
 /// The way data travels to a host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PropEnum)]
-#[prop(rename = "HostPath")]
+#[prop(rename = "LinkPath")]
 pub enum Path {
     /// From one device to the other.
     Direct,
@@ -132,12 +123,10 @@ impl JoinedHost {
     }
 }
 
-/// The app's one client, once it has started.
-#[derive(Debug, Clone, Default)]
-struct Running {
-    client: Arc<OnceCell<Arc<Client>>>,
-    /// Whether the accessor of joined hosts follows it already.
-    shown: Arc<AtomicBool>,
+impl Running for Client {
+    async fn stop(&self) {
+        self.stop().await;
+    }
 }
 
 #[module]
@@ -145,42 +134,38 @@ impl Link {
     /// Starts this device as a client, and makes its key on the first start. When it is running or starting already,
     /// that one goes on and `options` aren't looked at.
     pub async fn start(options: ClientOptions) -> Result<(), JsError> {
-        let folder = data_dir()
-            .ok_or_else(|| start_failed("this app has no data folder to keep its key in"))?
-            .join(STATE_FOLDER);
-        let relays = options
-            .relays
-            .unwrap_or_default()
-            .iter()
-            .map(|relay| relay.parse())
-            .collect::<Result<Vec<RelayUrl>, _>>()
-            .map_err(|error| start_failed(format!("a relay is no address: {error}")))?;
         let config = ClientConfig {
-            state_folder: folder,
+            state_folder: state_folder(STATE_FOLDER)?,
             key_store: KeyStore::File,
             name: options.name,
             // Even an empty list, which leaves the hosts' relays usable; `Disabled` would not.
-            relays: RelayMode::custom(relays),
+            relays: RelayMode::custom(relays(options.relays)?),
             discovery: options.discovery,
         };
-        let running = running();
-        let first = Arc::clone(&running.client);
-        off_engine(async move {
-            first
-                .get_or_try_init(async || Client::start(config).await.map(Arc::new))
-                .await
-                .map(|_| ())
-        })
-        .await
-        .map_err(start_failed)?;
-        if !running.shown.swap(true, Ordering::Relaxed) {
+        let new = role()
+            .start(Client::start(config))
+            .await
+            .map_err(start_failed)?;
+        if new {
             keep_showing_hosts(client()?.changes());
         }
         Ok(())
     }
 
+    /// Stops this device, and resolves once its hosts have been told and `start` can be called again. The joined hosts stay
+    /// joined, and `hosts` is empty meanwhile.
+    pub async fn stop() {
+        role().stop().await;
+        global::<Vec<JoinedHost>>().set(Vec::new());
+    }
+
+    /// This device's identity, by which its hosts know it.
+    pub async fn id() -> Result<String, JsError> {
+        Ok(client()?.id().to_string())
+    }
+
     /// The hosts this device has joined, the first joined at the front, each with whether it can be reached now, as an
-    /// accessor that follows every change. Empty until `start` has resolved.
+    /// accessor that follows every change. Empty until `start` has resolved, and after `stop`.
     pub fn hosts(_cx: &mut ModuleCx) -> Signal<Vec<JoinedHost>> {
         global()
     }
@@ -214,7 +199,7 @@ impl Link {
             .map_err(failed)
     }
 
-    /// The start of a request to a joined host, for `Link.fetch` in `src/index.ts`.
+    /// The start of a request to a joined host, for `Link.fetch` in `src/http.ts`.
     pub async fn exchange(host: String, head: RequestHead) -> Result<Exchange, JsError> {
         Exchange::new(client()?, identity(&host)?, head)
     }
@@ -243,12 +228,12 @@ impl Link {
     }
 }
 
-fn running() -> Running {
-    global::<Running>().get_untracked()
+fn role() -> Role<Client> {
+    global::<Role<Client>>().get_untracked()
 }
 
 fn client() -> Result<Arc<Client>, JsError> {
-    running().client.get().cloned().ok_or_else(not_started)
+    role().get().ok_or_else(|| not_started("Link"))
 }
 
 /// Brings the accessor of joined hosts up to date.
@@ -282,17 +267,4 @@ fn read(link: &str) -> Result<PairingLink, JsError> {
 
 fn identity(host: &str) -> Result<EndpointId, JsError> {
     host.parse().map_err(|_| unknown_host(host))
-}
-
-/// Runs link-core's work on the runtime's threads, so that no frame waits for it. The work goes on when nobody waits
-/// for it any more.
-async fn off_engine<T: Send + 'static>(work: impl Future<Output = T> + Send + 'static) -> T {
-    match background(work).await {
-        Ok(result) => result,
-        Err(error) => match error.try_into_panic() {
-            Ok(panic) => std::panic::resume_unwind(panic),
-            // The runtime is shutting down, and drops this future too.
-            Err(_) => std::future::pending().await,
-        },
-    }
 }

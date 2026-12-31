@@ -341,7 +341,7 @@ impl Invitation {
     }
 
     /// Ends it now. A device whose pairing has already begun still gets in.
-    pub fn cancel(self) {
+    pub fn cancel(&self) {
         let Some(invitations) = self.invitations.upgrade() else {
             return;
         };

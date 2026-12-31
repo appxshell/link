@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-用 `xshell-link` 写的最小 NSH 应用：用配对链接或短码加入电脑，记住它们，显示哪些在线、走直连还是中继，给它们发消息，还能让它们在一个持续返回的应答里数数。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始写自己的应用。link 不带界面，加入电脑和电脑列表的画面都写在这里，可以照着抄。
+用 `xshell-link` 写的最小 NSH 应用：用配对链接或短码加入电脑，记住它们，显示哪些在线、走直连还是中继，给它们发消息，还能让它们在一个持续返回的应答里数数；在电脑上，它自己也能当宿主。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始写自己的应用。link 不带界面，加入电脑和电脑列表的画面都写在这里，可以照着抄。
 
 ## 运行
 
@@ -14,7 +14,13 @@ nsh run examples/client
 
 在同一台或另一台电脑上启动示例宿主，把它显示的链接粘贴进来，按**加入**并确认，然后发一条消息：回答是同样的文本，后面加上宿主的名字。按**数数**，宿主每秒发来一个数，直到你按停；这期间发消息照样马上得到回答。
 
-在手机上运行：`nsh run examples/client --target ios` 或 `--target android`。要从别处连到宿主，给**宿主**配一个中继就行，应用从链接里得到它。
+## 只用这个应用连接两台电脑
+
+在一台上打开**让设备加入这台电脑**，按**邀请设备**，复制链接；在另一台上粘贴，按**加入**。之后两边都会显示对方在线，前一台像示例宿主一样回答消息和数数。只有开关打开、应用开着的时候它才是宿主。它没有配中继，所以两台电脑要在同一网络里；你的应用在 `src/hosting.ts` 里传入 `relays` 就行。
+
+## 在手机上运行
+
+执行 `nsh run examples/client --target ios` 或 `--target android`。要从别处连到宿主，给**宿主**配一个中继就行，应用从链接里得到它。
 
 ## 用短码加入
 
@@ -62,9 +68,11 @@ nsh run examples/client
 - `src/JoinQuestion.tsx`：两种方式加入前都要问的那句话，[你的应用也必须问（英文）](../../docs/reference/link.md#what-the-app-has-to-do)
 - `src/HostList.tsx`、`src/LinkStatus.tsx`：已加入的电脑，以及能不能连上
 - `src/Messages.tsx`：示例和一台宿主之间做的事：发消息和数数
+- `src/ThisComputer.tsx`、`src/DeviceList.tsx`：这台电脑当宿主：开关、邀请，以及已加入的设备
+- `src/hosting.ts`：作为宿主启动，以及它回答什么
 - `src/connection.ts`：启动，以及示例宿主的协议
 - `src/failures.ts`：出错时给人看的话
 - `locales/app.yml`：它的文字，三种语言
 - `App.test.tsx`：用 `nsh test` 单独测界面；仓库根目录的 `tests/sample_client.rs` 让应用和真正的宿主连着测
 
-它只用 `xshell-link` 提供给所有应用的东西：[`Link` 接口（英文）](../../docs/reference/link.md)。
+它只用 `xshell-link` 提供给所有应用的东西：[`Link`](../../docs/reference/link.md) 和 [`LinkHost`](../../docs/reference/link-host.md) 接口（英文）。

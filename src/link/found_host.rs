@@ -4,10 +4,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use nsh_core::prelude::*;
 
-use super::{
-    JoinedHost, client,
+use super::{JoinedHost, client, show_hosts};
+use crate::{
     failure::{failed, left},
-    off_engine, show_hosts,
+    role::off_engine,
 };
 
 /// The host that shows a short code, which it has proved. Nothing is joined yet: ask the person, with its name.

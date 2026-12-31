@@ -59,13 +59,16 @@ keywords = ["nshm", "nsh", "p2p", "iroh", "pairing"]
 rust-version = "1.97"
 
 [dependencies]
+async-channel.workspace = true
 bytes.workspace = true
+http-body.workspace = true
 http-body-util = { workspace = true, features = ["channel"] }
 link-core.workspace = true
 nsh-core.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "sync"] }
 tokio-util.workspace = true
+tower-service.workspace = true
 
 [dev-dependencies]
 axum.workspace = true

@@ -39,10 +39,10 @@ in place of the lines of JSON they have now.
       both **see** each other online. _(automated; by hand between two computers)_
 - [ ] **A device owner** closes the app on the device, and the host **sees** it go offline at once; when the network is cut
       instead, within 15 seconds. _(automated; by hand for the network)_
-- [ ] **An app developer** answers `Link.fetch`, with a body that streams, and a two-way stream from TSX alone. _(automated)_
-- [ ] **An app developer** stops a host or a client and starts it again in the same run, and paired devices connect without
+- [x] **An app developer** answers `Link.fetch`, with a body that streams, and a two-way stream from TSX alone. _(automated)_
+- [x] **An app developer** stops a host or a client and starts it again in the same run, and paired devices connect without
       pairing again. _(automated)_
-- [ ] **An app developer** lets one device send faster than the app reads, and the other devices are still answered.
+- [x] **An app developer** lets one device send faster than the app reads, and the other devices are still answered.
       _(automated)_
 - [ ] **A device owner** revokes a lost phone from another device: the phone's connections end at once, and the host's app
       **sees** the phone gone from its list. _(automated)_

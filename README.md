@@ -9,7 +9,7 @@ connections first, a relay as fallback, and you can host the relay yourself. lin
 apps embed. Website: link.xshell.app.
 
 The code has only begun: a device pairs with a host by a one-time link and sends it requests, directly or through a
-relay. Rust programs can play both roles and NSH apps the client ([reference](docs/reference/README.md)). A
+relay. Rust programs and NSH apps can play both roles ([reference](docs/reference/README.md)). A
 [sample host](examples/host/README.md) for the terminal and a [sample client](examples/client/README.md) show it. It has
 been tried on computers, also through a relay on a public server, but not yet on phones. The design is settled and
 written down in [Design docs](#design-docs).

@@ -18,24 +18,30 @@ use std::{
 use axum::{
     Router,
     body::{Body, Bytes},
-    http::{HeaderMap, Method, StatusCode, Uri},
+    http::{HeaderMap, Method, Request, StatusCode, Uri},
     routing::{any, get, post},
 };
 use discovery_service::DiscoveryService;
-use http_body_util::channel::Channel;
+use http_body_util::{Empty, channel::Channel};
 use iroh_relay::server::{RelayConfig, Server, ServerConfig};
 use link_core::{
-    CodeError, Host, HostConfig, KeyStore,
+    Client, ClientConfig, CodeError, Host, HostConfig, KeyStore,
     iroh::{
         RelayMode, RelayUrl,
         endpoint::{RecvStream, SendStream},
     },
 };
-use nsh_core::prelude::Registry;
+use nsh_core::{
+    platform::{Idiom, Os},
+    prelude::Registry,
+};
 use nsh_engine::{Bundle, EngineConfig};
 use nsh_testing::Headless;
 use tempfile::TempDir;
-use tokio::{runtime::Runtime, time::sleep};
+use tokio::{
+    runtime::Runtime,
+    time::{sleep, timeout},
+};
 
 const ECHO: &[u8] = b"xshell/echo/1";
 
@@ -143,6 +149,103 @@ seen.push(await code(Link.fetch("nobody", "/")), await code(Link.fetch(id, "othe
 outcome.set(seen.join(" | "));
 "#;
 
+/// Plays both roles in one app: a host, and a client that joins it. Shows what came of what an app may do.
+const BOTH: &str = r#"
+import { mount, signal, Text } from "nsh";
+import { Link, LinkHost } from "xshell-link";
+
+const outcome = signal("");
+mount(() => <Text>{outcome()}</Text>);
+
+const seen: string[] = [];
+const code = (work: Promise<unknown>) => work.then(() => "none", (error) => error.code ?? error.message);
+const until = async (what: () => boolean) => {
+  while (!what()) await new Promise((resolve) => setTimeout(resolve, 20));
+};
+const text = (bytes: Uint8Array | null) => (bytes ? new TextDecoder().decode(bytes) : "null");
+const bytes = (all: string) => new TextEncoder().encode(all);
+
+seen.push(await code(LinkHost.invite()), await code(LinkHost.serve(() => new Response())));
+const options = { name: "Computer", announceLocally: false, protocols: ["xshell/echo/1"] };
+await LinkHost.start(options);
+await Link.start({ name: "Phone" });
+const devices = await LinkHost.devices();
+const hosts = await Link.hosts();
+
+const invitation = await LinkHost.invite({ minutes: 1 });
+seen.push(String(invitation.code), String(invitation.localOnly), String(invitation.expires.getTime() > Date.now()));
+const [paired, joined] = await Promise.all([invitation.paired(), Link.pair(invitation.link)]);
+seen.push(paired!.name, String(paired!.id === (await Link.id())), String(joined.id === (await LinkHost.id())));
+const cancelled = await LinkHost.invite();
+cancelled.cancel();
+seen.push(String(await cancelled.paired()), await code(LinkHost.invite({ code: true })));
+await until(() => devices()[0]?.presence.state === "online" && hosts()[0]?.presence.state === "online");
+
+seen.push(String((await Link.fetch(joined.id, "/")).status));
+let stopped = 0;
+await LinkHost.serve(async (request, device) => {
+  const { pathname } = new URL(request.url);
+  if (pathname === "/echo") {
+    const head = `${request.method} ${device.name} ${request.headers.get("x-kind")}`;
+    return new Response(request.body, { status: 201, headers: { "x-head": head } });
+  }
+  if (pathname === "/count") {
+    let number = 0;
+    const pull = (controller: ReadableStreamDefaultController) => controller.enqueue(bytes(`${++number}\n`));
+    return new Response(new ReadableStream({ pull, cancel: () => void stopped++ }, { highWaterMark: 0 }));
+  }
+  if (pathname === "/idle") {
+    return new Response(new ReadableStream({ start: (c) => c.enqueue(bytes("one")), cancel: () => void stopped++ }));
+  }
+  if (pathname === "/never") {
+    await new Promise((resolve) => request.signal.addEventListener("abort", resolve));
+    stopped++;
+  }
+  return Response.json({ path: pathname }, { status: 404 });
+});
+const echo = await Link.fetch(joined.id, "/echo", { method: "POST", headers: { "x-kind": "note" }, body: "a".repeat(200_000) });
+seen.push(String(echo.status), String(echo.headers.get("x-head")), String((await echo.text()).length));
+const other = await Link.fetch(joined.id, "/other?x=1");
+seen.push(String(other.status), JSON.stringify(await other.json()));
+const counting = await Link.fetch(joined.id, "/count");
+for await (const _ of counting.body!) break;
+const idle = (await Link.fetch(joined.id, "/idle")).body!.getReader();
+seen.push(text((await idle.read()).value!));
+await idle.cancel();
+const giving = new AbortController();
+const never = code(Link.fetch(joined.id, "/never", { signal: giving.signal }));
+setTimeout(() => giving.abort(new Error("enough")), 200);
+seen.push(await never);
+await until(() => stopped === 3);
+
+const opened = await Link.open(joined.id, "xshell/echo/1");
+await opened.send(bytes("ping"));
+const arrival = (await LinkHost.accept())!;
+seen.push(arrival.protocol, arrival.device.name, text(await arrival.stream.read()));
+await arrival.stream.send(bytes("pong"));
+seen.push(text(await opened.read()));
+
+await LinkHost.rename(paired!.id, "My phone");
+seen.push(devices()[0]!.name, await code(LinkHost.rename("nobody", "x")), await code(LinkHost.rename(paired!.id, " ")));
+
+const waiting = LinkHost.accept();
+await LinkHost.stop();
+seen.push(String(await waiting), String(devices().length), await code(LinkHost.accept()));
+await until(() => hosts()[0]?.presence.state === "offline");
+await LinkHost.start(options);
+seen.push(String((await LinkHost.id()) === joined.id));
+await LinkHost.serve(() => new Response("back"));
+await Link.stop();
+seen.push(String(hosts().length), await code(Link.id()));
+await Link.start({ name: "Phone" });
+await until(() => devices()[0]?.presence.state === "online");
+seen.push(await (await Link.fetch(joined.id, "/")).text());
+
+seen.push((await LinkHost.revoke(paired!.id)).name, String(devices().length));
+seen.push(await code(Link.fetch(joined.id, "/")));
+outcome.set(seen.join(" | "));
+"#;
+
 const MINUTES: Duration = Duration::from_secs(5 * 60);
 
 fn ui_sets() -> Vec<Registry> {
@@ -195,7 +298,18 @@ fn open(folder: &Path) -> Headless {
 }
 
 fn open_app(app: Bundle, folder: &Path) -> Headless {
+    open_as(app, folder, Os::Ios, Idiom::Phone)
+}
+
+/// Opens the app on a computer, where it can be a host too.
+fn open_on_computer(folder: &Path) -> Headless {
+    open_as(app(), folder, Os::MacOs, Idiom::Desktop)
+}
+
+fn open_as(app: Bundle, folder: &Path, os: Os, idiom: Idiom) -> Headless {
     let mut config = EngineConfig::new(app);
+    config.environment.os = os;
+    config.environment.idiom = idiom;
     config.ui_sets = ui_sets();
     config.data_dir = Some(folder.to_owned());
     let mut app = Headless::start(config).unwrap();
@@ -500,6 +614,131 @@ fn an_app_sends_requests_as_with_fetch() {
         &mut app,
         "201 | PUT /echo?a=1 note | hello | 300000 | 204 | null | 404 | 403 | no | enough | no source | ERR_LINK_INTERRUPTED | ERR_LINK_UNKNOWN_HOST | a path begins with \"/\": other",
     );
+}
+
+#[test]
+fn an_app_plays_host_from_start_to_stop_and_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = open_source(BOTH, folder.path());
+
+    let expected = [
+        "ERR_LINK_NOT_STARTED | ERR_LINK_NOT_STARTED | null | true | true",
+        "Phone | true | true | null | ERR_LINK_NO_DISCOVERY | 503",
+        "201 | POST Phone note | 200000 | 404 | {\"path\":\"/other\"} | one | enough",
+        "xshell/echo/1 | Phone | ping | pong",
+        "My phone | ERR_LINK_UNKNOWN_DEVICE | ERR_LINK_INVALID_NAME",
+        "null | 0 | ERR_LINK_NOT_STARTED | true | 0 | ERR_LINK_NOT_STARTED | back",
+        "My phone | 0 | ERR_LINK_NOT_PAIRED",
+    ];
+    shows(&mut app, &expected.join(" | "));
+}
+
+#[test]
+fn two_people_connect_their_computers_with_the_sample_client_alone() {
+    let [computer, laptop] = [(); 2].map(|()| tempfile::tempdir().unwrap());
+    let mut host = open_on_computer(computer.path());
+    host.press("label:Let devices join this computer").unwrap();
+    shows(&mut host, "No devices have joined yet");
+    host.press("role:button[Invite a device]").unwrap();
+    shows(&mut host, "id:invitation");
+    let link = host
+        .screen()
+        .texts()
+        .into_iter()
+        .find(|text| text.contains("/pair#"))
+        .unwrap()
+        .to_owned();
+
+    let mut client = open_on_computer(laptop.path());
+    join(&mut client, &link);
+    joined(&mut client);
+    shows(&mut client, "id:status >> text:/^Online/");
+    shows(&mut host, "id:devices >> text:/^Online/");
+    shows(&mut host, "role:button[Invite a device]");
+    client.press("role:button[Send]").unwrap();
+    shows(&mut client, "hello, from Sample client on macOS");
+    client.press("role:button[Count]").unwrap();
+    shows(&mut client, "text:2");
+
+    drop(client);
+    shows(&mut host, "id:devices >> text:Offline");
+    let mut client = open_on_computer(laptop.path());
+    shows(&mut client, "id:status >> text:/^Online/");
+    shows(&mut host, "id:devices >> text:/^Online/");
+
+    host.press("text:Remove").unwrap();
+    host.press("id:remove-question >> role:button[Remove]")
+        .unwrap();
+    shows(&mut host, "No devices have joined yet");
+    shows(&mut client, "Removed this device");
+    host.press("label:Let devices join this computer").unwrap();
+    host.wait_for_gone("id:devices", Duration::from_secs(30))
+        .unwrap();
+}
+
+/// An app that leaves one request's body unread, and shows an invitation for each of two devices.
+const BUSY: &str = r#"
+import { mount, signal, Text } from "nsh";
+import { LinkHost } from "xshell-link";
+
+const links = signal("");
+mount(() => <Text>{links()}</Text>);
+
+await LinkHost.start({ name: "Computer", announceLocally: false, protocols: ["xshell/echo/1"] });
+await LinkHost.serve((request, device) =>
+  new URL(request.url).pathname === "/unread" ? new Promise<Response>(() => {}) : new Response(device.name));
+const invitations = [await LinkHost.invite(), await LinkHost.invite()];
+links.set(["links", ...invitations.map(({ link }) => link)].join(" "));
+"#;
+
+#[test]
+fn a_device_that_sends_faster_than_the_app_reads_holds_up_no_other() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = open_source(BUSY, folder.path());
+    shows(&mut app, "text:/^links /");
+    let links = app.screen().texts().join(" ");
+    let [fast, other] = [1, 2].map(|at| links.split(' ').nth(at).unwrap().to_owned());
+
+    Runtime::new().unwrap().block_on(async {
+        let (fast, _fast_folder) = device("Fast", &fast).await;
+        let (other, _other_folder) = device("Other", &other).await;
+        let host = other.hosts()[0].id;
+        let (mut pieces, body) = Channel::<Bytes>::new(1);
+        let request = Request::post("/unread").body(body).unwrap();
+        let sending = tokio::spawn(async move { fast.fetch(host, request).await.map(drop) });
+        // Until nothing more goes out: what the app doesn't read stays with the device.
+        let piece = Bytes::from(vec![0; 64 * 1024]);
+        let mut sent = 0;
+        while let Ok(Ok(())) =
+            timeout(Duration::from_secs(1), pieces.send_data(piece.clone())).await
+        {
+            sent += piece.len();
+            assert!(sent < 64 * 1024 * 1024, "the device isn't held back");
+        }
+        assert!(!sending.is_finished());
+
+        let request = Request::get("/name").body(Empty::<Bytes>::new()).unwrap();
+        let answer = timeout(Duration::from_secs(10), other.fetch(host, request));
+        let answer = answer.await.expect("the other waits").unwrap();
+        assert_eq!(answer.into_body().bytes().await.unwrap(), "Other");
+        sending.abort();
+    });
+}
+
+/// A device that has paired by `link`, and its folder.
+async fn device(name: &str, link: &str) -> (Client, TempDir) {
+    let folder = tempfile::tempdir().unwrap();
+    let client = Client::start(ClientConfig {
+        state_folder: folder.path().join("link"),
+        key_store: KeyStore::File,
+        name: name.to_owned(),
+        relays: RelayMode::Disabled,
+        discovery: None,
+    })
+    .await
+    .unwrap();
+    client.pair(&link.parse().unwrap()).await.unwrap();
+    (client, folder)
 }
 
 #[test]

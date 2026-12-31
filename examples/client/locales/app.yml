@@ -10,6 +10,11 @@ joined:
   zh-CN: 已加入的电脑
   zh-TW: 已加入的電腦
 
+this_computer:
+  en: "This computer"
+  zh-CN: "这台电脑"
+  zh-TW: "這部電腦"
+
 message:
   en: Message
   zh-CN: 消息
@@ -119,6 +124,51 @@ hosts.join_with_new_link:
   en: "Join it again with a new link"
   zh-CN: "请用新链接重新加入"
   zh-TW: "請用新連結重新加入"
+
+host.let_devices_join:
+  en: "Let devices join this computer"
+  zh-CN: "让设备加入这台电脑"
+  zh-TW: "讓裝置加入這部電腦"
+
+host.while_open:
+  en: "Devices on the same network reach it while this app is open"
+  zh-CN: "这个应用开着时，同一网络里的设备可以连到它"
+  zh-TW: "這個應用程式開著時，同一網路裡的裝置可以連到它"
+
+host.invite:
+  en: "Invite a device"
+  zh-CN: "邀请设备"
+  zh-TW: "邀請裝置"
+
+host.keep_to_yourself:
+  en: "Enter this link on the device. Whoever has it can join within 5 minutes, so show it to nobody else."
+  zh-CN: "在那台设备上输入这个链接。5 分钟内拿到它的人都能加入，不要给别人看。"
+  zh-TW: "在那部裝置上輸入這個連結。5 分鐘內拿到它的人都能加入，不要給別人看。"
+
+host.copy:
+  en: "Copy link"
+  zh-CN: "复制链接"
+  zh-TW: "複製連結"
+
+devices.none:
+  en: "No devices have joined yet"
+  zh-CN: "还没有设备加入"
+  zh-TW: "還沒有裝置加入"
+
+devices.remove:
+  en: "Remove"
+  zh-CN: "移除"
+  zh-TW: "移除"
+
+devices.remove_device:
+  en: "Remove %{device}?"
+  zh-CN: "移除“%{device}”？"
+  zh-TW: "移除「%{device}」？"
+
+devices.remove_means:
+  en: "It is disconnected at once. To come back it needs a new invitation."
+  zh-CN: "它会立刻断开。要再加入，需要新的邀请。"
+  zh-TW: "它會立刻中斷連線。要再加入，需要新的邀請。"
 
 presence.connecting:
   en: "Connecting…"

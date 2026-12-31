@@ -5,11 +5,18 @@
 
 use nsh_core::prelude::*;
 
+mod exchange;
+mod failure;
 mod link;
+mod link_host;
+mod role;
+mod stream;
 
 pub use link::Link;
+pub use link_host::LinkHost;
 
 #[native_module("xshell-link/native")]
 fn native(registry: &mut Registry) {
     registry.module::<Link>();
+    registry.module::<LinkHost>();
 }

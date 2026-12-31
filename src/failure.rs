@@ -1,10 +1,13 @@
 //! link-core's errors as TSX gets them: an `Error` with a `code` to branch on. `docs/reference/link.md` lists the codes.
 
-use link_core::{FindError, ForgetError, InvalidCode, InvalidLink, PairError, StreamError};
+use link_core::{
+    ChangeError, CodeError, FindError, ForgetError, InvalidCode, InvalidLink, PairError,
+    StreamError,
+};
 use nsh_core::prelude::JsError;
 
 /// Why something failed, as a code.
-pub(super) trait Coded: std::fmt::Display {
+pub(crate) trait Coded: std::fmt::Display {
     /// The code. These enums can gain variants, which then go by `ERR_LINK_FAILED` until they are listed here.
     fn code(&self) -> &'static str;
 }
@@ -65,6 +68,29 @@ impl Coded for StreamError {
     }
 }
 
+impl Coded for CodeError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::NoDiscovery => "ERR_LINK_NO_DISCOVERY",
+            Self::NoRelay => "ERR_LINK_NO_RELAY",
+            Self::DiscoveryUnreachable(_) => "ERR_LINK_DISCOVERY_UNREACHABLE",
+            Self::NoFreePlace => "ERR_LINK_NO_FREE_CODE",
+            _ => "ERR_LINK_FAILED",
+        }
+    }
+}
+
+impl Coded for ChangeError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::UnknownDevice(_) => "ERR_LINK_UNKNOWN_DEVICE",
+            Self::InvalidName => "ERR_LINK_INVALID_NAME",
+            Self::NotSaved(_) => "ERR_LINK_NOT_SAVED",
+            _ => "ERR_LINK_FAILED",
+        }
+    }
+}
+
 impl Coded for ForgetError {
     fn code(&self) -> &'static str {
         match self {
@@ -75,36 +101,48 @@ impl Coded for ForgetError {
     }
 }
 
-pub(super) fn failed<E: Coded>(error: E) -> JsError {
+pub(crate) fn failed<E: Coded>(error: E) -> JsError {
     JsError::Error(error.to_string()).with_code(error.code())
 }
 
 /// `why` is a sentence for the person.
-pub(super) fn start_failed(why: impl ToString) -> JsError {
+pub(crate) fn start_failed(why: impl ToString) -> JsError {
     JsError::Error(why.to_string()).with_code("ERR_LINK_START")
 }
 
-pub(super) fn not_started() -> JsError {
-    JsError::Error("Link.start hasn't resolved yet".to_owned()).with_code("ERR_LINK_NOT_STARTED")
+/// `role` is `Link` or `LinkHost`.
+pub(crate) fn not_started(role: &str) -> JsError {
+    JsError::Error(format!(
+        "{role}.start hasn't resolved yet, or it was stopped"
+    ))
+    .with_code("ERR_LINK_NOT_STARTED")
 }
 
 /// For bytes that come after the app has ended its side.
-pub(super) fn stream_ended() -> JsError {
+pub(crate) fn stream_ended() -> JsError {
     JsError::Error("this side of the stream has ended".to_owned()).with_code("ERR_LINK_ENDED")
 }
 
 /// For an identity that can't be one, as for one that no joined host has.
-pub(super) fn unknown_host(host: &str) -> JsError {
+pub(crate) fn unknown_host(host: &str) -> JsError {
     JsError::Error(format!("no joined host has the identity {host:?}"))
         .with_code("ERR_LINK_UNKNOWN_HOST")
 }
 
+/// For an identity that can't be one, as for one that isn't on the roster.
+pub(crate) fn unknown_device(device: &str) -> JsError {
+    JsError::Error(format!(
+        "no device on the roster has the identity {device:?}"
+    ))
+    .with_code("ERR_LINK_UNKNOWN_DEVICE")
+}
+
 /// For a found host that the app has let go of.
-pub(super) fn left() -> JsError {
+pub(crate) fn left() -> JsError {
     JsError::Error("the app has left this host".to_owned()).with_code("ERR_LINK_ENDED")
 }
 
 /// For a request that the app has given up.
-pub(super) fn given_up() -> JsError {
+pub(crate) fn given_up() -> JsError {
     JsError::Error("the app gave the request up".to_owned()).with_code("ERR_LINK_ENDED")
 }

@@ -4,7 +4,7 @@ English | [简体中文](README.zh.md)
 
 The smallest NSH app on `xshell-link`: it joins computers with a pairing link or a short code, remembers them, shows
 which are online and by which path, sends them messages and
-lets them count in an answer that goes on.
+lets them count in an answer that goes on. On a computer it can be a host itself.
 Use it with the [sample host](../host/README.md) to try link, and as a start for an app of your own. link brings no
 screens, so those for joining and for the joined computers are here to copy from.
 
@@ -20,7 +20,16 @@ Start the sample host on the same computer or another one, paste the link it sho
 a message: the answer is the message with the host's name after it. Press **Count**, and the host sends a number a
 second until you stop it; messages are still answered at once.
 
-On a phone, `nsh run examples/client --target ios` or `--target android`. To reach a host from elsewhere, give the
+## Two computers with this app alone
+
+On one, turn on **Let devices join this computer**, press **Invite a device** and copy the link. On the other, paste it
+and press **Join**. Each then shows the other online, and the first answers messages and counts, as the sample host does.
+It is a host only while the switch is on and the app is open. It has no relay, so both have to be on the same network; an
+app of yours passes `relays` in `src/hosting.ts`.
+
+## On a phone
+
+`nsh run examples/client --target ios` or `--target android`. To reach a host from elsewhere, give the
 _host_ a relay; the app takes it from the link.
 
 ## Join with a short code
@@ -77,10 +86,13 @@ The page and these two files aren't at link.xshell.app yet. Until they are, past
   too](../../docs/reference/link.md#what-the-app-has-to-do)
 - `src/HostList.tsx`, `src/LinkStatus.tsx`: the joined computers, and whether one can be reached
 - `src/Messages.tsx`: what the sample does with a host: messages and the count
+- `src/ThisComputer.tsx`, `src/DeviceList.tsx`: this computer as a host, the invitation, and the devices that have joined
+- `src/hosting.ts`: starting as a host, and what it answers
 - `src/connection.ts`: starting, and the sample host's protocol
 - `src/failures.ts`: what a person reads when something fails
 - `locales/app.yml`: its words in three languages
 - `App.test.tsx`: the screen alone, with `nsh test`. `tests/sample_client.rs` at the repository's root runs the app
   against a real host
 
-It uses only what `xshell-link` offers any app: [`Link`](../../docs/reference/link.md).
+It uses only what `xshell-link` offers any app: [`Link`](../../docs/reference/link.md) and
+[`LinkHost`](../../docs/reference/link-host.md).

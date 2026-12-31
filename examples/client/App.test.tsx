@@ -15,7 +15,12 @@ const JOINED = {
   presence: { state: "connecting" },
 };
 
-type Stand = { pair?: (link: string) => unknown; start?: () => unknown; find?: (code: string) => unknown };
+type Stand = {
+  startHost?: () => unknown;
+  pair?: (link: string) => unknown;
+  start?: () => unknown;
+  find?: (code: string) => unknown;
+};
 
 /** Opens the app, running, and keeps the links it pairs with. */
 async function sample(stand: Stand = {}, options: OpenOptions = {}) {
@@ -25,6 +30,7 @@ async function sample(stand: Stand = {}, options: OpenOptions = {}) {
     modules: {
       "xshell-link/native": {
         "Link.start": stand.start ?? (() => null),
+        "LinkHost.start": stand.startHost ?? (() => null),
         "Link.pair": (link: string) => {
           paired.push(link);
           return stand.pair?.(link) ?? JOINED;
@@ -151,6 +157,22 @@ test("it speaks the person's language", async () => {
   expect(app.shows("已加入的电脑")).toBe(true);
   const traditional = await sample({}, { locale: "zh-TW" });
   expect(traditional.app.shows("還沒有加入任何電腦")).toBe(true);
+});
+
+test("a computer that can't be a host says why, and a phone doesn't offer it", async () => {
+  const { app } = await sample(
+    {
+      startHost: () => {
+        throw new Error("Another host is running here");
+      },
+    },
+    { platform: "macos" },
+  );
+  await app.press("label:Let devices join this computer");
+  await app.waitFor("Another host is running here");
+  expect(app.shows("role:button[Invite a device]")).toBe(false);
+  const phone = await sample({}, { platform: "ios" });
+  expect(phone.app.shows("This computer")).toBe(false);
 });
 
 test("an app that can't start says so and offers nothing", async () => {
