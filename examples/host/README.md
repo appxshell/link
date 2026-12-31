@@ -51,7 +51,8 @@ can use it, so share the terminal's output only once the link is used or has exp
 | `--invite`             | Show a link at start even if a device has already paired                                                                                                 |
 
 With `--code` it also shows `Or type this code in the app: 4821 5932 0718`. After three wrong codes it says so, and only
-the link still works. The sample client can't take a code yet.
+the link still works. The [sample client](../client/README.md#join-with-a-short-code) takes it, on
+the same discovery service.
 
 Until Link Relay runs, iroh's public relays do for development. The one in Asia is
 `--relay https://aps1-1.relay.n0.iroh.link`. A relay sees which devices connect and when, never what they say.

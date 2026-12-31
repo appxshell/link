@@ -17,7 +17,7 @@ export function Home() {
           {t("join")}
         </Text>
         <If when={startFailure() === ""} else={<Text tone="destructive">{startFailure()}</Text>}>
-          <PairDevice scan onJoined={pick} />
+          <PairDevice scan code onJoined={pick} />
         </If>
         <View class="gap-2">
           <Text role="title" headingLevel={2}>

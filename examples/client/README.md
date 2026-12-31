@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh.md)
 
-The smallest NSH app on `xshell-link`: it joins computers with a pairing link, remembers them, shows
+The smallest NSH app on `xshell-link`: it joins computers with a pairing link or a short code, remembers them, shows
 which are online and by which path, sends them messages and
 lets them count on a stream that stays open.
 Use it with the [sample host](../host/README.md) to try link, and as a start for an app of your own. All that has to do
@@ -22,6 +22,13 @@ second until you stop it; messages are still answered at once.
 
 On a phone, `nsh run examples/client --target ios` or `--target android`. To reach a host from elsewhere, give the
 _host_ a relay; the app takes it from the link.
+
+## Join with a short code
+
+The field takes the twelve digits of a [short code](../../docs/design/short-code.md) as well. The app looks for the
+computer in the discovery service that `DISCOVERY` in `src/connection.ts` names, `https://dns.link.xshell.app`, which
+**isn't up yet**: until it is, a code can't be looked up, and links work. To try codes, run a discovery service of your
+own, put its address there, and start the sample host with `--code`, `--relay` and the same `--discovery`.
 
 ## Links that open the app
 

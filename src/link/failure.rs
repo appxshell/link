@@ -1,6 +1,8 @@
 //! link-core's errors as TSX gets them: an `Error` with a `code` to branch on. `docs/reference/link.md` lists the codes.
 
-use link_core::{ForgetError, InvalidLink, PairError, RequestError, StreamError};
+use link_core::{
+    FindError, ForgetError, InvalidCode, InvalidLink, PairError, RequestError, StreamError,
+};
 use nsh_core::prelude::JsError;
 
 /// Why something failed, as a code.
@@ -12,6 +14,29 @@ pub(super) trait Coded: std::fmt::Display {
 impl Coded for InvalidLink {
     fn code(&self) -> &'static str {
         "ERR_LINK_INVALID_LINK"
+    }
+}
+
+impl Coded for InvalidCode {
+    fn code(&self) -> &'static str {
+        "ERR_LINK_INVALID_CODE"
+    }
+}
+
+impl Coded for FindError {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::NoDiscovery => "ERR_LINK_NO_DISCOVERY",
+            Self::DiscoveryUnreachable(_) => "ERR_LINK_DISCOVERY_UNREACHABLE",
+            Self::NotFound => "ERR_LINK_CODE_NOT_FOUND",
+            Self::Wrong => "ERR_LINK_WRONG_CODE",
+            Self::Void => "ERR_LINK_CODE_VOID",
+            Self::Used => "ERR_LINK_USED",
+            Self::Expired => "ERR_LINK_EXPIRED",
+            Self::Unreachable(_) => "ERR_LINK_UNREACHABLE",
+            Self::NotUnderstood => "ERR_LINK_NOT_UNDERSTOOD",
+            _ => "ERR_LINK_FAILED",
+        }
     }
 }
 
@@ -87,4 +112,9 @@ pub(super) fn stream_ended() -> JsError {
 pub(super) fn unknown_host(host: &str) -> JsError {
     JsError::Error(format!("no joined host has the identity {host:?}"))
         .with_code("ERR_LINK_UNKNOWN_HOST")
+}
+
+/// For a found host that the app has let go of.
+pub(super) fn left() -> JsError {
+    JsError::Error("the app has left this host".to_owned()).with_code("ERR_LINK_ENDED")
 }
