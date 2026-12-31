@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -58,11 +58,6 @@ jobs:
 
       - name: Check
         run: make check
-
-      # Here rather than in a job of its own, which would wait for a second macOS runner.
-      - name: Check both crates for iOS
-        if: runner.os == 'macOS'
-        run: make check-target TARGET=aarch64-apple-ios
 
       - name: Test
         run: make test

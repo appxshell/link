@@ -212,7 +212,8 @@ One pull request moves a dependency everywhere it is used. What is deployed or e
 ## Checks
 
 `make check`, `make fix` and `make test` are the entry points; CI runs `check` and `test` on every pull request, on
-macOS, Windows and Linux, and cross-compiles for iOS and Android.
+Windows and Linux, and cross-compiles for Android. macOS and iOS aren't in CI, whose macOS runners are slow to come: run
+`check`, `test` and `make check-target TARGET=aarch64-apple-ios` on a Mac before a release.
 
 | Check                | Fails on                                                                                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |

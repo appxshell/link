@@ -19,7 +19,8 @@ version in `package.json` under `engines.nsh`.
   installs the ui.xshell that the sample client is built with.
 - `make fix`: rewrites what `check` reports, where a tool can.
 - `make test`: the Rust tests, the gate's own, and the sample client headless.
-- `make check-target TARGET=<Rust target>`: whether both crates compile for a phone. CI runs it for iOS and Android.
+- `make check-target TARGET=<Rust target>`: whether both crates compile for a phone. CI runs it for Android; for iOS run it
+  on a Mac, `TARGET=aarch64-apple-ios`.
 - `nsh run examples/client`: opens the sample client.
 - `cargo run -p sample-host -- --state-folder <folder>`: starts the sample host; [its README](examples/host/README.md)
   has the options and Docker.
