@@ -8,7 +8,7 @@ the client; a host in TSX is for always-on NSH programs.
 
 ## Host, in Rust
 
-What `link-core` gives a program that plays host. What is built is in the [reference](../reference/host.md): start and
+What `xshell-link-sdk` gives a program that plays host. What is built is in the [reference](../reference/host.md): start and
 stop, invitations by link and by short code, devices, and accepting connections. The rest is a draft.
 
 | Group             | What it does                                                                                                                                                                                                |
@@ -55,29 +55,25 @@ const invitation = await Link.invite(); // the pairing link, for the QR code and
 - Rust `async fn`s are promises in TSX, and NSH generates the TypeScript declarations from the Rust signatures.
 - A host reaches a device only while it is connected. Reaching one that isn't is push, which is the app's own.
 
-## Connection UI
+## What an app shows
 
-Exported from `xshell-link/ui`, built from ui.xshell's components and following its themes
-([0008](../decisions/0008-connection-ui-in-xshell-link.md)):
+Neither package has screens ([0020](../decisions/0020-two-packages-no-screens.md)): each app writes its own, in its own
+look and words. What every one of them has to do, whatever it looks like:
 
-| Component        | What it shows                                                                                                                                                                                       |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<PairDevice>`   | On a client's side, a field for the pairing link or the short code, and the question before joining. On a host's side, the QR code, the link to copy, and a short code when the person asks for one |
-| `<PairingLinks>` | The same question for a pairing link that opened the app, wherever the person is in it                                                                                                              |
-| `<HostList>`     | Joined hosts as "App · Computer name" with their presence, and each host's devices to manage                                                                                                        |
-| `<LinkStatus>`   | Online or offline, direct or relayed                                                                                                                                                                |
+| Screen         | What it has to do                                                                                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Joining a host | Ask before joining, by link as by code, and whether the link was pasted or opened the app. The answer that declines is the one a stray key gives. A second link waits for the first |
+| Joined hosts   | Show each as "App · Computer name" where a person could mix up apps, with its presence, and let the person forget it                                                                |
+| Status         | Say online or offline, and direct or relayed                                                                                                                                        |
+| Inviting       | On a host with a screen: the QR code, the link to copy, and a short code when the person asks for one                                                                               |
+| Devices        | On a host, and on devices once the [control protocol](connections.md#protocols) has management requests: list, rename, revoke                                                       |
 
-The client's side is built, as [its reference](../reference/connection-ui.md) describes. Not yet:
-
-- A host's side of `<PairDevice>` waits for a host in TSX, and for a QR code in ui.xshell.
-- Each host's devices wait for the management requests of the [control protocol](connections.md#protocols).
-
-An app embeds these rather than writing pairing itself. A component ui.xshell lacks is added to ui.xshell first.
+The [sample client](../../examples/client/README.md) does the client's part, to copy from.
 
 ## Installing
 
 - An NSH app: `nsh add github:appxshell/link`, and `nsh add xshell-link` once it is on crates.io. While developing link,
   `nsh add --path`. The app's code stays TSX, but its development machines and CI need the Rust toolchain.
-- A Rust program: `link-core` from this repository by Git, later from crates.io.
+- A Rust program: `xshell-link-sdk` from this repository by Git, later from crates.io.
 - An app that needs link on only some platforms names them in its own `nsh.json` `"targets"` and gives the others a
   stand-in with `"resolve"."alias"`.

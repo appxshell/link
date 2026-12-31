@@ -1,6 +1,6 @@
 # Host, in Rust
 
-`link_core::Host`.
+`xshell_link_sdk::Host`.
 
 ## Usage
 
@@ -144,7 +144,7 @@ Why there is no short code. `invite` works all the same.
 - **A device with an open invitation**, on link's pairing ALPN, and only onto the roster. It connects again for the
   rest. One that has the invitation's short code comes to an identity made for that code, on a relay and nowhere else,
   and gets no further than the roster either.
-- **Nobody else.** A connection from any other identity is closed with the code `link_core::NOT_PAIRED` before the app
+- **Nobody else.** A connection from any other identity is closed with the code `xshell_link_sdk::NOT_PAIRED` before the app
   hears of it. A revoked device's connections close with the same code, so a device that sees it knows to pair again.
 
 The codes from `0x6c696e00` to `0x6c696eff` are link's; an app that closes a connection picks another.
@@ -156,7 +156,7 @@ Start a host, pair one device, and answer what devices send:
 ```rust
 use std::{sync::Arc, time::Duration};
 
-use link_core::{DeviceConnection, Host, HostConfig, KeyStore, iroh::RelayMode};
+use xshell_link_sdk::{DeviceConnection, Host, HostConfig, KeyStore, iroh::RelayMode};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -210,7 +210,7 @@ Show a short code when a person asks for one. The host needs `discovery` and a r
 ```rust
 use std::time::Duration;
 
-use link_core::Host;
+use xshell_link_sdk::Host;
 
 async fn show_code(host: &Host) {
     let invitation = match host.invite_with_code(Duration::from_secs(5 * 60)).await {
@@ -228,7 +228,7 @@ Bring the key from a systemd credential or a Docker secret. The text is what `id
 digits:
 
 ```rust
-use link_core::{KeyStore, iroh::SecretKey};
+use xshell_link_sdk::{KeyStore, iroh::SecretKey};
 
 fn key_store() -> Result<KeyStore, Box<dyn std::error::Error>> {
     let key: SecretKey = std::fs::read_to_string("/run/secrets/link-key")?.trim_end().parse()?;

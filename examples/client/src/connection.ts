@@ -1,5 +1,4 @@
-// The app's state, and all it does with link beyond what link's own connection UI does: starting, and the sample's
-// protocol.
+// The app's state, and what it does with link besides joining: starting, and the sample's protocol.
 
 import { platform, signal } from "nsh";
 import { type JoinedHost, Link } from "xshell-link";

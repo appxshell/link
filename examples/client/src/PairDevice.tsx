@@ -1,27 +1,17 @@
-// PairDevice: a field for a host's pairing link or short code, and the question before this device joins it.
+// A field for a host's pairing link or short code, and the question before this device joins it.
 
 import { cleanup, platform, signal, View } from "nsh";
+import { t } from "nsh/i18n";
 import { type JoinedHost, Link } from "xshell-link";
 import { Button, Field, FieldDescription, FieldError, FieldLabel, Input } from "xshell-ui";
 
-import { type By, failureInWords, words } from "../words";
-import { askToJoin, askToJoinFound, JoinQuestion } from "./question";
-
-export type PairDeviceProps = {
-  /** Whether to offer scanning too, on a phone: for an app that opens for pairing links, which `PairingLinks` takes. */
-  scan?: boolean;
-  /** Whether the field takes a short code too: for an app that gives `Link.start` a discovery service. */
-  code?: boolean;
-  /** Runs once this device has joined a host with a link or a code from the field. */
-  onJoined?: (host: JoinedHost) => void;
-  class?: string;
-  testID?: string;
-};
+import { type By, inWords } from "./failures";
+import { askToJoin, askToJoinFound, JoinQuestion } from "./JoinQuestion";
 
 /** Only digits, and what people put between them. A pairing link always has a letter. */
 const LIKE_A_CODE = /^[\d\s-]+$/;
 
-export function PairDevice(props: PairDeviceProps) {
+export function PairDevice(props: { onJoined: (host: JoinedHost) => void }) {
   // A computer's camera opens no links.
   const onPhone = platform.os === "ios" || platform.os === "android";
   const asker = Symbol("PairDevice");
@@ -48,25 +38,21 @@ export function PairDevice(props: PairDeviceProps) {
     const text = entered().trim();
     if (text === "" || finding()) return;
     refused.set(null);
-    if (props.code && LIKE_A_CODE.test(text)) return void find(text);
+    if (LIKE_A_CODE.test(text)) return void find(text);
     try {
       askToJoin(text, asker);
     } catch (error) {
       refused.set({ error, by: "link" });
     }
   };
-  const description = () => {
-    const { enter, scanOrEnter } = props.code ? words().linkOrCode : words().link;
-    return props.scan && onPhone ? scanOrEnter : enter;
-  };
   const failure = () => {
     const why = refused();
-    return why === null ? undefined : failureInWords(why.error, why.by);
+    return why === null ? undefined : inWords(why.error, why.by);
   };
   return (
-    <View class={props.class} testID={props.testID}>
+    <View>
       <Field>
-        <FieldLabel>{props.code ? words().linkOrCode.label : words().link.label}</FieldLabel>
+        <FieldLabel>{t("pair.label")}</FieldLabel>
         <View class="flex-row items-center gap-2">
           <Input
             class="flex-1"
@@ -85,20 +71,20 @@ export function PairDevice(props: PairDeviceProps) {
           />
           <Button
             variant="primary"
-            label={words().join}
+            label={t("pair.join")}
             busy={finding()}
             disabled={entered().trim() === ""}
             onPress={submit}
           />
         </View>
-        <FieldDescription>{description()}</FieldDescription>
+        <FieldDescription>{onPhone ? t("pair.scan_or_enter") : t("pair.enter")}</FieldDescription>
         <FieldError>{failure()}</FieldError>
       </Field>
       <JoinQuestion
         asker={asker}
         onJoined={(host) => {
           entered.set("");
-          props.onJoined?.(host);
+          props.onJoined(host);
         }}
       />
     </View>

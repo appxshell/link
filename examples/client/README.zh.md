@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-用 `xshell-link` 写的最小 NSH 应用：用配对链接或短码加入电脑，记住它们，显示哪些在线、走直连还是中继，给它们发消息，还能让它们在一条一直开着的流上数数。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始写自己的应用。画面上和配对有关的部分，都是 link 的[连接界面（英文）](../../docs/reference/connection-ui.md)。
+用 `xshell-link` 写的最小 NSH 应用：用配对链接或短码加入电脑，记住它们，显示哪些在线、走直连还是中继，给它们发消息，还能让它们在一条一直开着的流上数数。配合[示例宿主](../host/README.zh.md)可以试用 link，也可以从它开始写自己的应用。link 不带界面，加入电脑和电脑列表的画面都写在这里，可以照着抄。
 
 ## 运行
 
@@ -57,11 +57,14 @@ nsh run examples/client
 
 - `App.tsx`：入口
 - `theme.json`：ui.xshell 给应用用的主题，原样照搬；你的应用在里面填自己的颜色
-- `src/Home.tsx`：用连接界面拼成的整个画面
+- `src/Home.tsx`：整个画面
+- `src/PairDevice.tsx`、`src/PairingLinks.tsx`：用输入的内容加入，以及用打开应用的链接加入
+- `src/JoinQuestion.tsx`：两种方式加入前都要问的那句话，[你的应用也必须问（英文）](../../docs/reference/link.md#what-the-app-has-to-do)
+- `src/HostList.tsx`、`src/LinkStatus.tsx`：已加入的电脑，以及能不能连上
 - `src/Messages.tsx`：示例和一台宿主之间做的事：发消息和数数
 - `src/connection.ts`：启动，以及示例宿主的协议
-- `src/failures.ts`：发消息或数数失败时给人看的话
-- `locales/app.yml`：示例自己的文字，三种语言；连接界面自带它的文字
+- `src/failures.ts`：出错时给人看的话
+- `locales/app.yml`：它的文字，三种语言
 - `App.test.tsx`：用 `nsh test` 单独测界面；仓库根目录的 `tests/sample_client.rs` 让应用和真正的宿主连着测
 
-它只用 `xshell-link` 提供给所有应用的东西：[`Link` 接口](../../docs/reference/link.md)和连接界面（说明都是英文）。
+它只用 `xshell-link` 提供给所有应用的东西：[`Link` 接口（英文）](../../docs/reference/link.md)。

@@ -22,8 +22,8 @@ test:
 	bun test tools
 	nsh test examples/client
 
-# Whether both crates compile for a phone: make check-target TARGET=aarch64-apple-ios. iOS needs Xcode; Android needs
+# Whether the crates compile for a phone: make check-target TARGET=aarch64-apple-ios. iOS needs Xcode; Android needs
 # the NDK's clang in CC_<target> and AR_<target>.
 check-target:
 	rustup target add $(TARGET)
-	cargo check --locked -p link-core -p xshell-link --target $(TARGET)
+	cargo check --locked -p link-core -p xshell-link-sdk -p xshell-link --target $(TARGET)

@@ -1,4 +1,4 @@
-//! The sample host: the smallest headless program that embeds link-core. It pairs devices from the terminal it runs in
+//! The sample host: the smallest headless program that embeds xshell-link-sdk. It pairs devices from the terminal it runs in
 //! and answers what they send. `examples/host/README.md` says how to run it.
 
 mod invitation;
@@ -13,14 +13,14 @@ use std::{
 };
 
 use clap::Parser;
-use link_core::{
+use tokio::{select, sync::mpsc, time::interval};
+use xshell_link_sdk::{
     DeviceConnection, Host, HostConfig, KeyStore, StartError,
     iroh::{
         RelayMode, RelayUrl,
         endpoint::{RecvStream, SendStream},
     },
 };
-use tokio::{select, sync::mpsc, time::interval};
 
 /// The sample's own protocol. A request is one two-way stream, with text there and text back. A stream whose first line
 /// is [`COUNT`] stays open, and the host counts on it.

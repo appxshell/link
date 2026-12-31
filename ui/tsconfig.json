@@ -1,5 +1,0 @@
-{
-  // The types that `nsh check examples/client` writes, for an editor and the linter: this folder is no app of its own.
-  "extends": "../examples/client/.nsh/tsconfig.json",
-  "include": ["**/*"]
-}

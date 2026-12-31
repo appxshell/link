@@ -1,6 +1,14 @@
 import { expect, test } from "bun:test";
 
-import { checkAppNames, checkCoreDependencies, checkDeployedIroh, checkLayout, checkSampleUi, reachable } from "./gate";
+import {
+  checkAppNames,
+  checkCoreUsers,
+  checkDeployedIroh,
+  checkHeadless,
+  checkLayout,
+  checkNoScreens,
+  reachable,
+} from "./gate";
 
 const ARCHITECTURE = "## Layout\n\n```\nsrc/        the nshm\n  link/     Link\ndocs/       this\n```\n";
 
@@ -14,9 +22,9 @@ test("a top-level folder has to be in Layout", () => {
 test("link-core reaches no NSH or ui.xshell crate, however deep", () => {
   const metadata = (last: string) => ({
     packages: [
-      { id: "1", name: "link-core", version: "0.1.0" },
-      { id: "2", name: "iroh", version: "1.7.0" },
-      { id: "3", name: last, version: "1.0.0" },
+      { id: "1", name: "link-core", version: "0.1.0", dependencies: [] },
+      { id: "2", name: "iroh", version: "1.7.0", dependencies: [] },
+      { id: "3", name: last, version: "1.0.0", dependencies: [] },
     ],
     resolve: {
       nodes: [
@@ -25,9 +33,9 @@ test("link-core reaches no NSH or ui.xshell crate, however deep", () => {
       ],
     },
   });
-  expect(checkCoreDependencies(reachable(metadata("tokio"), "link-core"))).toEqual([]);
-  expect(checkCoreDependencies(reachable(metadata("nsh-core"), "link-core"))).toHaveLength(1);
-  expect(checkCoreDependencies(reachable(metadata("xshell-ui"), "link-core"))).toHaveLength(1);
+  expect(checkHeadless("link-core", reachable(metadata("tokio"), "link-core"))).toEqual([]);
+  expect(checkHeadless("link-core", reachable(metadata("nsh-core"), "link-core"))).toHaveLength(1);
+  expect(checkHeadless("link-core", reachable(metadata("xshell-ui"), "link-core"))).toHaveLength(1);
 });
 
 test("what deploy/ runs is at link's iroh minor version", () => {
@@ -39,11 +47,15 @@ test("what deploy/ runs is at link's iroh minor version", () => {
   expect(checkDeployedIroh("1.7.0", "services:\n")).toHaveLength(1);
 });
 
-test("the sample client is built with the connection UI's ui.xshell", () => {
-  const on = (rev: string) => ({ dependencies: { "xshell-ui": { rev } } });
-  expect(checkSampleUi(on("a"), on("a"))).toEqual([]);
-  expect(checkSampleUi(on("a"), on("b"))).toHaveLength(1);
-  expect(checkSampleUi({ dependencies: {} }, { dependencies: {} })).toHaveLength(1);
+test("only link's packages are built on link-core", () => {
+  const crate = (name: string) => ({ name, dependencies: [{ name: "link-core" }] });
+  expect(checkCoreUsers([crate("xshell-link"), crate("xshell-link-sdk")])).toEqual([]);
+  expect(checkCoreUsers([crate("sample-host")])[0]?.where).toBe("sample-host");
+});
+
+test("the nshm brings no screens", () => {
+  expect(checkNoScreens({ name: "xshell-link", nsh: ">=0.12.0" })).toEqual([]);
+  expect(checkNoScreens({ exports: {}, dependencies: {} })).toHaveLength(2);
 });
 
 test("link's code names no app", () => {

@@ -1,6 +1,7 @@
 # Reference
 
-What link offers to the programs that embed it, one file per unit. It describes what exists; what is still planned is in
+What link offers to the programs that embed it, one file per unit. Rust programs use the crate `xshell-link-sdk`, NSH
+apps the package `xshell-link`. It describes what exists; what is still planned is in
 the [design pages](../design/README.md).
 
 | Unit                                           | What it is for                                                                                                                                                                                 | Not for                                                                             |
@@ -8,7 +9,6 @@ the [design pages](../design/README.md).
 | [Host, in Rust](host.md)                       | An always-on program that lets devices pair and accepts the ones it trusts: invite, accept, list, rename, revoke (server, daemon, QR code, device list)                                        | Connecting to a host, which is the client's. A host in TSX, which doesn't exist yet |
 | [Client, in Rust](client.md)                   | An app on another device that joins hosts, connects to them and shows which are online (pair, paste a link, dial, known hosts, presence)                                                       | Accepting devices, which is the host's                                              |
 | [Link, in TSX](link.md)                        | An NSH app on another device that joins hosts, shows which are online and sends them requests or keeps streams open to them (`Link.start`, `Link.pair`, `Link.open`, open the app from a link) | Playing host, which TSX can't yet                                                   |
-| [Connection UI, in TSX](connection-ui.md)      | An NSH app that wants pairing, its hosts and their presence on screen ready-made (`<PairDevice>`, `<HostList>`, pairing screen, scan, online badge)                                            | The host's side, with the QR code and the trusted devices                           |
 | [Control protocol](control.md)                 | The exact messages and timing behind presence, for work on link itself                                                                                                                         | Embedding link: a client shows what comes of it                                     |
 | [Local network announcement](local-network.md) | What a host says on its networks by mDNS and how devices look for it, for work on link itself                                                                                                  | Embedding link: a client finds its hosts by itself                                  |
 | [Pairing link and protocol](pairing.md)        | The exact link, ticket and messages, for a pairing page or for work on link itself                                                                                                             | Embedding link: a host makes links and a client reads them                          |

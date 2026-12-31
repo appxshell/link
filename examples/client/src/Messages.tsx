@@ -4,10 +4,10 @@
 import { cleanup, signal, View } from "nsh";
 import { t } from "nsh/i18n";
 import type { JoinedHost } from "xshell-link";
-import { LinkStatus } from "xshell-link/ui";
 import { Button, Card, Field, FieldLabel, Input, Text } from "xshell-ui";
 
 import { type Count, count, send } from "./connection";
+import { LinkStatus } from "./LinkStatus";
 
 export function Messages(props: { host: JoinedHost }) {
   const draft = signal("hello");

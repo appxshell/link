@@ -5,13 +5,7 @@
       "name": "xshell-link",
       "version": "0.0.0",
       "path": "../..",
-      "module": "xshell-link",
-      "exports": {
-        "xshell-link/ui": "ui/index.ts"
-      },
-      "dependencies": [
-        "xshell-ui"
-      ]
+      "module": "xshell-link"
     },
     {
       "name": "xshell-ui",

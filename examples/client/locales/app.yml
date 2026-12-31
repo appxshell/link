@@ -30,11 +30,161 @@ stop_counting:
   zh-CN: 停止数数
   zh-TW: 停止數數
 
-# By the codes in docs/reference/link.md. Pairing's own failures are the connection UI's.
+pair.label:
+  en: "Pairing link or code"
+  zh-CN: "配对链接或短码"
+  zh-TW: "配對連結或短碼"
+
+pair.enter:
+  en: "Paste the link that the computer shows, or type its 12 digits"
+  zh-CN: "粘贴电脑上显示的链接，或输入那 12 位数字"
+  zh-TW: "貼上電腦上顯示的連結，或輸入那 12 位數字"
+
+pair.scan_or_enter:
+  en: "Scan the QR code that the computer shows with this device's camera, or enter its link or its 12 digits here"
+  zh-CN: "用这台设备的相机扫描电脑上显示的二维码，或在这里粘贴链接、输入那 12 位数字"
+  zh-TW: "用這部裝置的相機掃描電腦上顯示的 QR 碼，或在這裡貼上連結、輸入那 12 位數字"
+
+pair.join:
+  en: "Join"
+  zh-CN: "加入"
+  zh-TW: "加入"
+
+pair.join_this:
+  en: "Join this computer?"
+  zh-CN: "加入这台电脑？"
+  zh-TW: "加入這部電腦？"
+
+pair.join_again:
+  en: "Join %{host} again?"
+  zh-CN: "重新加入“%{host}”？"
+  zh-TW: "重新加入「%{host}」？"
+
+pair.join_found:
+  en: "Join %{host}?"
+  zh-CN: "加入“%{host}”？"
+  zh-TW: "加入「%{host}」？"
+
+pair.shows_this_code:
+  en: "This is the computer that shows the code you typed."
+  zh-CN: "你输入的短码就是这台电脑显示的。"
+  zh-TW: "你輸入的短碼就是這部電腦顯示的。"
+
+pair.join_only_if_trusted:
+  en: "A link leads to whoever made it. Join only if you made it yourself, or trust the person who did."
+  zh-CN: "链接通向生成它的那台电脑。只有链接是你自己生成的，或者你信任给你链接的人，才加入。"
+  zh-TW: "連結通往產生它的那部電腦。只有連結是你自己產生的，或者你信任給你連結的人，才加入。"
+
+pair.not_now:
+  en: "Not now"
+  zh-CN: "暂不加入"
+  zh-TW: "暫不加入"
+
+pair.close:
+  en: "Close"
+  zh-CN: "关闭"
+  zh-TW: "關閉"
+
+pair.try_again:
+  en: "Try again"
+  zh-CN: "重试"
+  zh-TW: "重試"
+
+hosts.none:
+  en: "No computers joined yet"
+  zh-CN: "还没有加入任何电脑"
+  zh-TW: "還沒有加入任何電腦"
+
+hosts.forget:
+  en: "Forget"
+  zh-CN: "移除"
+  zh-TW: "移除"
+
+hosts.forget_host:
+  en: "Forget %{host}?"
+  zh-CN: "移除“%{host}”？"
+  zh-TW: "移除「%{host}」？"
+
+hosts.forget_means:
+  en: "To join it again you need a new link. The computer keeps this device on its list until you remove it there."
+  zh-CN: "再次加入需要新的链接。那台电脑仍会保留这台设备，直到你在那边移除它。"
+  zh-TW: "再次加入需要新的連結。那部電腦仍會保留這部裝置，直到你在那邊移除它。"
+
+hosts.cancel:
+  en: "Cancel"
+  zh-CN: "取消"
+  zh-TW: "取消"
+
+hosts.join_with_new_link:
+  en: "Join it again with a new link"
+  zh-CN: "请用新链接重新加入"
+  zh-TW: "請用新連結重新加入"
+
+presence.connecting:
+  en: "Connecting…"
+  zh-CN: "正在连接…"
+  zh-TW: "正在連線…"
+
+presence.direct:
+  en: "Online · Direct · %{round_trip} ms"
+  zh-CN: "在线 · 直连 · %{round_trip} 毫秒"
+  zh-TW: "在線 · 直連 · %{round_trip} 毫秒"
+
+presence.relayed:
+  en: "Online · Relayed · %{round_trip} ms"
+  zh-CN: "在线 · 中继 · %{round_trip} 毫秒"
+  zh-TW: "在線 · 中繼 · %{round_trip} 毫秒"
+
+presence.offline:
+  en: "Offline"
+  zh-CN: "离线"
+  zh-TW: "離線"
+
+presence.not_paired:
+  en: "Removed this device"
+  zh-CN: "已移除这台设备"
+  zh-TW: "已移除這部裝置"
+
+# By the codes in docs/reference/link.md.
+failures.ERR_LINK_INVALID_LINK:
+  en: "This is not a pairing link, or it comes from a newer version"
+  zh-CN: "这不是配对链接，或者来自更新的版本"
+  zh-TW: "這不是配對連結，或者來自更新的版本"
+
+failures.ERR_LINK_USED:
+  en: "This link has already been used. Make a new one on the computer."
+  zh-CN: "这个链接已经用过。请在电脑上重新生成一个。"
+  zh-TW: "這個連結已經用過。請在電腦上重新產生一個。"
+
+failures.ERR_LINK_EXPIRED:
+  en: "This link has expired. Make a new one on the computer."
+  zh-CN: "这个链接已过期。请在电脑上重新生成一个。"
+  zh-TW: "這個連結已過期。請在電腦上重新產生一個。"
+
+failures.ERR_LINK_UNKNOWN_INVITATION:
+  en: "The computer doesn't know this link any more. Make a new one there."
+  zh-CN: "电脑已不认识这个链接。请在电脑上重新生成一个。"
+  zh-TW: "電腦已不認得這個連結。請在電腦上重新產生一個。"
+
 failures.ERR_LINK_UNREACHABLE:
-  en: The computer can't be reached. Check that it is running and that both devices are online.
-  zh-CN: 连不上这台电脑。请确认它正在运行，并且两台设备都已联网。
-  zh-TW: 連不上這部電腦。請確認它正在執行，並且兩部裝置都已連網。
+  en: "The computer can't be reached. Check that it is running and that both devices are online."
+  zh-CN: "连不上这台电脑。请确认它正在运行，并且两台设备都已联网。"
+  zh-TW: "連不上這部電腦。請確認它正在執行，並且兩部裝置都已連網。"
+
+failures.ERR_LINK_HOST_FAILED:
+  en: "The computer couldn't save the pairing. Look at its screen, then try again."
+  zh-CN: "电脑没能保存配对。请查看它的屏幕，然后重试。"
+  zh-TW: "電腦沒能儲存配對。請查看它的螢幕，然後重試。"
+
+failures.ERR_LINK_NOT_UNDERSTOOD:
+  en: "This app and the computer don't understand each other. Update both."
+  zh-CN: "这个应用和电脑的版本对不上。请把两边都更新。"
+  zh-TW: "這個應用程式和電腦的版本對不上。請把兩邊都更新。"
+
+failures.ERR_LINK_NOT_SAVED:
+  en: "This device couldn't save the change. Free some space, then try again."
+  zh-CN: "这台设备没能保存更改。请腾出一些空间，然后重试。"
+  zh-TW: "這部裝置沒能儲存變更。請騰出一些空間，然後重試。"
 
 failures.ERR_LINK_NOT_PAIRED:
   en: The computer has removed this device. Join it again with a new link.
@@ -45,3 +195,49 @@ failures.ERR_LINK_INTERRUPTED:
   en: The connection ended before the answer came. The computer may have the message.
   zh-CN: 还没收到回答，连接就断了。电脑可能已经收到消息。
   zh-TW: 還沒收到回答，連線就斷了。電腦可能已經收到訊息。
+
+# The same after a short code, where it has to be said otherwise.
+code_failures.ERR_LINK_INVALID_CODE:
+  en: "A code has 12 digits."
+  zh-CN: "短码是 12 位数字。"
+  zh-TW: "短碼是 12 位數字。"
+
+code_failures.ERR_LINK_NO_DISCOVERY:
+  en: "This app can't look up codes. Use the link instead."
+  zh-CN: "这个应用查不了短码，请改用链接。"
+  zh-TW: "這個應用程式查不了短碼，請改用連結。"
+
+code_failures.ERR_LINK_DISCOVERY_UNREACHABLE:
+  en: "The code can't be looked up. Check that this device is online, or use the link."
+  zh-CN: "现在查不了短码。请确认这台设备已联网，或改用链接。"
+  zh-TW: "現在查不了短碼。請確認這部裝置已連網，或改用連結。"
+
+code_failures.ERR_LINK_CODE_NOT_FOUND:
+  en: "This code isn't valid. Check it, or make a new one on the computer. The clock of this device has to be right too."
+  zh-CN: "这个短码无效。请核对，或在电脑上重新生成一个。这台设备的时间也要准确。"
+  zh-TW: "這個短碼無效。請核對，或在電腦上重新產生一個。這部裝置的時間也要準確。"
+
+code_failures.ERR_LINK_WRONG_CODE:
+  en: "The computer shows another code. Check it, or make a new one there if it is the same."
+  zh-CN: "电脑上显示的是另一个短码。请核对；如果一样，就在电脑上重新生成一个。"
+  zh-TW: "電腦上顯示的是另一個短碼。請核對；如果一樣，就在電腦上重新產生一個。"
+
+code_failures.ERR_LINK_CODE_VOID:
+  en: "This code was tried too often. Make a new one on the computer, or use its link."
+  zh-CN: "这个短码试错的次数太多。请在电脑上重新生成一个，或改用链接。"
+  zh-TW: "這個短碼試錯的次數太多。請在電腦上重新產生一個，或改用連結。"
+
+code_failures.ERR_LINK_USED:
+  en: "This code has already been used. Make a new one on the computer."
+  zh-CN: "这个短码已经用过。请在电脑上重新生成一个。"
+  zh-TW: "這個短碼已經用過。請在電腦上重新產生一個。"
+
+code_failures.ERR_LINK_EXPIRED:
+  en: "This code has expired. Make a new one on the computer."
+  zh-CN: "这个短码已过期。请在电脑上重新生成一个。"
+  zh-TW: "這個短碼已過期。請在電腦上重新產生一個。"
+
+code_failures.ERR_LINK_UNREACHABLE:
+  en: "The computer can't be reached. Make a new code there, and check that both devices are online."
+  zh-CN: "连不上这台电脑。请在电脑上重新生成一个短码，并确认两台设备都已联网。"
+  zh-TW: "連不上這部電腦。請在電腦上重新產生一個短碼，並確認兩部裝置都已連網。"

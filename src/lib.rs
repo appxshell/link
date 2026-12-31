@@ -1,4 +1,4 @@
-//! link.xshell for NSH apps: a TSX API over [`link_core`], and from the first release for others, a connection UI.
+//! link.xshell for NSH apps: a TSX API over [`link_core`]. It has no screens: those are the app's.
 //!
 //! This file only says what TSX can import. The rules for what belongs here and what belongs in link-core are in
 //! `docs/ARCHITECTURE.md`.

@@ -7,15 +7,15 @@ use std::{net::Ipv4Addr, path::Path, process::Stdio, time::Duration};
 
 use discovery_service::DiscoveryService;
 use iroh_relay::server::{RelayConfig, Server, ServerConfig};
-use link_core::{
-    Client, ClientConfig, FindError, KeyStore, PairError, PairingLink, ShortCode,
-    iroh::{EndpointId, RelayMode, RelayUrl, endpoint::Connection},
-};
 use tempfile::TempDir;
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, BufReader, Lines},
     process::{Child, ChildStdout, Command},
     time::timeout,
+};
+use xshell_link_sdk::{
+    Client, ClientConfig, FindError, KeyStore, PairError, PairingLink, ShortCode,
+    iroh::{EndpointId, RelayMode, RelayUrl, endpoint::Connection},
 };
 
 const SAMPLE: &[u8] = b"xshell/sample/1";
@@ -299,7 +299,7 @@ async fn a_host_told_to_stop_says_goodbye() {
     let online = async {
         while !matches!(
             phone.presence(joined.id),
-            Some(link_core::Presence::Online { .. })
+            Some(xshell_link_sdk::Presence::Online { .. })
         ) {
             changes.next().await;
         }
@@ -315,7 +315,7 @@ async fn a_host_told_to_stop_says_goodbye() {
 
     let offline = async {
         connection.closed().await;
-        while phone.presence(joined.id) != Some(link_core::Presence::Offline) {
+        while phone.presence(joined.id) != Some(xshell_link_sdk::Presence::Offline) {
             changes.next().await;
         }
     };

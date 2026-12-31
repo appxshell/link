@@ -3,10 +3,11 @@
 // didn't work.
 
 import { cleanup, computed, signal } from "nsh";
+import { t } from "nsh/i18n";
 import { type FoundHost, type JoinedHost, Link } from "xshell-link";
 import { AlertDialog } from "xshell-ui";
 
-import { type By, codeOf, failureInWords, words } from "../words";
+import { type By, codeOf, inWords } from "./failures";
 
 type Question = {
   asker: symbol;
@@ -40,7 +41,7 @@ export function askToJoin(link: string, asker: symbol): void {
   if (questions().some((question) => question.about === link)) return;
   const title = () => {
     const known = joined().find((host) => host.id === hostId)?.name;
-    return known === undefined ? words().joinThis : words().joinAgain(known);
+    return known === undefined ? t("pair.join_this") : t("pair.join_again", { host: known });
   };
   questions.update((all) => [...all, { asker, by: "link", about: link, title, join: () => Link.pair(link) }]);
 }
@@ -52,14 +53,14 @@ export function askToJoinFound(found: FoundHost, asker: symbol): void {
     asker,
     by: "code",
     about: found,
-    title: () => words().joinFound(name),
+    title: () => t("pair.join_found", { host: name }),
     join: () => found.join(),
     leave: () => found.leave(),
   };
   questions.update((all) => [...all, question]);
 }
 
-export function JoinQuestion(props: { asker: symbol; onJoined?: ((host: JoinedHost) => void) | undefined }) {
+export function JoinQuestion(props: { asker: symbol; onJoined: (host: JoinedHost) => void }) {
   const failure = signal<unknown>(null);
   const joining = signal(false);
   // Closes the dialog between two questions, or the second would open with what went wrong with the first.
@@ -71,7 +72,7 @@ export function JoinQuestion(props: { asker: symbol; onJoined?: ((host: JoinedHo
   // On its own, so that a question that joins the queue doesn't look to the dialog like one that is opened anew.
   const open = computed(() => shown() !== undefined);
   // The question stays as it was asked: while it joins, and while the dialog closes, the host is on the list already.
-  let asked = { title: words().joinThis, by: "link" as By };
+  let asked = { title: t("pair.join_this"), by: "link" as By };
   const wording = () => {
     const question = shown();
     if (question && !joining()) asked = { title: question.title(), by: question.by };
@@ -88,7 +89,7 @@ export function JoinQuestion(props: { asker: symbol; onJoined?: ((host: JoinedHo
     } catch (error) {
       joining.set(false);
       failure.set(error);
-      throw new Error(failureInWords(error, question.by), { cause: error });
+      throw new Error(inWords(error, question.by), { cause: error });
     }
   };
   const next = () => {
@@ -100,7 +101,7 @@ export function JoinQuestion(props: { asker: symbol; onJoined?: ((host: JoinedHo
     failure.set(null);
     joining.set(false);
     setTimeout(() => between.set(false));
-    if (done) props.onJoined?.(done);
+    if (done) props.onJoined(done);
   };
   const { asker } = props;
   cleanup(() => {
@@ -117,9 +118,9 @@ export function JoinQuestion(props: { asker: symbol; onJoined?: ((host: JoinedHo
       open={open()}
       onOpenChange={next}
       title={wording().title}
-      description={wording().by === "code" ? words().showsThisCode : words().joinOnlyIfTrusted}
-      confirmLabel={failed() && mayTryAgain() ? words().tryAgain : words().join}
-      cancelLabel={failed() ? words().close : words().notNow}
+      description={wording().by === "code" ? t("pair.shows_this_code") : t("pair.join_only_if_trusted")}
+      confirmLabel={failed() && mayTryAgain() ? t("pair.try_again") : t("pair.join")}
+      cancelLabel={failed() ? t("pair.close") : t("pair.not_now")}
       confirmDisabled={!mayTryAgain()}
       onConfirm={join}
     />

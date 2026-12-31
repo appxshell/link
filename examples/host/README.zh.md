@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-用 `link-core` 做宿主的最小程序：没有界面，也不依赖 NSH。它在终端里用二维码显示配对链接，记住配对过的设备，并回答设备发来的消息。可以拿它试用 link，也可以从它开始写自己的宿主。
+用 `xshell-link-sdk` 做宿主的最小程序：没有界面，也不依赖 NSH。它在终端里用二维码显示配对链接，记住配对过的设备，并回答设备发来的消息。可以拿它试用 link，也可以从它开始写自己的宿主。
 
 另一台设备上用[示例接入端](../client/README.zh.md)。链接指向的页面还没有上线，所以先把链接粘贴到应用里，不要扫码。
 
@@ -65,4 +65,4 @@ docker logs sample-host
 - `src/main.rs`：选项，以及接受连接、回答消息和停止的主循环
 - `src/invitation.rs`：二维码、短码，以及一次邀请的结果
 
-它只用 [`link-core` 提供给所有程序的接口](../../docs/reference/README.md)。它自己的协议 `xshell/sample/1` 是每条消息一个双向流：发去文本，收回同样的文本，后面加上 `, from` 和宿主的名字。
+它只用 [`xshell-link-sdk` 提供给所有程序的接口](../../docs/reference/README.md)。它自己的协议 `xshell/sample/1` 是每条消息一个双向流：发去文本，收回同样的文本，后面加上 `, from` 和宿主的名字。

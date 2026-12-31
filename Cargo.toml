@@ -37,10 +37,11 @@ tokio = "1"
 tokio-util = "0.7"
 tracing = "0.1"
 url = "2"
+xshell-link-sdk = { path = "crates/xshell-link-sdk", version = "0.0.0" }
 
 [package]
 name = "xshell-link"
-description = "Connects a person's devices from inside NSH apps: link.xshell's TSX API and connection UI over link-core."
+description = "Connects a person's devices from inside NSH apps: link.xshell's TSX API."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

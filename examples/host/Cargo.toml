@@ -1,6 +1,6 @@
 [package]
 name = "sample-host"
-description = "The smallest program that plays host on link-core, with no screen and no NSH."
+description = "The smallest program that plays host on xshell-link-sdk, with no screen and no NSH."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,9 +10,9 @@ publish = false
 
 [dependencies]
 clap.workspace = true
-link-core.workspace = true
 qrcode.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+xshell-link-sdk.workspace = true
 
 [dev-dependencies]
 # The relay itself, so that a test can find a restarted host through one.

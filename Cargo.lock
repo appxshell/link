@@ -6401,12 +6401,12 @@ version = "0.0.0"
 dependencies = [
  "clap",
  "iroh-relay",
- "link-core",
  "qrcode",
  "rqrr",
  "tempfile",
  "tokio",
  "tokio-util",
+ "xshell-link-sdk",
 ]
 
 [[package]]
@@ -8646,6 +8646,14 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "xshell-link-sdk"
+version = "0.0.0"
+dependencies = [
+ "link-core",
+ "tokio",
 ]
 
 [[package]]
