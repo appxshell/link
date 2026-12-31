@@ -1,6 +1,6 @@
 # 0017 The short code comes in M1 and finds its host through the discovery service
 
-2026-12-24. Accepted. Settles what [0009](0009-headless-pairing.md) left open.
+2026-12-24. Superseded by [0023](0023-one-pairing-code.md). Settles what [0009](0009-headless-pairing.md) left open.
 
 ## Context
 

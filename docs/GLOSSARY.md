@@ -47,30 +47,13 @@ _Avoid_: roster
 How a device gets onto a host's roster.
 _Avoid_: login, registration
 
-**Invitation**:
-A host's one-time offer to pair, good for a few minutes. It is handed over as a pairing link or a short code.
-_Avoid_: pairing code
-
-**Ticket**:
-What a device needs to use an invitation: the host's address and a one-time secret.
-
-**Pairing link**:
-A web link of the embedding app's own site that carries a ticket. Shown as a QR code to scan, and as text to paste.
-_Avoid_: deep link, pairing text
-
-**Pairing page**:
-The page a pairing link opens when the app doesn't.
-
-**Short code**:
-The form of an invitation a person types: digits only. The first ones name a place, the rest are its secret.
-_Avoid_: PIN, password
-
-**Place**:
-Where in the discovery service a host leaves word of itself for as long as a short code lasts.
-_Avoid_: slot, channel, room
+**Pairing code**:
+A text by which a host lets one device pair, once and within a few minutes. Shown as a QR code to scan in the app, and as
+text to paste.
+_Avoid_: invitation, pairing link, short code, PIN
 
 **Management request**:
-A paired device asking a host to invite, rename or revoke a device.
+A paired device asking a host to list its devices, or to rename or revoke one.
 
 **Management policy**:
 A host's answer to who may make management requests.
@@ -86,14 +69,14 @@ What an embedding app says over link, defined by the app and carried unchanged.
 _Avoid_: product protocol, link protocol
 
 **Control protocol**:
-What link says to itself between a host and its devices: presence, goodbyes, device details, management requests.
+What link says to itself between a host and its devices: presence, goodbyes and addresses.
 
 **Stream**:
 One ordered flow of bytes inside a connection, carrying the identity of the device at the other end.
 _Avoid_: channel, socket
 
 **Request**:
-One stream used once: bytes sent, bytes answered.
+An HTTP request that a device sends to a host, with its answer. Each has a stream of its own.
 
 **Path**:
 The way a connection's data travels now: direct, or relayed.
@@ -118,8 +101,7 @@ The public relay App X Shell runs, and the deployment anyone can use to run thei
 The relays a device may use.
 
 **Discovery**:
-Finding a host whose address isn't known: one that has moved, or one a person has only a short code for. On the same
-network by its announcement, elsewhere by the discovery service.
+Finding a host that has moved, on the same network, by its announcement.
 
 **Announcement**:
 What a host says on its local networks so that its devices find it there: a name only they can work out, and where it is.
@@ -129,7 +111,7 @@ _Avoid_: broadcast, advertising
 
 - An **Embedding app** plays **Host**, **Client**, or both
 - A **Host** has exactly one **Roster**; a **Device** can be on many rosters and a roster holds many devices
-- An **Invitation** adds one **Device**, once
+- A **Pairing code** adds one **Device**, once
 - A **Revocation** ends every connection of one **Device** to one **Host**, and no other host's
 - A connection has one or more **Paths** and carries many **Streams**
 - Permissions, push tokens and anything else about a **Device** belong to the **Embedding app**, keyed by its

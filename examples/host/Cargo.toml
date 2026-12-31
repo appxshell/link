@@ -1,6 +1,6 @@
 [package]
 name = "sample-host"
-description = "The smallest program that plays host on xshell-link-sdk, with no screen and no NSH."
+description = "The smallest program that plays host on xshell-link-rust, with no screen and no NSH."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,10 +9,12 @@ rust-version = "1.91"
 publish = false
 
 [dependencies]
+axum.workspace = true
 clap.workspace = true
+http-body-util = { workspace = true, features = ["channel"] }
 qrcode.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
-xshell-link-sdk.workspace = true
+xshell-link-rust.workspace = true
 
 [dev-dependencies]
 # The relay itself, so that a test can find a restarted host through one.

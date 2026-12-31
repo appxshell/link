@@ -1,0 +1,32 @@
+#!/usr/sbin/nft -f
+# Limits how often one address may connect to the relay, which upstream iroh-relay can't do yet. README.md says how to
+# use it. It has a table of its own, takes nothing from the server's other rules, and opens no port: it only drops.
+#
+# Addresses are kept in memory, while they are connected or for two minutes, and never written down.
+
+# So that loading the file again replaces the table.
+table inet link_relay
+delete table inet link_relay
+
+table inet link_relay {
+    set connected { type ipv4_addr; flags dynamic; size 65535; }
+    set recent { type ipv4_addr; flags dynamic, timeout; timeout 2m; size 65535; }
+    # One home or server has a whole /64 of IPv6, so that counts as one address.
+    set connected6 { type ipv6_addr; flags dynamic; size 65535; }
+    set recent6 { type ipv6_addr; flags dynamic, timeout; timeout 2m; size 65535; }
+
+    chain input {
+        type filter hook input priority filter - 10; policy accept;
+        iifname "lo" accept
+        ct state new tcp dport { 80, 443 } jump limited
+        ct state new udp dport 7842 jump limited
+    }
+
+    # Many phones share one address on a mobile network, so these are far above what a few devices need.
+    chain limited {
+        update @recent { ip saddr limit rate over 60/minute burst 60 packets } counter drop comment "new connections"
+        update @recent6 { ip6 saddr & ffff:ffff:ffff:ffff:: limit rate over 60/minute burst 60 packets } counter drop comment "new connections"
+        add @connected { ip saddr ct count over 64 } counter drop comment "open connections"
+        add @connected6 { ip6 saddr & ffff:ffff:ffff:ffff:: ct count over 64 } counter drop comment "open connections"
+    }
+}

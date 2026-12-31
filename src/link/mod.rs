@@ -1,30 +1,24 @@
-//! `Link`, as TSX sees it: starting as a client, pairing by link and by short code, joined hosts with their presence,
-//! requests and streams.
+//! `Link`, as TSX sees it: starting as a client, pairing by code, joined hosts with their presence,
+//! requests and streams. `src/http.ts` is the last of it: there requests get NSH's own `Request` and `Response`.
 //!
-//! link-core does the work on the runtime's threads. What is here turns TSX's values into its own and back, and keeps the
+//! The core does the work on the runtime's threads. What is here turns TSX's values into its own and back, and keeps the
 //! app's one client.
 
-mod failure;
-mod found_host;
-mod stream;
+use std::{sync::Arc, time::SystemTime};
 
-use std::{
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::SystemTime,
-};
-
-use link_core::{
-    Changes, Client, ClientConfig, InvalidCode, InvalidLink, KeyStore, PairingLink, ShortCode,
-    iroh::{EndpointId, RelayMode, RelayUrl},
-};
 use nsh_core::prelude::*;
-use tokio::sync::OnceCell;
+use xshell_link_core::{
+    Changes, Client, ClientConfig, DevicePresence, KeyStore,
+    iroh::{EndpointId, RelayMode},
+};
 
-use self::failure::{failed, not_started, start_failed, unknown_host};
-pub use self::{found_host::FoundHost, stream::LinkStream};
+use crate::{
+    exchange::{Exchange, RequestHead},
+    failure::{failed, not_started, start_failed, unknown_host},
+    link_host::{self, Device},
+    role::{Role, Running, off_engine, relays, state_folder},
+    stream::LinkStream,
+};
 
 /// The folder in the app's data folder that is link's.
 const STATE_FOLDER: &str = "link";
@@ -40,14 +34,11 @@ pub struct ClientOptions {
     pub name: String,
     /// Relays of the app's own for this device to be reached at (default: none). It reaches a host through the host's.
     pub relays: Option<Vec<String>>,
-    /// The web address of the discovery service, by which `Link.find` looks for a host with a short code (default: none).
-    /// It has to be the host's.
-    pub discovery: Option<String>,
 }
 
 /// The way data travels to a host.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PropEnum)]
-#[prop(rename = "HostPath")]
+#[prop(rename = "LinkPath")]
 pub enum Path {
     /// From one device to the other.
     Direct,
@@ -55,11 +46,11 @@ pub enum Path {
     Relayed,
 }
 
-impl From<link_core::Path> for Path {
-    fn from(path: link_core::Path) -> Self {
+impl From<xshell_link_core::Path> for Path {
+    fn from(path: xshell_link_core::Path) -> Self {
         match path {
-            link_core::Path::Direct => Self::Direct,
-            link_core::Path::Relayed => Self::Relayed,
+            xshell_link_core::Path::Direct => Self::Direct,
+            xshell_link_core::Path::Relayed => Self::Relayed,
         }
     }
 }
@@ -84,16 +75,16 @@ pub enum Presence {
     NotPaired,
 }
 
-impl From<link_core::Presence> for Presence {
-    fn from(presence: link_core::Presence) -> Self {
+impl From<xshell_link_core::Presence> for Presence {
+    fn from(presence: xshell_link_core::Presence) -> Self {
         match presence {
-            link_core::Presence::Connecting => Self::Connecting,
-            link_core::Presence::Online { path, round_trip } => Self::Online {
+            xshell_link_core::Presence::Connecting => Self::Connecting,
+            xshell_link_core::Presence::Online { path, round_trip } => Self::Online {
                 path: path.into(),
                 round_trip: round_trip.as_millis() as f64,
             },
-            link_core::Presence::NotPaired => Self::NotPaired,
-            // A later link-core may tell more ways apart in which a host can't be reached.
+            xshell_link_core::Presence::NotPaired => Self::NotPaired,
+            // A later core may tell more ways apart in which a host can't be reached.
             _ => Self::Offline,
         }
     }
@@ -114,7 +105,7 @@ pub struct JoinedHost {
 
 impl JoinedHost {
     /// `host` as `client` sees it now.
-    fn seen(client: &Client, host: link_core::JoinedHost) -> Self {
+    fn seen(client: &Client, host: xshell_link_core::JoinedHost) -> Self {
         Self {
             id: host.id.to_string(),
             name: host.name,
@@ -127,12 +118,10 @@ impl JoinedHost {
     }
 }
 
-/// The app's one client, once it has started.
-#[derive(Debug, Clone, Default)]
-struct Running {
-    client: Arc<OnceCell<Arc<Client>>>,
-    /// Whether the accessor of joined hosts follows it already.
-    shown: Arc<AtomicBool>,
+impl Running for Client {
+    async fn stop(&self) {
+        self.stop().await;
+    }
 }
 
 #[module]
@@ -140,87 +129,56 @@ impl Link {
     /// Starts this device as a client, and makes its key on the first start. When it is running or starting already,
     /// that one goes on and `options` aren't looked at.
     pub async fn start(options: ClientOptions) -> Result<(), JsError> {
-        let folder = data_dir()
-            .ok_or_else(|| start_failed("this app has no data folder to keep its key in"))?
-            .join(STATE_FOLDER);
-        let relays = options
-            .relays
-            .unwrap_or_default()
-            .iter()
-            .map(|relay| relay.parse())
-            .collect::<Result<Vec<RelayUrl>, _>>()
-            .map_err(|error| start_failed(format!("a relay is no address: {error}")))?;
         let config = ClientConfig {
-            state_folder: folder,
+            state_folder: state_folder(STATE_FOLDER)?,
             key_store: KeyStore::File,
             name: options.name,
             // Even an empty list, which leaves the hosts' relays usable; `Disabled` would not.
-            relays: RelayMode::custom(relays),
-            discovery: options.discovery,
+            relays: RelayMode::custom(relays(options.relays)?),
         };
-        let running = running();
-        let first = Arc::clone(&running.client);
-        off_engine(async move {
-            first
-                .get_or_try_init(async || Client::start(config).await.map(Arc::new))
-                .await
-                .map(|_| ())
-        })
-        .await
-        .map_err(start_failed)?;
-        if !running.shown.swap(true, Ordering::Relaxed) {
+        let new = role()
+            .start(Client::start(config))
+            .await
+            .map_err(start_failed)?;
+        if new {
             keep_showing_hosts(client()?.changes());
         }
         Ok(())
     }
 
+    /// Stops this device, and resolves once its hosts have been told and `start` can be called again. The joined hosts stay
+    /// joined, and `hosts` is empty meanwhile.
+    pub async fn stop() {
+        role().stop().await;
+        global::<Vec<JoinedHost>>().set(Vec::new());
+    }
+
+    /// This device's identity, by which its hosts know it.
+    pub async fn id() -> Result<String, JsError> {
+        Ok(client()?.id().to_string())
+    }
+
     /// The hosts this device has joined, the first joined at the front, each with whether it can be reached now, as an
-    /// accessor that follows every change. Empty until `start` has resolved.
+    /// accessor that follows every change. Empty until `start` has resolved, and after `stop`.
     pub fn hosts(_cx: &mut ModuleCx) -> Signal<Vec<JoinedHost>> {
         global()
     }
 
-    /// The identity of the host that a pairing link leads to. Throws when the text is no pairing link.
-    pub fn host_of(link: String) -> Result<String, JsError> {
-        Ok(read(&link)?.host_id().to_string())
-    }
-
-    /// Joins the host that made the link. Ask the person first: anyone can make a link that leads to their own host.
-    pub async fn pair(link: String) -> Result<JoinedHost, JsError> {
-        let link = read(&link)?;
+    /// Joins the host that made a pairing code: what the person scanned or pasted. Call it only for one that they put in
+    /// themselves, since anyone can make a code that leads to their own host.
+    pub async fn pair(code: String) -> Result<JoinedHost, JsError> {
         let client = client()?;
         let joining = Arc::clone(&client);
-        let host = off_engine(async move { joining.pair(&link).await })
+        let host = off_engine(async move { joining.pair(&code).await })
             .await
             .map_err(failed)?;
         show_hosts();
         Ok(JoinedHost::seen(&client, host))
     }
 
-    /// Finds the host that shows a short code, and has both sides prove the code to each other. Nothing is joined yet: show the
-    /// person the host's name, then call its `join` or its `leave`. Each wrong code uses up one of the three tries that the
-    /// host's code has.
-    pub async fn find(code: String) -> Result<FoundHost, JsError> {
-        let code: ShortCode = code.parse().map_err(failed::<InvalidCode>)?;
-        let client = client()?;
-        off_engine(async move { client.find(&code).await })
-            .await
-            .map(FoundHost::new)
-            .map_err(failed)
-    }
-
-    /// Sends a message to a joined host on one of the app's protocols, such as `"xshell/my-app/1"`, and resolves with
-    /// the whole answer, up to 16 MiB.
-    pub async fn request(
-        host: String,
-        protocol: String,
-        message: Vec<u8>,
-    ) -> Result<Vec<u8>, JsError> {
-        let client = client()?;
-        let host = identity(&host)?;
-        off_engine(async move { client.request(host, protocol.as_bytes(), &message).await })
-            .await
-            .map_err(failed)
+    /// The start of a request to a joined host, for `Link.fetch` in `src/http.ts`.
+    pub async fn exchange(host: String, head: RequestHead) -> Result<Exchange, JsError> {
+        Exchange::new(client()?, identity(&host)?, head)
     }
 
     /// Opens a stream to a joined host on one of the app's protocols, which stays open as long as both sides want it. The
@@ -231,6 +189,40 @@ impl Link {
         off_engine(async move { client.open(host, protocol.as_bytes()).await })
             .await
             .map(LinkStream::new)
+            .map_err(failed)
+    }
+
+    /// The devices that a joined host trusts, the first at the front, as they are now. This device is among them, by its
+    /// `id`. Read them again after a change.
+    pub async fn devices_of(host: String) -> Result<Vec<Device>, JsError> {
+        let client = client()?;
+        let host = identity(&host)?;
+        let devices = off_engine(async move { client.devices_of(host).await })
+            .await
+            .map_err(failed)?;
+        Ok(devices
+            .into_iter()
+            .map(|seen| Device::new(seen.device, seen.presence))
+            .collect())
+    }
+
+    /// Changes the name that a joined host shows a device by: 1 to 64 characters, none a control character.
+    pub async fn rename_on(host: String, device: String, name: String) -> Result<(), JsError> {
+        let client = client()?;
+        let (host, device) = (identity(&host)?, link_host::identity(&device)?);
+        off_engine(async move { client.rename_on(host, device, &name).await })
+            .await
+            .map_err(failed)
+    }
+
+    /// Takes a device off a joined host's list, for good, and has its connections closed: to come back it has to pair again.
+    /// It may be this one.
+    pub async fn revoke_on(host: String, device: String) -> Result<Device, JsError> {
+        let client = client()?;
+        let (host, device) = (identity(&host)?, link_host::identity(&device)?);
+        off_engine(async move { client.revoke_on(host, device).await })
+            .await
+            .map(|device| Device::new(device, DevicePresence::Offline))
             .map_err(failed)
     }
 
@@ -247,12 +239,12 @@ impl Link {
     }
 }
 
-fn running() -> Running {
-    global::<Running>().get_untracked()
+fn role() -> Role<Client> {
+    global::<Role<Client>>().get_untracked()
 }
 
 fn client() -> Result<Arc<Client>, JsError> {
-    running().client.get().cloned().ok_or_else(not_started)
+    role().get().ok_or_else(|| not_started("Link"))
 }
 
 /// Brings the accessor of joined hosts up to date.
@@ -280,23 +272,6 @@ fn keep_showing_hosts(mut changes: Changes) {
     });
 }
 
-fn read(link: &str) -> Result<PairingLink, JsError> {
-    link.parse().map_err(failed::<InvalidLink>)
-}
-
 fn identity(host: &str) -> Result<EndpointId, JsError> {
     host.parse().map_err(|_| unknown_host(host))
-}
-
-/// Runs link-core's work on the runtime's threads, so that no frame waits for it. The work goes on when nobody waits
-/// for it any more.
-async fn off_engine<T: Send + 'static>(work: impl Future<Output = T> + Send + 'static) -> T {
-    match background(work).await {
-        Ok(result) => result,
-        Err(error) => match error.try_into_panic() {
-            Ok(panic) => std::panic::resume_unwind(panic),
-            // The runtime is shutting down, and drops this future too.
-            Err(_) => std::future::pending().await,
-        },
-    }
 }

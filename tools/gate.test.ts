@@ -19,10 +19,10 @@ test("a top-level folder has to be in Layout", () => {
   expect(checkLayout(ARCHITECTURE, ["link"])).toHaveLength(1);
 });
 
-test("link-core reaches no NSH or ui.xshell crate, however deep", () => {
+test("xshell-link-core reaches no NSH or ui.xshell crate, however deep", () => {
   const metadata = (last: string) => ({
     packages: [
-      { id: "1", name: "link-core", version: "0.1.0", dependencies: [] },
+      { id: "1", name: "xshell-link-core", version: "0.1.0", dependencies: [] },
       { id: "2", name: "iroh", version: "1.7.0", dependencies: [] },
       { id: "3", name: last, version: "1.0.0", dependencies: [] },
     ],
@@ -33,29 +33,29 @@ test("link-core reaches no NSH or ui.xshell crate, however deep", () => {
       ],
     },
   });
-  expect(checkHeadless("link-core", reachable(metadata("tokio"), "link-core"))).toEqual([]);
-  expect(checkHeadless("link-core", reachable(metadata("nsh-core"), "link-core"))).toHaveLength(1);
-  expect(checkHeadless("link-core", reachable(metadata("xshell-ui"), "link-core"))).toHaveLength(1);
+  expect(checkHeadless("xshell-link-core", reachable(metadata("tokio"), "xshell-link-core"))).toEqual([]);
+  expect(checkHeadless("xshell-link-core", reachable(metadata("nsh-core"), "xshell-link-core"))).toHaveLength(1);
+  expect(checkHeadless("xshell-link-core", reachable(metadata("xshell-ui"), "xshell-link-core"))).toHaveLength(1);
 });
 
 test("what deploy/ runs is at link's iroh minor version", () => {
-  const compose = (relay: string) =>
-    `  relay:\n    image: n0computer/iroh-relay:v${relay}\n  discovery:\n    image: n0computer/iroh-dns-server:v1.7.0\n`;
+  const compose = (relay: string) => `  relay:\n    image: n0computer/iroh-relay:v${relay}\n`;
   expect(checkDeployedIroh("1.7.2", compose("1.7.0"))).toEqual([]);
   expect(checkDeployedIroh("1.7.2", compose("1.6.4"))).toHaveLength(1);
-  expect(checkDeployedIroh("1.8.0", compose("1.7.0"))).toHaveLength(2);
+  expect(checkDeployedIroh("1.8.0", compose("1.7.0"))).toHaveLength(1);
   expect(checkDeployedIroh("1.7.0", "services:\n")).toHaveLength(1);
 });
 
-test("only link's packages are built on link-core", () => {
-  const crate = (name: string) => ({ name, dependencies: [{ name: "link-core" }] });
-  expect(checkCoreUsers([crate("xshell-link"), crate("xshell-link-sdk")])).toEqual([]);
+test("only link's packages are built on xshell-link-core", () => {
+  const crate = (name: string) => ({ name, dependencies: [{ name: "xshell-link-core" }] });
+  expect(checkCoreUsers([crate("xshell-link-nsh"), crate("xshell-link-rust")])).toEqual([]);
   expect(checkCoreUsers([crate("sample-host")])[0]?.where).toBe("sample-host");
 });
 
 test("the nshm brings no screens", () => {
-  expect(checkNoScreens({ name: "xshell-link", nsh: ">=0.12.0" })).toEqual([]);
-  expect(checkNoScreens({ exports: {}, dependencies: {} })).toHaveLength(2);
+  expect(checkNoScreens({ exports: { "xshell-link-nsh": "src/index.ts" } })).toEqual([]);
+  const screens = { exports: { "xshell-link-nsh/ui": "ui/index.tsx" }, dependencies: { "xshell-ui": {} } };
+  expect(checkNoScreens(screens)).toHaveLength(2);
 });
 
 test("link's code names no app", () => {

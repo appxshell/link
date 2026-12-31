@@ -26,4 +26,4 @@ test:
 # the NDK's clang in CC_<target> and AR_<target>.
 check-target:
 	rustup target add $(TARGET)
-	cargo check --locked -p link-core -p xshell-link-sdk -p xshell-link --target $(TARGET)
+	cargo check --locked -p xshell-link-core -p xshell-link-rust -p xshell-link-nsh --target $(TARGET)

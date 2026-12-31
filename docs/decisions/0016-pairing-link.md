@@ -1,6 +1,6 @@
 # 0016 The QR code holds a web link of the app's own site
 
-2026-12-24. Accepted.
+2026-12-24. Superseded by [0023](0023-one-pairing-code.md).
 
 ## Context
 

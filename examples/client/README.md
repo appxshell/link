@@ -2,11 +2,11 @@
 
 English | [简体中文](README.zh.md)
 
-The smallest NSH app on `xshell-link`: it joins computers with a pairing link or a short code, remembers them, shows
-which are online and by which path, sends them messages and
-lets them count on a stream that stays open.
+The smallest NSH app on `xshell-link-nsh`: it pairs with computers by scanning or pasting their pairing code, remembers them,
+shows which are online and by which path, sends them messages and lets them count in an answer that goes on. It lists the
+devices of a computer, renames and removes them. On a computer it can be a host itself.
 Use it with the [sample host](../host/README.md) to try link, and as a start for an app of your own. link brings no
-screens, so those for joining and for the joined computers are here to copy from.
+screens and no camera, so the screens for pairing and for the paired computers are here to copy from.
 
 ## Run it
 
@@ -16,71 +16,58 @@ You need [NSH](https://nsh.dev) 0.12 and Rust. From the root of the repository:
 nsh run examples/client
 ```
 
-Start the sample host on the same computer or another one, paste the link it shows, press **Join** and agree. Then send
-a message: the answer is the message with the host's name after it. Press **Count**, and the host sends a number a
+Start the sample host on the same computer or another one, and scan the QR code it shows, or paste the text below it.
+That pairs the two at once, and the page of the computer opens. Send a message there: the answer is the message with the
+host's name after it. Press **Count**, and the host sends a number a
 second until you stop it; messages are still answered at once.
 
-On a phone, `nsh run examples/client --target ios` or `--target android`. To reach a host from elsewhere, give the
-_host_ a relay; the app takes it from the link.
+## Two computers with this app alone
 
-## Join with a short code
+On one, turn on the switch that lets devices pair with this computer, and show a pairing code. On the other, scan it, or
+copy the text and paste it. Each then shows the other online, and the first answers messages and counts, as the sample
+host does. It is a host only while the switch is on and the app is open. Without a relay both have to be on the same network. To
+reach it from elsewhere, enter a relay's address under **Relay** before turning the switch on:
+[one of your own](../../deploy/README.md), for example. The app keeps it for the next time. After a change, devices
+elsewhere have to connect once on the same network; an app that spares them that passes
+[`nextRelays`](../../docs/reference/link-host.md#hostoptions) first.
 
-The field takes the twelve digits of a [short code](../../docs/design/short-code.md) as well. The app looks for the
-computer in the discovery service that `DISCOVERY` in `src/connection.ts` names, `https://dns.link.xshell.app`, which
-**isn't up yet**: until it is, a code can't be looked up, and links work. To try codes, run a discovery service of your
-own, put its address there, and start the sample host with `--code`, `--relay` and the same `--discovery`.
+## On a phone
 
-## Links that open the app
+`nsh run examples/client --target ios` or `--target android`. To reach a host from elsewhere, give the
+_host_ a relay; the app takes it from the pairing code.
 
-`nsh.json` claims `https://link.xshell.app/pair`, the page the sample host's links lead to. Phones open the app for such
-a link, once scanned or pressed, only when the site says that the app is its own. An app of yours claims a page on your
-own site instead:
+## Scanning
 
-- `"links"` in its `nsh.json`, and that page as the host's `pairing_page`.
-- The page itself, for a phone where the link doesn't open the app. [The sample's](pairing-page/index.html) shows how to
-  copy the link into the app. The page can read the ticket, so it has nothing on it from another site.
-- `/.well-known/apple-app-site-association` for iOS, with the Apple team in front of the app's `id`:
+link takes a pairing code as text and leaves the camera to the app. This one uses two packages of others:
+[`nsh-camera`](https://crates.io/crates/nsh-camera) for the pictures and
+[`nsh-qr-code`](https://crates.io/crates/nsh-qr-code) to read them and to make the codes it shows.
 
-  ```json
-  {
-    "applinks": {
-      "details": [{ "appIDs": ["<team>.app.xshell.link-sample"], "components": [{ "/": "/pair" }] }]
-    }
-  }
-  ```
-
-- `/.well-known/assetlinks.json` for Android, with the package name and the SHA-256 fingerprint of the certificate the
-  app is signed with. NSH writes a `-` in the `id` as `_`:
-
-  ```json
-  [
-    {
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "app.xshell.link_sample",
-        "sha256_cert_fingerprints": ["<fingerprint>"]
-      }
-    }
-  ]
-  ```
-
-The page and these two files aren't at link.xshell.app yet. Until they are, paste the link.
+- Both are young, and scanning **hasn't been tried on a phone or with a real camera yet**. Pasting works without them.
+- `nsh.json` says why the app wants the camera, which the system shows when it asks. `nsh-camera` also declares the
+  microphone, which `nsh.json` has no way to leave out; the app never uses it.
+- On Linux, building needs GStreamer: `libgstreamer1.0-dev` and `libgstreamer-plugins-base1.0-dev` on Debian and Ubuntu.
 
 ## How it is made
 
 - `App.tsx`: the entry
 - `theme.json`: ui.xshell's theme for apps, unchanged. Yours has your colors in it
-- `src/Home.tsx`: the screen
-- `src/PairDevice.tsx`, `src/PairingLinks.tsx`: joining with what the person enters, and with a link that opened the app
-- `src/JoinQuestion.tsx`: the question before joining, which both ask. [Your app has to ask it
-  too](../../docs/reference/link.md#what-the-app-has-to-do)
-- `src/HostList.tsx`, `src/LinkStatus.tsx`: the joined computers, and whether one can be reached
+- `src/Home.tsx`, `src/HostPage.tsx`, `src/navigation.ts`: the first screen, the page of one computer, and the way
+  between them. On a phone the system draws the header and the way back
+- `src/MyComputers.tsx`: how to pair with the first computer, and then the list, with another behind a button
+- `src/PairDevice.tsx`: pairing with a scanned or pasted code
+- `src/CodeScanner.tsx`, `src/scanning.ts`: the camera picture, and looking for a code in it
+- `src/PairingCode.tsx`, `src/QrCode.tsx`: a pairing code to show, as a QR code and as text
+- `src/HostList.tsx`, `src/LinkStatus.tsx`: the paired computers, and whether one can be reached
+- `src/device.ts`: what this device is, and what others show it as
 - `src/Messages.tsx`: what the sample does with a host: messages and the count
+- `src/ThisComputer.tsx`, `src/DeviceList.tsx`: this computer as a host, and the devices paired with it
+- `src/HostDevices.tsx`: the devices of a paired computer, managed from here
+- `src/hosting.ts`: starting as a host, and what it answers
 - `src/connection.ts`: starting, and the sample host's protocol
 - `src/failures.ts`: what a person reads when something fails
 - `locales/app.yml`: its words in three languages
 - `App.test.tsx`: the screen alone, with `nsh test`. `tests/sample_client.rs` at the repository's root runs the app
   against a real host
 
-It uses only what `xshell-link` offers any app: [`Link`](../../docs/reference/link.md).
+It uses only what `xshell-link-nsh` offers any app: [`Link`](../../docs/reference/link.md) and
+[`LinkHost`](../../docs/reference/link-host.md).

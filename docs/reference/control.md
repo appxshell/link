@@ -9,14 +9,16 @@ this: [Client](client.md) shows what comes of it. It is for whoever works on lin
 ALPN `xshell/link/ctl/1`. The host checks [its roster](host.md#who-gets-in) before anything else, as on every ALPN but
 the pairing one, and closes the connection of any other identity with `NOT_PAIRED`.
 
-A device keeps one such connection to each host it has joined, from its start to its end. It opens one two-way stream on
-it. On that stream each side says one JSON object a line, of at most 4096 bytes with the line end:
+A device keeps one such connection to each host it has joined, from its start to its end. The connection itself is what
+shows them online to each other: QUIC notices when one side is gone, within the times below.
 
-| Line                                            | Who says it | Meaning                                                                         |
-| ----------------------------------------------- | ----------- | ------------------------------------------------------------------------------- |
-| `{ "ping": 7 }`                                 | The device  | Are you there? The number tells one ping from another                           |
-| `{ "pong": 7 }`                                 | The host    | Yes. The number is the ping's. The host answers each, in turn                   |
-| `{ "address": { "relays": [], "direct": [] } }` | The host    | Where devices find it from now on, below. Said first, and again on every change |
+The host opens one one-way stream on it, and says one JSON object a line there, of at most 4096 bytes with the line end:
+
+| Line                                            | Meaning                                                                         |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| `{ "address": { "relays": [], "direct": [] } }` | Where devices find it from now on, below. Said first, and again on every change |
+
+The first line also tells the device that the host lets it in. Until then the host isn't shown online.
 
 `address` holds two lists:
 
@@ -43,14 +45,14 @@ For all lines:
 
 ## Timing
 
-The numbers are the device's own; a host only answers. They are first guesses, until
+The device asks for them as it connects, and QUIC holds both sides to them. They are first guesses, until
 [M0a](../design/evidence.md#to-measure-in-m0a) measures them on real networks.
 
-| What                                              | How long                                                        |
-| ------------------------------------------------- | --------------------------------------------------------------- |
-| Between one ping and the next                     | 4 seconds                                                       |
-| The host says nothing, and counts as offline      | 12 seconds. A host that vanishes shows after 8 to 12            |
-| The connection takes too long to be made          | 12 seconds                                                      |
-| Between one try to find a lost host and the next  | 1 second, then twice as long each time, at most 10              |
-| A lost host shows itself, on an app's connection  | The next try is at once                                         |
-| The host has turned the device away (`NotPaired`) | No more tries, until the device has paired or connected with it |
+| What                                                | How long                                                                               |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Between one keep-alive of the device and the next   | 3 seconds                                                                              |
+| One side hears nothing, and shows the other offline | 9 seconds, and up to 14 when a side still said something after it last heard the other |
+| The connection takes too long to be made            | 12 seconds                                                                             |
+| Between one try to find a lost host and the next    | 1 second, then twice as long each time, at most 10                                     |
+| A lost host shows itself, on an app's connection    | The next try is at once                                                                |
+| The host has turned the device away (`NotPaired`)   | No more tries, until the device has paired or connected with it                        |

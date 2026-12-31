@@ -1,6 +1,6 @@
 # 0019 A short code has twelve digits, and names a place that changes every hour
 
-2026-12-29. Accepted. Settles what [0017](0017-short-code-through-discovery.md) left to M1, and changes the six digits of
+2026-12-29. Superseded by [0023](0023-one-pairing-code.md). Settles what [0017](0017-short-code-through-discovery.md) left to M1, and changes the six digits of
 [0009](0009-headless-pairing.md).
 
 ## Context
@@ -17,7 +17,7 @@ machine.
 - A code is made only when asked for, not with every link.
 - Our discovery service runs on the relay's server, with an IPv4 address of its own.
 
-[Short code](../design/short-code.md) says how it works.
+A page of the design said how it works, until [0023](0023-one-pairing-code.md).
 
 ## Why
 
@@ -43,7 +43,7 @@ through a relay.
   host's place at the relay.
 - The host's own identity in the record: simpler by one endpoint, but shows everyone which hosts have a code open.
 - A meeting service of our own, which could hand out places and count tries: it would close what
-  [still can be blocked](../design/short-code.md#what-it-cant-stop), for a program to write, run and self-host.
+  still can be blocked, for a program to write, run and self-host.
 - Letters and digits: shorter, but harder to read out and to type on a phone. The glossary says digits only.
 
 ## Tried and not tried

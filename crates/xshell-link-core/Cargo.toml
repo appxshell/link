@@ -1,0 +1,45 @@
+[package]
+name = "xshell-link-core"
+description = "Internal to link.xshell, and changes without notice: use xshell-link-rust from Rust, or xshell-link-nsh from NSH."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+# Iroh's minimum, not NSH's: a server embeds this crate without NSH.
+rust-version = "1.91"
+
+[dependencies]
+async-channel.workspace = true
+blake3.workspace = true
+bytes.workspace = true
+data-encoding.workspace = true
+futures-core.workspace = true
+http.workspace = true
+http-body.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["client", "http1", "server"] }
+hyper-util = { workspace = true, features = ["tokio"] }
+iroh.workspace = true
+iroh-tickets.workspace = true
+mdns-sd.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tokio-util = { workspace = true, features = ["rt"] }
+tower-service.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+# What Rust hosts answer requests with.
+axum.workspace = true
+# The relay itself, so that tests can pair and connect through one.
+iroh-relay = { workspace = true, features = ["server"] }
+http-body-util = { workspace = true, features = ["channel"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread"] }
+
+[lints]
+workspace = true
