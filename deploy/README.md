@@ -68,8 +68,8 @@ If another program already has port 443, see [below](#when-port-443-is-taken).
 
 ## Use it
 
-Only the host needs to be told: give the relay's address, `https://relay.example.com`, to the app's always-on program,
-where that app keeps its relay setting. Its devices learn the relay from the host when they pair.
+Only the host needs to be told: give the relay's address, `https://relay.example.com`, to the app or program that is the
+host, where it keeps its relay setting. Its devices learn the relay from the host when they pair.
 
 To see it work with nothing else, start the [sample host](../examples/host/README.md) with `--relay
 https://relay.example.com` and pair a device that is on another network, such as a phone on mobile data. Then ask the

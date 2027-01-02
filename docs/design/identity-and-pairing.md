@@ -68,8 +68,9 @@ What keeps it safe:
 **Without a screen.** A headless host prints the QR code and the text in its terminal. Everything after that (listing,
 renaming, revoking) happens in the interface of a device already paired ([0009](../decisions/0009-headless-pairing.md)).
 
-**On the same computer.** When a desktop app starts its own host, it hands the code over at launch and nobody scans
-anything. From then on the desktop app is a client like any other.
+**On the same computer.** An interface in the host's own process is no device: it pairs with nothing and uses the host
+directly. Where the host is another program on that computer, that program can hand the app a code itself, and nobody
+scans anything. From then on the app is a client like any other.
 
 ```mermaid
 sequenceDiagram

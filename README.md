@@ -16,10 +16,10 @@ written down in [Design docs](#design-docs).
 
 ## How it works
 
-- **Host and client.** The same package has two roles. A host is an app's always-on program on a computer or a server,
-  such as DSH's server: it keeps its list of trusted devices and accepts pairing and connections. A client is the app
-  people see, on a phone or a computer. There is no standalone link program to install; keeping the host running is up
-  to the app.
+- **Host and client.** The same package has two roles. A host is an app on a computer, or a program of its own without a
+  screen, such as on a server: it keeps its list of trusted devices and accepts pairing and connections. A client is the
+  app on another device, a phone or a computer. There is no standalone link program to install; keeping the host running
+  is up to the app.
 - **No accounts.** Each app that embeds link has its own key pair, kept in the system keychain, or on a server without
   one, in a file only its user can read. Its public key is its identity, so two apps on one computer are two identities.
 - **Pairing.** The host shows a QR code, and the other device scans it inside the app. A host without a screen prints it in
@@ -67,8 +67,9 @@ Written for contributors and agents, in English:
 ## Where it sits
 
 ui.xshell and link.xshell are App X Shell's platform layer: the shells are built on them, and neither is an app of its
-own. DSH Shell is the first user: DSH's server embeds link as the host, and DSH on your phone and your desktop embeds
-it as a client. DSH Shell is built on DeepSeek Harness and is not an official DeepSeek product.
+own. DSH Shell is the first user. On the computer it works on, its desktop app embeds link as the host, or a program of
+its own does where there is no screen; on your phone and your other computers the app embeds it as a client. DSH Shell
+is built on DeepSeek Harness and is not an official DeepSeek product.
 
 ## Platforms
 

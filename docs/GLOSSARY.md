@@ -8,7 +8,8 @@ from inside the apps they use.
 ### Roles
 
 **Host**:
-The role of an always-on program that keeps a roster, accepts pairing and accepts connections.
+The role of an app, or of a program of its own without a screen, that keeps a roster, accepts pairing and accepts
+connections.
 _Avoid_: server (the app's program), node, link program
 
 **Client**:

@@ -18,8 +18,8 @@ In priority order; an earlier goal wins over a later one.
 
 ## Principles
 
-1. **A package, not a program.** link lives inside the apps that use it. Keeping a computer reachable is the job of
-   the app's own always-on program ([0001](../decisions/0001-package-not-program.md)).
+1. **A package, not a program.** link lives inside the apps that use it. Keeping a computer reachable is the app's job,
+   not link's ([0001](../decisions/0001-package-not-program.md)).
 2. **The key is the identity.** A device is its public key. Trust is a line in a host's roster
    ([0003](../decisions/0003-no-accounts.md), [0004](../decisions/0004-roster-per-host.md)).
 3. **iroh encrypts and connects; link decides who gets in.** Anyone who knows an identity can dial it, so every
@@ -40,7 +40,7 @@ flowchart LR
     app[App, as client]
   end
   subgraph computer [Computer or server]
-    server[The app's always-on program, as host]
+    server[App, or its program without a screen, as host]
   end
   app <== "direct path, when one opens" ==> server
   app <-. "relayed path, encrypted end to end" .-> relay[Link Relay, or your own]
@@ -50,10 +50,12 @@ flowchart LR
 The two devices first meet through the relay; iroh then tries to open a direct path, and once it has one the relay
 carries nothing more. The host handles streams in its own process and opens no port to the internet.
 
-An app usually splits in two: an interface people see, which is always a client, and an always-on program, which is
-the host. That holds on one computer too: the desktop interface reaches the program beside it through link, by the same
-client interface a phone uses. How the program is kept running (started by the desktop app, by systemd, in Docker, at
-login) is the app's choice.
+Which program is the host is the app's choice. It can be the app people see, which is then a host while it runs
+([0021](../decisions/0021-hosts-in-apps.md)), or a program without a screen, for a server or a computer that stays
+reachable with no app open. How it is kept running (at login, by systemd, in Docker) is the app's choice too.
+
+An interface in the host's own process uses the host directly, without link and without pairing. Where the interface and
+the host are two programs on one computer, the interface can be a client, by the same calls a phone uses.
 
 What follows from living inside apps:
 
